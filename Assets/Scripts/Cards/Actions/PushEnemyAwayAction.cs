@@ -22,14 +22,6 @@ namespace Cards.Actions
             this.amount = amount;
         }
 
-        public override List<AbstractCardEvent> Activate(CardMonobehaviour cardMono)
-        {
-            return new List<AbstractCardEvent>
-            {
-                new PushEntityAwayCardEvent(null, amount)
-            };
-        }
-
         public override List<AbstractCardEvent> Activate(CardPlayContext context)
         {
             if (context?.Targets != null && context.Targets.TryGetFirstEntity(out AbstractEntity target))
@@ -38,7 +30,10 @@ namespace Cards.Actions
             if (context?.Targets != null && context.Targets.TryGetFirstPosition(out Vector2Int targetPosition))
                 return new List<AbstractCardEvent> { new PushEntityAwayCardEvent(targetPosition, amount) };
 
-            return Activate(context?.CardMono);
+            return new List<AbstractCardEvent>
+            {
+                new PushEntityAwayCardEvent(null, amount)
+            };
         }
 
         public override List<RectTransform> UpdateGraphic(GameObject diagram, GameObject tilePrefab, GameObject arrowPrefab)

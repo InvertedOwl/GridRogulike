@@ -15,6 +15,10 @@ namespace Cards.CardEvents
 {
     public static class CardEventPipeline
     {
+        // Temporarily off. When true, attacks from higher ground deal 125% damage and attacks from
+        // lower ground deal 75% (see HeightDifferenceModifier). Set back to true to restore it.
+        private static readonly bool HeightDamageModifierEnabled = false;
+
         public static List<AbstractCardEvent> Apply(
             List<AbstractCardEvent> eventQueue,
             AbstractEntity sourceEntity,
@@ -89,11 +93,13 @@ namespace Cards.CardEvents
             return modifiedEvents;
         }
 
+        // Statuses on the target modify each incoming attack. A status that reacts to being attacked
+        // (like Mark) waits for OnCardResolved to change itself, so every hit from one card is
+        // treated the same, in previews and real plays alike.
         public static List<AbstractCardEvent> ApplyIncomingStatusModifiersForTarget(
             List<AbstractCardEvent> eventQueue,
             Vector2Int targetPosition,
-            bool previewMode = false,
-            HashSet<AbstractStatus> previewConsumedStatuses = null)
+            bool previewMode = false)
         {
             if (eventQueue == null ||
                 GameStateManager.Instance == null ||
@@ -110,7 +116,6 @@ namespace Cards.CardEvents
             if (targetEntity?.statusManager == null)
                 return eventQueue;
 
-            previewConsumedStatuses ??= new HashSet<AbstractStatus>();
             foreach (AbstractCardEvent cardEvent in eventQueue)
             {
                 if (cardEvent is not AttackCardEvent attackEvent)
@@ -118,14 +123,10 @@ namespace Cards.CardEvents
 
                 foreach (AbstractStatus status in targetEntity.statusManager.statusList.ToList())
                 {
-                    if (status.Amount <= 0 ||
-                        (previewMode && previewConsumedStatuses.Contains(status)))
-                    {
+                    if (status.Amount <= 0)
                         continue;
-                    }
 
-                    if (status.ModifyIncomingAttack(attackEvent, previewMode) && previewMode)
-                        previewConsumedStatuses.Add(status);
+                    status.ModifyIncomingAttack(attackEvent, previewMode);
                 }
             }
 
@@ -138,7 +139,6 @@ namespace Cards.CardEvents
             bool previewMode)
         {
             List<AbstractCardEvent> modifiedEvents = new List<AbstractCardEvent>();
-            HashSet<AbstractStatus> previewConsumedStatuses = new HashSet<AbstractStatus>();
 
             foreach (AbstractCardEvent cardEvent in eventQueue)
             {
@@ -147,8 +147,7 @@ namespace Cards.CardEvents
                     modifiedEvents.AddRange(ApplyIncomingStatusModifiersForTarget(
                         new List<AbstractCardEvent> { cardEvent },
                         targetPosition,
-                        previewMode,
-                        previewConsumedStatuses));
+                        previewMode));
                 }
                 else
                 {
@@ -175,18 +174,48 @@ namespace Cards.CardEvents
             AbstractEntity sourceEntity,
             CardEventContext context = null)
         {
+            // A caller that passes its own context (nested events) is still mid-play, so only the
+            // call that created the context reports the play as resolved.
+            bool ownsPlay = context == null;
             context ??= new CardEventContext();
 
-            if (eventQueue == null)
-                return context;
-
-            foreach (AbstractCardEvent cardEvent in eventQueue)
+            if (eventQueue != null)
             {
-                CardEventResult result = cardEvent.ActivateWithResult(sourceEntity, context);
-                context.Record(result);
+                foreach (AbstractCardEvent cardEvent in eventQueue)
+                {
+                    CardEventResult result = cardEvent.ActivateWithResult(sourceEntity, context);
+                    context.Record(result);
+                }
             }
 
+            if (ownsPlay)
+                NotifyCardResolved(context);
+
             return context;
+        }
+
+        /// <summary>
+        /// Tells every status on every entity that a play has finished (see
+        /// <see cref="AbstractStatus.OnCardResolved"/>). Anything that resolves a play's events
+        /// without going through <see cref="ActivateResolved"/> must call this when it's done,
+        /// or statuses that wait for the end of a play (like Mark) never hear about it.
+        /// </summary>
+        public static void NotifyCardResolved(CardEventContext context)
+        {
+            if (GameStateManager.Instance == null || !GameStateManager.Instance.IsCurrent<PlayingState>())
+                return;
+
+            context ??= new CardEventContext();
+            PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
+
+            foreach (AbstractEntity entity in playingState.GetEntities().ToList())
+            {
+                if (entity?.statusManager == null)
+                    continue;
+
+                foreach (AbstractStatus status in entity.statusManager.statusList.ToList())
+                    status.OnCardResolved(context);
+            }
         }
 
         private static List<AbstractCardEvent> HeightDifferenceModifier(List<AbstractCardEvent> eventQueue,
@@ -194,6 +223,9 @@ namespace Cards.CardEvents
             Card? card,
             bool previewMode)
         {
+            if (!HeightDamageModifierEnabled)
+                return eventQueue;
+
             foreach (AbstractCardEvent cardevent in eventQueue)
             {
                 if (cardevent is AttackCardEvent attackCardEvent)

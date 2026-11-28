@@ -21,7 +21,7 @@ namespace Cards.Actions
             Amount = amount;
         }
 
-        public override List<AbstractCardEvent> Activate(CardMonobehaviour cardMono)
+        public override List<AbstractCardEvent> Activate(CardPlayContext context)
         {
             if (target == null || target.Health <= 0)
                 return new List<AbstractCardEvent>();

@@ -51,11 +51,11 @@ namespace Cards.CardList
 
     // -- Direct Offense --
     // Common
-    [CardDefinition("Slash")]
+    [CardDefinition("Strike")]
     [StartingDeck(StartingDecks.basic, 4)]
-    public sealed class Slash : CardDefinition
+    public sealed class Strike : CardDefinition
     {
-        public override string DisplayName => "Quick Strike";
+        public override string DisplayName => "Strike";
         public override Rarity Rarity => Rarity.Common;
         public override CardSet CardSet => CardSet.Base;
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
@@ -310,9 +310,53 @@ namespace Cards.CardList
     }
 
     [CardDefinition("Mark")]
+    [StartingDeck(StartingDecks.basic, 1)]
     public sealed class MarkCard : CardDefinition
     {
         public override string DisplayName => "Mark";
+        public override Rarity Rarity => Rarity.Common;
+        public override CardSet CardSet => CardSet.Base;
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
+        public override bool CanShowInShop => true;
+        public override List<AbstractAction> BuildActions() => Actions(
+            new ApplyStatusToEntityAction(0, "basic", null, StatusApplicationType.Mark, 1)
+        );
+    }
+    
+    [CardDefinition("Email Chain")]
+    [StartingDeck(StartingDecks.basic, 1)]
+    public sealed class EmailChain : CardDefinition
+    {
+        public override string DisplayName => "Email Chain";
+        public override Rarity Rarity => Rarity.Common;
+        public override CardSet CardSet => CardSet.Base;
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.EveryEnemy, 2);
+        public override bool CanShowInShop => true;
+        public override List<AbstractAction> BuildActions() => Actions(
+            new AttackAction(1, "basic", null, 1),
+            new ApplyStatusToEntityAction(0, "basic", null, StatusApplicationType.Mark, 1)
+        );
+    }
+    
+    [CardDefinition("Spear Phishing")]
+    [StartingDeck(StartingDecks.basic, 1)]
+    public sealed class SpearPhishing : CardDefinition
+    {
+        public override string DisplayName => "Spear Phishing";
+        public override Rarity Rarity => Rarity.Common;
+        public override CardSet CardSet => CardSet.Base;
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
+        public override bool CanShowInShop => true;
+        public override List<AbstractAction> BuildActions() => Actions(
+            new AttackIfMarkedAction(1, "basic", null, 10)
+        );
+    }
+    
+    [CardDefinition("Track")]
+    [StartingDeck(StartingDecks.basic, 1)]
+    public sealed class Track : CardDefinition
+    {
+        public override string DisplayName => "Track";
         public override Rarity Rarity => Rarity.Common;
         public override CardSet CardSet => CardSet.Base;
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);

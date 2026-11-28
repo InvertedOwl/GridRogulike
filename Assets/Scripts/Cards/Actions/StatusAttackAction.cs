@@ -25,11 +25,6 @@ namespace Cards.Actions
             this.statusAmount = statusAmount;
         }
 
-        public override List<AbstractCardEvent> Activate(CardMonobehaviour cardMono)
-        {
-            return new List<AbstractCardEvent>();
-        }
-
         public override List<AbstractCardEvent> Activate(CardPlayContext context)
         {
             AbstractStatus status = CreateStatus(context);

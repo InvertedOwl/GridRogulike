@@ -25,7 +25,7 @@ namespace Entities.Enemies
                 OnBeforeAction(action);
 
                 CardEventContext context = new CardEventContext();
-                foreach (AbstractCardEvent modifiedEvent in self.ModifyEvents(action.Activate((global::CardMonobehaviour)null)))
+                foreach (AbstractCardEvent modifiedEvent in self.ModifyEvents(action.Activate(Cards.CardPlayContext.ForEntity(self, previewMode: false))))
                 {
                     OnBeforeEvent(modifiedEvent);
                     CardEventResult result = modifiedEvent.ActivateWithResult(self, context);
@@ -37,6 +37,7 @@ namespace Entities.Enemies
                     yield return new WaitForSeconds(GetActionDelay(action));
                 }
 
+                CardEventPipeline.NotifyCardResolved(context);
                 OnAfterAction(action);
             }
 

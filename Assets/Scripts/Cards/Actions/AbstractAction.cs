@@ -86,17 +86,11 @@ namespace Cards.Actions
             this.visible = visible;
         }
         
-        public abstract List<AbstractCardEvent> Activate(CardMonobehaviour cardMono);
-
-        public virtual List<AbstractCardEvent> Activate(CardMonobehaviour cardMono, bool previewMode)
-        {
-            return Activate(cardMono);
-        }
-
-        public virtual List<AbstractCardEvent> Activate(CardPlayContext context)
-        {
-            return Activate(context?.CardMono, context?.PreviewMode ?? false);
-        }
+        /// <summary>
+        /// Builds this action's events. Card plays pass the card, its targets and the player;
+        /// enemies pass a context from <see cref="CardPlayContext.ForEntity"/> with no card or targets.
+        /// </summary>
+        public abstract List<AbstractCardEvent> Activate(CardPlayContext context);
 
         /// <summary>
         /// Reports whether this action has a condition that can be evaluated before the card is played,
@@ -113,38 +107,23 @@ namespace Cards.Actions
             return previewMode ? _actionRandom.Clone() : _actionRandom;
         }
 
-        protected RandomState GetStableActionRandom(CardMonobehaviour cardMono, bool previewMode, string stream = "default")
-        {
-            if (cardMono == null ||
-                string.IsNullOrEmpty(cardMono.Card.UniqueId) ||
-                cardMono.Card.Actions == null)
-            {
-                return GetActionRandom(previewMode);
-            }
-
-            int actionIndex = cardMono.Card.Actions.IndexOf(this);
-            string safeStream = string.IsNullOrEmpty(stream) ? "default" : stream;
-            string key = $"card:{cardMono.Card.UniqueId}:action:{actionIndex}:{GetType().FullName}:{safeStream}";
-            RandomState random = RunInfo.NewRandom(key);
-            return previewMode ? random.Clone() : random;
-        }
-
         protected RandomState GetStableActionRandom(CardPlayContext context, string stream = "default")
         {
+            // Enemy actions have no card, so they use the action's own random. Previews must use a
+            // clone so that looking at an enemy's intent doesn't change what it rolls for real.
             if (context == null || string.IsNullOrEmpty(context.Card.UniqueId))
-                return GetActionRandom(false);
+                return GetActionRandom(context?.PreviewMode ?? false);
 
             return context.GetStableActionRandom(GetType().FullName, stream);
         }
 
-        public virtual List<AbstractCardEvent> Preview(CardMonobehaviour cardMono)
-        {
-            return new List<AbstractCardEvent>();
-        }
-
+        /// <summary>
+        /// Events to show in a card's preview. Returning an empty list makes the preview fall back
+        /// to <see cref="Activate"/> with a preview context.
+        /// </summary>
         public virtual List<AbstractCardEvent> Preview(CardPlayContext context)
         {
-            return Preview(context?.CardMono);
+            return new List<AbstractCardEvent>();
         }
 
         public bool hovering = false;

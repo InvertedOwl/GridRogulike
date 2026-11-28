@@ -103,13 +103,13 @@ public class BatteryCostController : MonoBehaviour
         switch (value % 3)
         {
             case 1:
-                batteryToSet.sizeDelta = new Vector2(batteryOneRectTransform.sizeDelta.x, heightOne);
+                batteryToSet.sizeDelta = new Vector2(173, heightOne + 13);
                 break;
             case 2:
-                batteryToSet.sizeDelta = new Vector2(batteryOneRectTransform.sizeDelta.x, heightTwo);
+                batteryToSet.sizeDelta = new Vector2(173, heightTwo + 13);
                 break;
             case 0:
-                batteryToSet.sizeDelta = new Vector2(batteryOneRectTransform.sizeDelta.x, heightThree);
+                batteryToSet.sizeDelta = new Vector2(173, heightThree + 13);
                 break;
             default:
                 break;

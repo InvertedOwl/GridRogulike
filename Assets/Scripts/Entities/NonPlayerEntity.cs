@@ -114,7 +114,7 @@ namespace Entities
             foreach (AbstractAction action in plannedAction)
             {
                 List<AbstractCardEvent> modifiedEvents = ModifyEvents(
-                    action.Activate(null, previewMode: true),
+                    action.Activate(Cards.CardPlayContext.ForEntity(this, previewMode: true)),
                     previewMode: true
                 );
 

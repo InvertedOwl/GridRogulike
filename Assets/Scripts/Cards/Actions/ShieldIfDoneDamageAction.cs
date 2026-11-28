@@ -18,7 +18,7 @@ namespace Cards.Actions
             this._damageReq = damageReq;
         }
 
-        public override List<AbstractCardEvent> Activate(CardMonobehaviour cardMono)
+        public override List<AbstractCardEvent> Activate(CardPlayContext context)
         {
             TryEvaluateCurrentCondition(null, out bool conditionIsMet);
             if (conditionIsMet)

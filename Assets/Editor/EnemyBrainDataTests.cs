@@ -321,7 +321,7 @@ namespace GridRoguelike.EditorTools.Tests
                 target,
                 7);
 
-            List<AbstractCardEvent> events = action.Activate((CardMonobehaviour)null);
+            List<AbstractCardEvent> events = action.Activate(CardPlayContext.ForEntity(source, previewMode: false));
 
             Assert.That(events, Has.Count.EqualTo(1));
             Assert.That(events[0], Is.TypeOf<ShieldCardEvent>());
@@ -343,7 +343,7 @@ namespace GridRoguelike.EditorTools.Tests
                 7,
                 selectedVfx);
 
-            List<AbstractCardEvent> events = action.Activate((CardMonobehaviour)null, previewMode: true);
+            List<AbstractCardEvent> events = action.Activate(CardPlayContext.ForEntity(null, previewMode: true));
 
             Assert.That(action, Is.InstanceOf<AttackAction>());
             Assert.That(events, Has.Count.EqualTo(1));
@@ -393,10 +393,15 @@ namespace GridRoguelike.EditorTools.Tests
         {
             const string selectedVfx = "EnergyExplosionYellow";
             AttackAction action = new AttackAction(1, "basic", null, 6, selectedVfx);
+            GameObject targetObject = Track(new GameObject("attack-target"));
+            NonPlayerEntity target = targetObject.AddComponent<NonPlayerEntity>();
+            target.initialHealth = 10;
+            target._health = 10;
+            target.positionRowCol = new Vector2Int(2, 3);
             Card card = new Card(false);
             TargetSelection targets = new TargetSelection(
-                Cards.CardList.TargetDefinition.None,
-                targetPositions: new[] { new Vector2Int(2, 3) });
+                new Cards.CardList.TargetDefinition(Cards.CardList.TargetType.AnyEnemy, 1),
+                targetEntities: new AbstractEntity[] { target });
             CardPlayContext context = new CardPlayContext(
                 null,
                 card,
@@ -409,7 +414,10 @@ namespace GridRoguelike.EditorTools.Tests
 
             Assert.That(events, Has.Count.EqualTo(1));
             Assert.That(events[0], Is.TypeOf<AttackCardEvent>());
-            Assert.That(((AttackCardEvent)events[0]).hitFxKey, Is.EqualTo(selectedVfx));
+            AttackCardEvent attackEvent = (AttackCardEvent)events[0];
+            Assert.That(attackEvent.usePosition, Is.True);
+            Assert.That(attackEvent.position, Is.EqualTo(new Vector2Int(2, 3)));
+            Assert.That(attackEvent.hitFxKey, Is.EqualTo(selectedVfx));
         }
 
         private EnemyBrainData CreateBrain()

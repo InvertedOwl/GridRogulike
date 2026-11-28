@@ -12,7 +12,7 @@ namespace Cards.Actions
         {
         }
 
-        public override List<AbstractCardEvent> Activate(CardMonobehaviour cardMono)
+        public override List<AbstractCardEvent> Activate(CardPlayContext context)
         {
             return new List<AbstractCardEvent> { new RemoveAllShieldCardEvent()};
         }

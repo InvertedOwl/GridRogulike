@@ -17,7 +17,7 @@ namespace Cards.Actions
 
         }
 
-        public override List<AbstractCardEvent> Activate(CardMonobehaviour cardMono)
+        public override List<AbstractCardEvent> Activate(CardPlayContext context)
         {
             if (BattleStats.CardsPlayedThisTurn == 1)
             {

@@ -21,11 +21,6 @@ namespace Cards.Actions
         {
         }
 
-        public override List<AbstractCardEvent> Activate(CardMonobehaviour cardMono)
-        {
-            return new List<AbstractCardEvent>();
-        }
-
         public override List<AbstractCardEvent> Activate(CardPlayContext context)
         {
             int amount = BattleStats.TilesMovedThisBattle * DamagePerTileMoved;

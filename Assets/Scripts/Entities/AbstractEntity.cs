@@ -337,11 +337,13 @@ namespace Entities
 
                 Debug.Log("Queued action for next turn " + action.GetText());
                 CardEventContext context = new CardEventContext();
-                foreach (AbstractCardEvent modifiedEvent in ModifyEvents(action.Activate((global::CardMonobehaviour)null)))
+                foreach (AbstractCardEvent modifiedEvent in ModifyEvents(action.Activate(Cards.CardPlayContext.ForEntity(this, previewMode: false))))
                 {
                     CardEventResult result = modifiedEvent.ActivateWithResult(this, context);
                     context.Record(result);
                 }
+
+                CardEventPipeline.NotifyCardResolved(context);
             }
             nextTurnActions.Clear();
         }
@@ -635,7 +637,7 @@ namespace Entities
                 }
 
                 List<AbstractCardEvent> modifiedEvents = ModifyEvents(
-                    action.Activate(null, previewMode: true),
+                    action.Activate(Cards.CardPlayContext.ForEntity(this, previewMode: true)),
                     previewMode: true
                 );
 

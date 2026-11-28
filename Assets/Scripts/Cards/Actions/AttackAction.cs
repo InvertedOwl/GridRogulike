@@ -31,29 +31,20 @@ namespace Cards.Actions
             HitFxKey = hitFxKey;
         }
 
-        public override List<AbstractCardEvent> Activate(CardMonobehaviour cardMono)
-        {
-            return new List<AbstractCardEvent>();
-        }
-
         public override List<AbstractCardEvent> Activate(CardPlayContext context)
         {
+            List<AbstractCardEvent> cardEvents = new List<AbstractCardEvent>();
             if (context?.Targets == null)
-                return new List<AbstractCardEvent>();
+                return cardEvents;
 
-            if (context.Targets.TryGetFirstEntity(out AbstractEntity target))
-                return new List<AbstractCardEvent>
-                {
-                    new AttackCardEvent(target.positionRowCol, _amount, manual: false, hitFxKey: HitFxKey)
-                };
+            foreach (AbstractEntity target in context.Targets.TargetEntities)
+            {
+                if (target != null && target.Health > 0)
+                    cardEvents.Add(
+                        new AttackCardEvent(target.positionRowCol, _amount, manual: false, hitFxKey: HitFxKey));
+            }
 
-            if (context.Targets.TryGetFirstPosition(out Vector2Int targetPosition))
-                return new List<AbstractCardEvent>
-                {
-                    new AttackCardEvent(targetPosition, _amount, manual: false, hitFxKey: HitFxKey)
-                };
-
-            return new List<AbstractCardEvent>();
+            return cardEvents;
         }
 
         public string arrowUUID;

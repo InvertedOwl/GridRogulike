@@ -14,11 +14,6 @@ namespace Cards.Actions
         {
         }
 
-        public override List<AbstractCardEvent> Activate(CardMonobehaviour cardMonobehaviour)
-        {
-            return new List<AbstractCardEvent>();
-        }
-
         public override List<AbstractCardEvent> Activate(CardPlayContext context)
         {
             int amount = CalculateShieldAmount(context);

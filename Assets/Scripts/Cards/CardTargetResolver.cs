@@ -219,6 +219,9 @@ namespace Cards
             AbstractEntity sourceEntity,
             PlayingState playingState)
         {
+            if (targetDefinition.TargetType == TargetType.EveryEnemy && targetDefinition.MaxRange.HasValue)
+                return ResolveRadiusTargets(targetDefinition, sourceEntity, playingState);
+
             List<AbstractEntity> targets = new List<AbstractEntity>();
             List<Vector2Int> positions = new List<Vector2Int>();
 
@@ -235,6 +238,50 @@ namespace Cards
             }
 
             return new TargetSelection(targetDefinition, targets, positions);
+        }
+
+        // EveryEnemy with a range is a radius around the source: every tile within MaxRange steps
+        // in any direction, not just straight lines, and nothing blocks it. Distance is measured
+        // over the board while ignoring entities, the same way AttackRadiusAction measures it,
+        // so the tiles highlighted here match the tiles a radius attack hits.
+        private static TargetSelection ResolveRadiusTargets(
+            TargetDefinition targetDefinition,
+            AbstractEntity sourceEntity,
+            PlayingState playingState)
+        {
+            if (HexGridManager.Instance == null)
+                return TargetSelection.Empty(targetDefinition);
+
+            int radius = targetDefinition.MaxRange.Value;
+            Dictionary<Vector2Int, int> distanceMap = HexGridManager.Instance.CalculateDistanceMap(
+                sourceEntity.positionRowCol,
+                new List<Vector2Int>());
+
+            List<Vector2Int> area = new List<Vector2Int>();
+            foreach (KeyValuePair<Vector2Int, int> entry in distanceMap)
+            {
+                // Distance 0 is the source's own tile, which the radius doesn't hit.
+                if (entry.Value > 0 && entry.Value <= radius)
+                    area.Add(entry.Key);
+            }
+
+            HashSet<Vector2Int> areaSet = new HashSet<Vector2Int>(area);
+            List<AbstractEntity> targets = new List<AbstractEntity>();
+            List<Vector2Int> positions = new List<Vector2Int>();
+
+            foreach (AbstractEntity entity in playingState.GetEntities())
+            {
+                if (!IsValidEntityTarget(targetDefinition.TargetType, sourceEntity, entity, playingState))
+                    continue;
+
+                if (!areaSet.Contains(entity.positionRowCol))
+                    continue;
+
+                targets.Add(entity);
+                positions.Add(entity.positionRowCol);
+            }
+
+            return new TargetSelection(targetDefinition, targets, positions, area);
         }
 
         private static TargetSelection ResolveRandomEnemyTarget(

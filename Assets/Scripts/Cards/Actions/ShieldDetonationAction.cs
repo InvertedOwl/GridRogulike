@@ -19,16 +19,6 @@ namespace Cards.Actions
             HitFxKey = hitFxKey;
         }
 
-        public override List<AbstractCardEvent> Activate(CardMonobehaviour cardMono)
-        {
-            return new List<AbstractCardEvent>();
-        }
-
-        public override List<AbstractCardEvent> Activate(CardMonobehaviour cardMono, bool previewMode)
-        {
-            return new List<AbstractCardEvent>();
-        }
-
         public override List<AbstractCardEvent> Activate(CardPlayContext context)
         {
             List<AbstractCardEvent> cardEvents = new List<AbstractCardEvent>();
@@ -48,11 +38,6 @@ namespace Cards.Actions
                     new AttackCardEvent(targetPosition, amount, manual: false, hitFxKey: HitFxKey));
 
             return cardEvents;
-        }
-
-        public override List<AbstractCardEvent> Preview(CardMonobehaviour cardMono)
-        {
-            return Activate(cardMono, previewMode: true);
         }
 
         public override List<AbstractCardEvent> Preview(CardPlayContext context)

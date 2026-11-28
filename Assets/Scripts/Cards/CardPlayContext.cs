@@ -34,6 +34,26 @@ namespace Cards
             ActionIndex = actionIndex;
         }
 
+        /// <summary>
+        /// A context for an action an entity runs on its own (enemy turns, intent previews, queued
+        /// next-turn actions): no card, no card object and no targets, with the entity as the source.
+        /// </summary>
+        public static CardPlayContext ForEntity(AbstractEntity sourceEntity, bool previewMode)
+        {
+            PlayingState playingState =
+                GameStateManager.Instance != null && GameStateManager.Instance.IsCurrent<PlayingState>()
+                    ? GameStateManager.Instance.GetCurrent<PlayingState>()
+                    : null;
+
+            return new CardPlayContext(
+                null,
+                default,
+                sourceEntity,
+                TargetSelection.Empty(),
+                playingState,
+                previewMode);
+        }
+
         public CardPlayContext WithActionIndex(int actionIndex)
         {
             return new CardPlayContext(

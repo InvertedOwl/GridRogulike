@@ -28,9 +28,9 @@ namespace Cards.CardList
 
         public static TargetDefinition None => new TargetDefinition(TargetType.None);
 
+        // EveryEnemy isn't here: it hits everything in its radius, so the player never picks a tile.
         public bool RequiresWorldTarget =>
             TargetType == TargetType.AnyEnemy ||
-            TargetType == TargetType.EveryEnemy ||
             TargetType == TargetType.AnyEntity ||
             TargetType == TargetType.AnyTile ||
             TargetType == TargetType.EmptyTile;

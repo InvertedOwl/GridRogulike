@@ -24,12 +24,7 @@ namespace Cards.Actions
             this.amount = amount;
         }
 
-        public override List<AbstractCardEvent> Activate(CardMonobehaviour cardMono)
-        {
-            return Activate(cardMono, previewMode: false);
-        }
-
-        public override List<AbstractCardEvent> Activate(CardMonobehaviour cardMono, bool previewMode)
+        public override List<AbstractCardEvent> Activate(CardPlayContext context)
         {
             if (target == null || target.Health <= 0)
                 return new List<AbstractCardEvent>();
@@ -41,7 +36,7 @@ namespace Cards.Actions
                     ApplyStatusToEntityAction.CreateStatus(
                         statusType,
                         amount,
-                        GetStableActionRandom(cardMono, previewMode, "status")))
+                        GetStableActionRandom(context, "status")))
             };
         }
 

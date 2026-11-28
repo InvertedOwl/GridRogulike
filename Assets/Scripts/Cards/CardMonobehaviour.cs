@@ -305,6 +305,13 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
     public Image rangeIcon;
     public TextMeshProUGUI rangeText;
 
+    // Background of the target band (GOList key "RangeBG"), tinted by the card's target type.
+    [Header("Target band colors")]
+    [SerializeField] private Color selfTargetColor = new Color(0.19f, 0.33f, 0.23f);
+    [SerializeField] private Color areaTargetColor = new Color(0.33f, 0.23f, 0.45f);
+    [SerializeField] private Color singleTargetColor = new Color(0.37f, 0.16f, 0.17f);
+    private Color? _rangeBgDefaultColor;
+
     public Card Card => _card;
     public float CostOverride = -1f;
 
@@ -402,6 +409,34 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
             rangeIcon.sprite = spriteDatabase.Get("Within").Value.sprite;
             rangeText.text = _card.TargetDefinition.MaxRange.ToString();
         }
+
+        SetRangeBackgroundColor(_card.TargetDefinition.TargetType);
+    }
+
+    // Self is green, an area (every enemy in range) is purple, a single enemy is red. Any other
+    // target type keeps the band's color from the prefab, so a reused card object resets properly.
+    private void SetRangeBackgroundColor(TargetType targetType)
+    {
+        if (!GoList.HasValue("RangeBG"))
+            return;
+
+        GameObject rangeBgObject = GoList.GetValue("RangeBG");
+        if (rangeBgObject == null)
+            return;
+
+        Image rangeBg = rangeBgObject.GetComponent<Image>();
+        if (rangeBg == null)
+            return;
+
+        _rangeBgDefaultColor ??= rangeBg.color;
+
+        rangeBg.color = targetType switch
+        {
+            TargetType.Self => selfTargetColor,
+            TargetType.EveryEnemy => areaTargetColor,
+            TargetType.AnyEnemy or TargetType.RandomEnemy => singleTargetColor,
+            _ => _rangeBgDefaultColor.Value
+        };
     }
 
     public void SetCardStatus(CardStatusDatabase.CardStatus cardStatusNullable)
@@ -568,7 +603,7 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
 
         TypeTitles.Clear();
 
-        int posY = -175;
+        int posY = -175-140;
         foreach (AbstractAction action in _card.Actions)
         {
             if (!action.visible)
@@ -1022,18 +1057,28 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
             return;
 
         TargetSelection previewSelection = ResolveAvailableTargets(true);
-        if (previewSelection.Definition.TargetType != TargetType.RandomEnemy)
+        if (!KeepsTargetsWithoutPicking(previewSelection.Definition.TargetType))
             previewSelection = TargetSelection.Empty(previewSelection.Definition);
 
         List<AttackCardEvent> attackCardEvents = BuildPreviewEventsForSelection(previewSelection)
             .OfType<AttackCardEvent>()
             .ToList();
 
-        if (attackCardEvents.Count > 0)
+        // Area cards highlight their whole radius, even tiles with nothing to hit.
+        IReadOnlyList<Vector2Int> areaPositions = previewSelection.AreaPositions;
+
+        if (attackCardEvents.Count > 0 || areaPositions.Count > 0)
         {
-            HexClickPlayerController.instance.PreviewAttackEvents(attackCardEvents);
-            HexClickPlayerController.instance.BeginNonManualAttackPreview(attackCardEvents, this);
+            HexClickPlayerController.instance.PreviewAttackEvents(attackCardEvents, areaPositions);
+            HexClickPlayerController.instance.BeginNonManualAttackPreview(attackCardEvents, this, areaPositions);
         }
+    }
+
+    // Target types whose targets come from the card itself rather than a tile the player picks,
+    // so the resolved targets are kept when the card is previewed or played.
+    private static bool KeepsTargetsWithoutPicking(TargetType targetType)
+    {
+        return targetType is TargetType.RandomEnemy or TargetType.EveryEnemy;
     }
 
     public void CancelTargeting()
@@ -1103,7 +1148,7 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
                 playingState,
                 out TargetSelection resolvedSelection))
         {
-            if (resolvedSelection.Definition.TargetType == TargetType.RandomEnemy)
+            if (KeepsTargetsWithoutPicking(resolvedSelection.Definition.TargetType))
                 selection = resolvedSelection;
         }
 

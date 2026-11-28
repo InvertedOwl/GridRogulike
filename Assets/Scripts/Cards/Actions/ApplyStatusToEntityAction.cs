@@ -46,28 +46,21 @@ namespace Cards.Actions
             this.amount = amount;
         }
 
-        public override List<AbstractCardEvent> Activate(CardMonobehaviour cardMono)
-        {
-            return Activate(cardMono, previewMode: false);
-        }
-
-        public override List<AbstractCardEvent> Activate(CardMonobehaviour cardMono, bool previewMode)
-        {
-            return new List<AbstractCardEvent>();
-        }
-
         public override List<AbstractCardEvent> Activate(CardPlayContext context)
         {
-            if (context?.Targets == null ||
-                !context.Targets.TryGetFirstEntity(out AbstractEntity resolvedTarget))
+            if (context?.Targets == null || !context.Targets.HasTargets)
             {
                 return new List<AbstractCardEvent>();
             }
 
-            return new List<AbstractCardEvent>
+            List<AbstractCardEvent> events = new List<AbstractCardEvent>();
+
+            foreach (AbstractEntity entity in context.Targets.TargetEntities)
             {
-                new ApplyStatusToEntityCardEvent(resolvedTarget, CreateStatus(context))
-            };
+                events.Add(new ApplyStatusToEntityCardEvent(entity, CreateStatus(context)));
+            }
+
+            return events;
         }
 
         public override string GetText()

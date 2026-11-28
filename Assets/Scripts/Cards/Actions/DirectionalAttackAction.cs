@@ -29,16 +29,10 @@ namespace Cards.Actions
             _distance = distance;
         }
 
-        public override List<AbstractCardEvent> Activate(CardMonobehaviour cardMono)
+        public override List<AbstractCardEvent> Activate(CardPlayContext context)
         {
-            if (!CanAttackTargetTile())
-                return new List<AbstractCardEvent>();
+            bool previewMode = context?.PreviewMode ?? false;
 
-            return new List<AbstractCardEvent> { CreateAttackEvent(previewMode: false) };
-        }
-
-        public override List<AbstractCardEvent> Activate(CardMonobehaviour cardMono, bool previewMode)
-        {
             // Enemy plans can contain movement before this attack. Intent rendering supplies the
             // planned source position separately, so validating here against entity.positionRowCol
             // would incorrectly hide attacks that are valid from the post-move position.
@@ -46,11 +40,6 @@ namespace Cards.Actions
                 return new List<AbstractCardEvent>();
 
             return new List<AbstractCardEvent> { CreateAttackEvent(previewMode) };
-        }
-
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
-        {
-            return Activate(context?.CardMono, context?.PreviewMode ?? false);
         }
 
         protected virtual AttackCardEvent CreateAttackEvent(bool previewMode)

@@ -9,9 +9,13 @@ namespace Cards.Actions
     {
         public ScrapCurrentCardAction(int baseCost, string color, AbstractEntity entity, bool visible = true) : base(baseCost, color, entity, visible) { }
 
-        public override List<AbstractCardEvent> Activate(CardMonobehaviour cardMono)
+        public override List<AbstractCardEvent> Activate(CardPlayContext context)
         {
-            return new List<AbstractCardEvent> { new ScrapCardEvent(cardMono.Card.UniqueId) };
+            // Only a played card can be scrapped; entity actions have no card.
+            if (context == null || string.IsNullOrEmpty(context.Card.UniqueId))
+                return new List<AbstractCardEvent>();
+
+            return new List<AbstractCardEvent> { new ScrapCardEvent(context.Card.UniqueId) };
         }
 
         public override string GetText()

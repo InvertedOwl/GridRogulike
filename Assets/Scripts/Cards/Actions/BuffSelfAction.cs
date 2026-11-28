@@ -19,7 +19,7 @@ namespace Cards.Actions
             this.buffAmount = buffAmount;
         }
 
-        public override List<AbstractCardEvent> Activate(CardMonobehaviour cardMono)
+        public override List<AbstractCardEvent> Activate(CardPlayContext context)
         {
             return new List<AbstractCardEvent> { new ApplyStatusSelfCardEvent(new BuffedStatus(buffAmount)) };
         }

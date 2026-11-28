@@ -83,3 +83,8 @@ MonoBehaviour:
     color: {r: 1, g: 0.3443396, b: 0.85718143, a: 1}
     title: Draw
     description: Draw cards from the top of your draw pile
+  - key: mark
+    sprite: {fileID: -632156320559168036, guid: ee9e40b598c5d17439458050fadf20fa, type: 3}
+    color: {r: 0.97735846, g: 0.31398836, b: 0.30796006, a: 1}
+    title: Mark
+    description: Marked enemies take double damage. When attacked, remove Mark.

@@ -49,7 +49,10 @@ namespace Grid {
             SetupAttack();
         }
 
-        public void PreviewAttackEvents(IEnumerable<AttackCardEvent> cardEvents)
+        // areaPositions: every tile in an area card's radius, highlighted along with the tiles it attacks.
+        public void PreviewAttackEvents(
+            IEnumerable<AttackCardEvent> cardEvents,
+            IEnumerable<Vector2Int> areaPositions = null)
         {
             ClearToAttackEmitters();
 
@@ -65,9 +68,19 @@ namespace Grid {
 
                 ShowAttackPreview(attackPosition);
             }
+
+            if (areaPositions == null)
+                return;
+
+            foreach (Vector2Int areaPosition in areaPositions)
+                ShowAttackPreview(areaPosition);
         }
 
-        public void BeginNonManualAttackPreview(IEnumerable<AttackCardEvent> cardEvents, CardMonobehaviour card)
+        // areaPositions: clicking any tile in an area card's radius also plays it, though it isn't required.
+        public void BeginNonManualAttackPreview(
+            IEnumerable<AttackCardEvent> cardEvents,
+            CardMonobehaviour card,
+            IEnumerable<Vector2Int> areaPositions = null)
         {
             _pendingNonManualAttackPreviewCard = card;
             _pendingNonManualAttackPreviewPositions.Clear();
@@ -82,6 +95,12 @@ namespace Grid {
                 if (TryGetAttackPosition(attackCardEvent, playingState.player.positionRowCol, out Vector2Int attackPosition))
                     _pendingNonManualAttackPreviewPositions.Add(attackPosition);
             }
+
+            if (areaPositions == null)
+                return;
+
+            foreach (Vector2Int areaPosition in areaPositions)
+                _pendingNonManualAttackPreviewPositions.Add(areaPosition);
         }
 
         public void BeginCardTargeting(CardMonobehaviour card)
@@ -806,6 +825,12 @@ namespace Grid {
 
             CardEventResult result = playingState.DamageEntities(targetPosition, attack.amount, attack.status, attack);
             _pendingCard?.ActivateManualAttackFollowUps(queuedAttack, target, result);
+
+            // This path resolves outside ActivateResolved, so report the attack as a finished play.
+            CardEventContext manualAttackContext = new CardEventContext();
+            manualAttackContext.Record(result);
+            CardEventPipeline.NotifyCardResolved(manualAttackContext);
+
             AttackCardEvent.PlayAttackHitFx(playingState, targetPosition, attack.hitFxKey);
             RangedStatus.ConsumeAfterAttack(playingState.player);
 

@@ -201,7 +201,7 @@ namespace Entities.Enemies
             OnBeforeAction(action);
 
             CardEventContext context = new CardEventContext();
-            foreach (AbstractCardEvent modifiedEvent in self.ModifyEvents(action.Activate((global::CardMonobehaviour)null)))
+            foreach (AbstractCardEvent modifiedEvent in self.ModifyEvents(action.Activate(Cards.CardPlayContext.ForEntity(self, previewMode: false))))
             {
                 if (!EnemyActionValidator.CanExecuteEvent(modifiedEvent, self, state))
                 {
@@ -221,6 +221,7 @@ namespace Entities.Enemies
                 yield return new WaitForSeconds(GetActionDelay(action));
             }
 
+            CardEventPipeline.NotifyCardResolved(context);
             OnAfterAction(action);
         }
 
@@ -243,7 +244,7 @@ namespace Entities.Enemies
 
             bool activatedAny = false;
             CardEventContext context = new CardEventContext();
-            foreach (AbstractCardEvent modifiedEvent in self.ModifyEvents(action.Activate((global::CardMonobehaviour)null)))
+            foreach (AbstractCardEvent modifiedEvent in self.ModifyEvents(action.Activate(Cards.CardPlayContext.ForEntity(self, previewMode: false))))
             {
                 if (!EnemyActionValidator.CanExecuteEvent(modifiedEvent, self, state))
                 {
@@ -269,6 +270,7 @@ namespace Entities.Enemies
                     self.ClearNextTurnActionPreviewForAction(action);
             }
 
+            CardEventPipeline.NotifyCardResolved(context);
             OnAfterAction(action);
             return activatedAny;
         }

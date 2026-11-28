@@ -4,8 +4,14 @@ using Entities;
 
 namespace Types.Statuses
 {
+    // Marked enemies take double damage from every attack in the next card that attacks them,
+    // then the Mark is removed. Mark lasts between turns until that happens.
     public class MarkedStatus : AbstractStatus
     {
+        // Set when this Mark doubles an attack during the current play. The Mark stays on until
+        // the play finishes, so every hit from that card is doubled, then OnCardResolved removes it.
+        private bool _usedThisCard;
+
         public MarkedStatus()
         {
             Amount = 1;
@@ -15,7 +21,12 @@ namespace Types.Statuses
         {
             // Mark is a state, not a stackable status.
             Amount = 1;
-            entity.GetComponent<Entities.MarkIndicator>()?.SetMarked(true);
+
+            // A Mark applied (or re-applied) mid-card is a fresh Mark. This is what lets the Mark
+            // card hit an already-marked enemy, use up that Mark, and leave it marked again.
+            _usedThisCard = false;
+
+            entity.GetComponent<GOList>().GetValue("MarkedIcon").SetActive(true);
         }
 
         public override bool ModifyIncomingAttack(AttackCardEvent attackEvent, bool previewMode)
@@ -26,14 +37,28 @@ namespace Types.Statuses
             attackEvent.amount *= 2;
 
             if (!previewMode)
-            {
-                Amount = 0;
-                Entity?.GetComponent<Entities.MarkIndicator>()?.SetMarked(false);
-                if (Entity?.statusManager != null)
-                    Entity.statusManager.UpdateStatuses(Entity.statusManager.statusList);
-            }
+                _usedThisCard = true;
 
             return true;
+        }
+
+        public override void OnCardResolved(CardEventContext context)
+        {
+            if (!_usedThisCard)
+                return;
+
+            _usedThisCard = false;
+            Remove();
+        }
+
+        private void Remove()
+        {
+            Amount = 0;
+            Entity?.GetComponent<Entities.MarkIndicator>()?.SetMarked(false);
+            if (Entity?.statusManager != null)
+                Entity.statusManager.UpdateStatuses(Entity.statusManager.statusList);
+
+            Entity?.GetComponent<GOList>().GetValue("MarkedIcon").SetActive(false);
         }
 
         public override List<AbstractCardEvent> Modify(List<AbstractCardEvent> cardEvents)
@@ -43,7 +68,7 @@ namespace Types.Statuses
 
         public override void OnEndTurn()
         {
-            // Mark persists until the enemy is attacked.
+            // Mark persists between turns until a card attacks the marked entity.
         }
     }
 }

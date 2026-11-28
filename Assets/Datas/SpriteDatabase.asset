@@ -141,3 +141,5 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 5ed2513190b5777429a87e1a3ca7647c, type: 3}
   - key: hourglass 1
     sprite: {fileID: 21300000, guid: 5ed2513190b5777429a87e1a3ca7647c, type: 3}
+  - key: Marked_0
+    sprite: {fileID: -632156320559168036, guid: ee9e40b598c5d17439458050fadf20fa, type: 3}
