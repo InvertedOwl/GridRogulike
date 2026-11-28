@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Cards;
 using Cards.CardStatuses;
 using Entities;
@@ -81,6 +82,79 @@ namespace Cards.CardEvents
             }
 
             modifiedEvents = ApplyIncomingTileModifiers(modifiedEvents, sourceEntity, previewMode);
+
+            if (previewMode)
+                modifiedEvents = ApplyIncomingStatusModifiers(modifiedEvents, sourceEntity, previewMode);
+
+            return modifiedEvents;
+        }
+
+        public static List<AbstractCardEvent> ApplyIncomingStatusModifiersForTarget(
+            List<AbstractCardEvent> eventQueue,
+            Vector2Int targetPosition,
+            bool previewMode = false,
+            HashSet<AbstractStatus> previewConsumedStatuses = null)
+        {
+            if (eventQueue == null ||
+                GameStateManager.Instance == null ||
+                !GameStateManager.Instance.IsCurrent<PlayingState>())
+            {
+                return eventQueue;
+            }
+
+            PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
+            if (!playingState.EntitiesOnHex(targetPosition, out List<AbstractEntity> entities) || entities.Count == 0)
+                return eventQueue;
+
+            AbstractEntity targetEntity = entities.FirstOrDefault(entity => entity != null && entity.statusManager != null);
+            if (targetEntity?.statusManager == null)
+                return eventQueue;
+
+            previewConsumedStatuses ??= new HashSet<AbstractStatus>();
+            foreach (AbstractCardEvent cardEvent in eventQueue)
+            {
+                if (cardEvent is not AttackCardEvent attackEvent)
+                    continue;
+
+                foreach (AbstractStatus status in targetEntity.statusManager.statusList.ToList())
+                {
+                    if (status.Amount <= 0 ||
+                        (previewMode && previewConsumedStatuses.Contains(status)))
+                    {
+                        continue;
+                    }
+
+                    if (status.ModifyIncomingAttack(attackEvent, previewMode) && previewMode)
+                        previewConsumedStatuses.Add(status);
+                }
+            }
+
+            return eventQueue;
+        }
+
+        private static List<AbstractCardEvent> ApplyIncomingStatusModifiers(
+            List<AbstractCardEvent> eventQueue,
+            AbstractEntity sourceEntity,
+            bool previewMode)
+        {
+            List<AbstractCardEvent> modifiedEvents = new List<AbstractCardEvent>();
+            HashSet<AbstractStatus> previewConsumedStatuses = new HashSet<AbstractStatus>();
+
+            foreach (AbstractCardEvent cardEvent in eventQueue)
+            {
+                if (TryGetIncomingTarget(cardEvent, sourceEntity, out Vector2Int targetPosition))
+                {
+                    modifiedEvents.AddRange(ApplyIncomingStatusModifiersForTarget(
+                        new List<AbstractCardEvent> { cardEvent },
+                        targetPosition,
+                        previewMode,
+                        previewConsumedStatuses));
+                }
+                else
+                {
+                    modifiedEvents.Add(cardEvent);
+                }
+            }
 
             return modifiedEvents;
         }

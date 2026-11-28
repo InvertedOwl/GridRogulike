@@ -31,6 +31,11 @@ namespace Types.Statuses
         {
         }
 
+        public virtual bool ModifyIncomingAttack(AttackCardEvent attackEvent, bool previewMode)
+        {
+            return false;
+        }
+
         public virtual void OnStartTurn()
         {
         }

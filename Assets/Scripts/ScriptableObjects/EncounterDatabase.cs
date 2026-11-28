@@ -10,7 +10,11 @@ namespace ScriptableObjects
     {
         [SerializeField] private List<EncounterData> encounters = new List<EncounterData>();
 
-        public EncounterData GetRandomEncounter(float difficulty, EnemyType enemyType, RandomState random)
+        public EncounterData GetRandomEncounter(
+            float difficulty,
+            EnemyType enemyType,
+            RandomState random,
+            HashSet<EncounterData> usedEncounters = null)
         {
             List<EncounterData> validEncounters = encounters
                 .Where(e => e != null &&
@@ -25,10 +29,27 @@ namespace ScriptableObjects
                 return null;
             }
 
+            if (usedEncounters != null)
+            {
+                List<EncounterData> unseenEncounters = validEncounters
+                    .Where(encounter => !usedEncounters.Contains(encounter))
+                    .ToList();
+
+                if (unseenEncounters.Count == 0)
+                {
+                    usedEncounters.Clear();
+                    unseenEncounters = validEncounters;
+                }
+
+                validEncounters = unseenEncounters;
+            }
+
             if (random == null)
                 random = RunInfo.NewRandom("encounters");
 
-            return validEncounters[random.Next(0, validEncounters.Count)];
+            EncounterData selectedEncounter = validEncounters[random.Next(0, validEncounters.Count)];
+            usedEncounters?.Add(selectedEncounter);
+            return selectedEncounter;
         }
     }
 }

@@ -308,4 +308,18 @@ namespace Cards.CardList
             new ScrapCurrentCardAction(0, "basic", null)
         );
     }
+
+    [CardDefinition("Mark")]
+    public sealed class MarkCard : CardDefinition
+    {
+        public override string DisplayName => "Mark";
+        public override Rarity Rarity => Rarity.Common;
+        public override CardSet CardSet => CardSet.Base;
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
+        public override bool CanShowInShop => true;
+        public override List<AbstractAction> BuildActions() => Actions(
+            new AttackAction(1, "basic", null, 5),
+            new ApplyStatusToEntityAction(0, "basic", null, StatusApplicationType.Mark, 1)
+        );
+    }
 }

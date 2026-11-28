@@ -804,7 +804,7 @@ namespace Grid {
                 targetPosition,
                 false);
 
-            CardEventResult result = playingState.DamageEntities(targetPosition, attack.amount, attack.status, queuedAttack);
+            CardEventResult result = playingState.DamageEntities(targetPosition, attack.amount, attack.status, attack);
             _pendingCard?.ActivateManualAttackFollowUps(queuedAttack, target, result);
             AttackCardEvent.PlayAttackHitFx(playingState, targetPosition, attack.hitFxKey);
             RangedStatus.ConsumeAfterAttack(playingState.player);
@@ -822,6 +822,10 @@ namespace Grid {
             List<AbstractCardEvent> modifiedEvents = CardEventPipeline.ApplyIncomingTileModifiersForTarget(
                 new List<AbstractCardEvent> { attackToModify },
                 playingState.player,
+                targetPosition,
+                previewMode);
+            modifiedEvents = CardEventPipeline.ApplyIncomingStatusModifiersForTarget(
+                modifiedEvents,
                 targetPosition,
                 previewMode);
 

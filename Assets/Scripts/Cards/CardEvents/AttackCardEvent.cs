@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Entities;
 using Grid;
 using StateManager;
@@ -105,7 +106,15 @@ namespace Cards.CardEvents
                     targetPosition = HexGridManager.MoveHex(entity.positionRowCol, direction, distance);
                 }
 
-                CardEventResult result = playing.DamageEntities(targetPosition, amount, status, this);
+                List<AbstractCardEvent> modifiedEvents = CardEventPipeline.ApplyIncomingStatusModifiersForTarget(
+                    new List<AbstractCardEvent> { this },
+                    targetPosition);
+                AttackCardEvent modifiedAttack = modifiedEvents.OfType<AttackCardEvent>().FirstOrDefault() ?? this;
+                CardEventResult result = playing.DamageEntities(
+                    targetPosition,
+                    modifiedAttack.amount,
+                    modifiedAttack.status,
+                    modifiedAttack);
                 PlayAttackHitFx(playing, targetPosition, hitFxKey);
                 RangedStatus.ConsumeAfterAttack(entity);
                 return result;

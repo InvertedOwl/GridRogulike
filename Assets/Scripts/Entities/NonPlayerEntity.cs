@@ -39,7 +39,6 @@ namespace Entities
             BattleStats.DamageDoneThisTurn += damage;
             base.Damage(damage, triggerDamageReceivedStatuses);
         }
-        
 
         public override void Die()
         {

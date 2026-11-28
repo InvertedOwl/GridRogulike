@@ -26,7 +26,8 @@ namespace Cards.Actions
         Volatile,
         Dizzy,
         Daze,
-        ShieldCarryover
+        ShieldCarryover,
+        Mark
     }
 
     public class ApplyStatusToEntityAction : AbstractAction
@@ -71,17 +72,26 @@ namespace Cards.Actions
 
         public override string GetText()
         {
+            if (statusType == StatusApplicationType.Mark)
+                return "Mark target";
+
             return "Apply " + amount + " " + StatusIcon() + " to target";
         }
 
         public override string GetText(CardActionPreview preview)
         {
+            if (statusType == StatusApplicationType.Mark)
+                return "Mark target";
+
             int finalAmount = preview.GetTotalFinalValue(CardPreviewKeys.StatusAmount, amount);
             return "Apply " + preview.FormatValue(StatusIcon(), amount, finalAmount) + " to target";
         }
 
         public override string ToSimpleText()
         {
+            if (statusType == StatusApplicationType.Mark)
+                return "Mark";
+
             return amount + " " + StatusIcon();
         }
 
@@ -140,6 +150,8 @@ namespace Cards.Actions
                     return new DizzyStatus(amount, statusRandom);
                 case StatusApplicationType.ShieldCarryover:
                     return new ShieldCarryoverStatus(amount);
+                case StatusApplicationType.Mark:
+                    return new MarkedStatus();
                 case StatusApplicationType.Buffed:
                 default:
                     return new BuffedStatus(amount);
@@ -182,6 +194,8 @@ namespace Cards.Actions
                     return "<sprite name=\"dazed\">";
                 case StatusApplicationType.ShieldCarryover:
                     return "<sprite name=\"shield\">";
+                case StatusApplicationType.Mark:
+                    return "Mark";
                 case StatusApplicationType.Buffed:
                 default:
                     return "<sprite name=\"buffenemies\">";

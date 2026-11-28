@@ -40,6 +40,7 @@ namespace StateManager
         public static MapSaveData mapSaveData;
 
         private List<GameObject> linesList = new List<GameObject>();
+        private readonly Dictionary<EnemyType, HashSet<EncounterData>> usedEncountersByType = new();
         
         public MapNode currentNode;
         public List<List<MapNode>> mapLayers = new List<List<MapNode>>();
@@ -162,6 +163,7 @@ namespace StateManager
             ResetMapGenerationRandoms();
             ClearGeneratedMapObjects();
             mapLayers.Clear();
+            usedEncountersByType.Clear();
 
             // Ensure we have at least 2 layers to have a start and an end
             layers = Mathf.Max(2, layers);
@@ -307,15 +309,20 @@ namespace StateManager
             const float encounterDifficulty = 0f;
             random ??= RunInfo.NewRandom("encounters");
             EncounterData encounter = null;
+            if (!usedEncountersByType.TryGetValue(enemyType, out HashSet<EncounterData> usedEncounters))
+            {
+                usedEncounters = new HashSet<EncounterData>();
+                usedEncountersByType.Add(enemyType, usedEncounters);
+            }
 
             if (encounterDatabase != null)
-                encounter = encounterDatabase.GetRandomEncounter(encounterDifficulty, enemyType, random);
+                encounter = encounterDatabase.GetRandomEncounter(encounterDifficulty, enemyType, random, usedEncounters);
 
             if (encounter == null)
             {
                 EnemyData fallbackEncounterData = GetComponent<EnemyData>();
                 if (fallbackEncounterData != null)
-                    encounter = fallbackEncounterData.GetRandomEncounter(encounterDifficulty, enemyType, random);
+                    encounter = fallbackEncounterData.GetRandomEncounter(encounterDifficulty, enemyType, random, usedEncounters);
             }
 
             if (encounter != null)

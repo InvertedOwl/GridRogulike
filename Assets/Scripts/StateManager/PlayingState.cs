@@ -44,7 +44,7 @@ namespace StateManager
                 bool changed = _allowUserInput != value;
                 _allowUserInput = value;
                 Deck.Instance.SetInactive(!value, false);
-                EndTurnButton.interactable = value;
+                RefreshEndTurnButtonState();
                 RedrawButton.interactable = value;
 
                 Deck.Instance.UpdatePlayability();
@@ -374,10 +374,14 @@ namespace StateManager
                 _hasCameraResetPosition = true;
             }
 
-            // The scene camera starts framed on the player's initial tile. Keep
-            // that as the world-space baseline so the initial entity average
-            // produces a real offset instead of being normalized back to zero.
-            _cameraWorldOrigin = GetPlayerHexWorldPosition();
+            // The scene camera is framed on the original (0, 0) tile. Keep that
+            // fixed baseline so a newly selected spawn tile shifts the camera
+            // along with the player instead of being normalized back to zero.
+            _cameraWorldOrigin = HexGridManager.Instance._hexObjects.TryGetValue(
+                Vector2Int.zero,
+                out GameObject originTile) && originTile != null
+                ? originTile.transform.position
+                : GetPlayerHexWorldPosition();
             _cameraFollowActive = true;
 
             EasePosition resetEase = cameraFollowRig.GetComponent<EasePosition>();
@@ -610,6 +614,8 @@ namespace StateManager
 
         private void RefreshPhaseInputState()
         {
+            RefreshEndTurnButtonState();
+
             if (CurrentTurnPhase == TurnPhase.Move)
             {
                 Deck.Instance?.SetHandToUnused();
@@ -622,6 +628,12 @@ namespace StateManager
 
             Deck.Instance?.MarkPlayabilityDirty();
             Deck.Instance?.UpdatePlayability();
+        }
+
+        private void RefreshEndTurnButtonState()
+        {
+            if (EndTurnButton != null)
+                EndTurnButton.interactable = _allowUserInput && !IsMovePhaseActive;
         }
 
         public void OnAllPhasesEnd()
@@ -842,10 +854,33 @@ namespace StateManager
             }
 
             Debug.Log(random);
-            player.positionRowCol = new Vector2Int(0, 0);
-            
-            var spawnSpots = GetOrderedBoardPositions()
-                .Where(p => !entities.Any(e => e.positionRowCol == p))
+            List<Vector2Int> boardPositions = GetOrderedBoardPositions();
+            List<Vector2Int> validPlayerPositions = new();
+
+            foreach (Vector2Int candidate in boardPositions)
+            {
+                Dictionary<Vector2Int, int> distances = _grid.CalculateDistanceMap(candidate, new List<Vector2Int>());
+                int safeEnemyPositionCount = boardPositions.Count(position =>
+                    position != candidate &&
+                    distances.TryGetValue(position, out int distance) &&
+                    distance >= 2);
+
+                if (safeEnemyPositionCount >= encounterData.enemies.Count)
+                    validPlayerPositions.Add(candidate);
+            }
+
+            if (validPlayerPositions.Count == 0)
+            {
+                throw new Exception("No player spawn position can keep every encounter enemy at least two tiles away.");
+            }
+
+            player.positionRowCol = validPlayerPositions[random.Next(validPlayerPositions.Count)];
+            Dictionary<Vector2Int, int> playerDistances =
+                _grid.CalculateDistanceMap(player.positionRowCol, new List<Vector2Int>());
+            List<Vector2Int> spawnSpots = boardPositions
+                .Where(position => position != player.positionRowCol &&
+                                   playerDistances.TryGetValue(position, out int distance) &&
+                                   distance <= 3 && distance > 1)
                 .OrderBy(_ => random.Next())
                 .ToList();
             
@@ -2389,7 +2424,7 @@ namespace StateManager
 
             var results = new List<EncounterResult>
             {
-                new() { type = EncounterResultType.Money, amount = RewardMoney }
+                new() { type = EncounterResultType.Money, amount = RewardMoney + turnsLeft }
             };
             if (encounterData?.rewards != null)
                 results.AddRange(encounterData.rewards);

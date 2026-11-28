@@ -42,10 +42,15 @@ namespace Entities.Enemies
         [SerializeField]
         public List<EncounterData> enemies;
 
-        public EncounterData GetRandomEncounter(float difficulty, EnemyType enemyType, RandomState random)
+        public EncounterData GetRandomEncounter(
+            float difficulty,
+            EnemyType enemyType,
+            RandomState random,
+            HashSet<EncounterData> usedEncounters = null)
         {
             var validEncounter = enemies
-                .Where(e => difficulty >= e.DifficultyMin && difficulty <= e.DifficultyMax).Where(e => e.EncounterType == enemyType)
+                .Where(e => e != null && difficulty >= e.DifficultyMin && difficulty <= e.DifficultyMax)
+                .Where(e => e.EncounterType == enemyType)
                 .ToList();
 
             if (validEncounter.Count == 0)
@@ -54,7 +59,24 @@ namespace Entities.Enemies
                 return null;
             }
 
-            return validEncounter[random.Next(0, validEncounter.Count)];
+            if (usedEncounters != null)
+            {
+                List<EncounterData> unseenEncounters = validEncounter
+                    .Where(encounter => !usedEncounters.Contains(encounter))
+                    .ToList();
+
+                if (unseenEncounters.Count == 0)
+                {
+                    usedEncounters.Clear();
+                    unseenEncounters = validEncounter;
+                }
+
+                validEncounter = unseenEncounters;
+            }
+
+            EncounterData selectedEncounter = validEncounter[random.Next(0, validEncounter.Count)];
+            usedEncounters?.Add(selectedEncounter);
+            return selectedEncounter;
         }
     }
 }

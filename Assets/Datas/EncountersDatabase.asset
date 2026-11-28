@@ -17,29 +17,35 @@ MonoBehaviour:
     DifficultyMax: 2
     enemies:
     - Spy
+    - Spy
     - Sector
     environmentPassives: []
     EncounterType: 0
     PerlinNoiseSeed: 0
-    TurnsLeft: 6
+    TurnsLeft: 10
+    rewards: []
   - DifficultyMin: 0
     DifficultyMax: 2
     enemies:
     - Snake
     - Flyer
+    - Flyer
     environmentPassives: []
     EncounterType: 0
     PerlinNoiseSeed: 0
-    TurnsLeft: 5
+    TurnsLeft: 9
+    rewards: []
   - DifficultyMin: 0
     DifficultyMax: 2
     enemies:
     - Flyer
     - Spy
+    - Spy
     environmentPassives: []
     EncounterType: 0
     PerlinNoiseSeed: 0
-    TurnsLeft: 6
+    TurnsLeft: 10
+    rewards: []
   - DifficultyMin: 0
     DifficultyMax: 2
     enemies:
@@ -49,4 +55,5 @@ MonoBehaviour:
     environmentPassives: []
     EncounterType: 0
     PerlinNoiseSeed: 0
-    TurnsLeft: 8
+    TurnsLeft: 10
+    rewards: []
