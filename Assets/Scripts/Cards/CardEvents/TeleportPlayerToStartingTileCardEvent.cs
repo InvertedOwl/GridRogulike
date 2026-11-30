@@ -7,8 +7,6 @@ namespace Cards.CardEvents
 {
     public class TeleportPlayerToStartingTileCardEvent : AbstractCardEvent
     {
-        private static readonly Vector2Int StartingTilePosition = Vector2Int.zero;
-
         public override Dictionary<string, PreviewValue> GetPreviewValues()
         {
             return new Dictionary<string, PreviewValue>();
@@ -22,7 +20,7 @@ namespace Cards.CardEvents
             if (GameStateManager.Instance.GetCurrent<PlayingState>() is not { } playingState)
                 return;
 
-            playingState.MoveEntity(entity, StartingTilePosition);
+            playingState.MoveEntity(entity, playingState.PlayerStartPosition);
         }
     }
 }

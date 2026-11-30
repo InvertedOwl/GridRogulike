@@ -446,6 +446,17 @@ namespace Types.Tiles
                 },
                 icon: "overcharge"),
 
+            // Placed by board maps. HexGridManager keeps walls off the walkable board.
+            [HexGridManager.WallTileId] = new (
+                "Wall",
+                "Blocks movement and line of sight.",
+                TileSetEnum.System,
+                false,
+                Rarity.Common,
+                TileType.Neutral,
+                (e, card, context) => e,
+                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractCardEvent>>>()),
+
             ["basic"] = new (
                 "Basic",
                 "No effect.",

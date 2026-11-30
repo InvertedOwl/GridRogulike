@@ -214,6 +214,7 @@ namespace StateManager
             RestoreOrInitializeTileCountdownStates();
             ResetCombatTileTriggers();
             SpawnEncounterEnvironmentPassives();
+            ApplyBoardBackground();
             RunInfo.Instance.CurrentSteps = 0;
             SubscribeToRunInfoEvents();
             _enemyPlanningPositions.Clear();
@@ -855,6 +856,35 @@ namespace StateManager
 
             Debug.Log(random);
             List<Vector2Int> boardPositions = GetOrderedBoardPositions();
+
+            player.positionRowCol = ChoosePlayerSpawn(boardPositions);
+            PlayerStartPosition = player.positionRowCol;
+            List<Vector2Int> spawnSpots = ChooseEnemySpawns(boardPositions, player.positionRowCol);
+
+            entities.AddRange(SpawnEncounter(spawnSpots));
+            ApplyEnemyHealthScaling();
+            SpawnActivePassiveEntities();
+
+            // Not enough spawn spots
+            if (numNormalEnemy > 0 || numHardEnemy > 0 || numBossEnemy > 0)
+            {
+                Debug.Log("Not enough spawn spots");
+            }
+            Debug.Log("Player position: " + player.positionRowCol);
+            
+            Debug.Log("Player is in " + entities
+                .Contains(player));
+            
+            _enemyPlanningPositions.Clear();
+        }
+
+        // A spawn painted on the board's map wins. Otherwise pick any tile that leaves room
+        // for every enemy to start at least two tiles away.
+        private Vector2Int ChoosePlayerSpawn(List<Vector2Int> boardPositions)
+        {
+            if (_board != null && _board.PlayerSpawns.Count > 0)
+                return _board.PlayerSpawns[random.Next(_board.PlayerSpawns.Count)];
+
             List<Vector2Int> validPlayerPositions = new();
 
             foreach (Vector2Int candidate in boardPositions)
@@ -874,32 +904,34 @@ namespace StateManager
                 throw new Exception("No player spawn position can keep every encounter enemy at least two tiles away.");
             }
 
-            player.positionRowCol = validPlayerPositions[random.Next(validPlayerPositions.Count)];
+            return validPlayerPositions[random.Next(validPlayerPositions.Count)];
+        }
+
+        // Enemy spawns painted on the map come first (in painted order, or shuffled), then the
+        // default spots 2-3 tiles from the player fill in if the map has fewer spawns than enemies.
+        private List<Vector2Int> ChooseEnemySpawns(List<Vector2Int> boardPositions, Vector2Int playerPosition)
+        {
             Dictionary<Vector2Int, int> playerDistances =
-                _grid.CalculateDistanceMap(player.positionRowCol, new List<Vector2Int>());
-            List<Vector2Int> spawnSpots = boardPositions
-                .Where(position => position != player.positionRowCol &&
+                _grid.CalculateDistanceMap(playerPosition, new List<Vector2Int>());
+            List<Vector2Int> defaultSpots = boardPositions
+                .Where(position => position != playerPosition &&
                                    playerDistances.TryGetValue(position, out int distance) &&
                                    distance <= 3 && distance > 1)
                 .OrderBy(_ => random.Next())
                 .ToList();
-            
-            
-            entities.AddRange(SpawnEncounter(spawnSpots));
-            ApplyEnemyHealthScaling();
-            SpawnActivePassiveEntities();
 
-            // Not enough spawn spots
-            if (numNormalEnemy > 0 || numHardEnemy > 0 || numBossEnemy > 0)
-            {
-                Debug.Log("Not enough spawn spots");
-            }
-            Debug.Log("Player position: " + player.positionRowCol);
-            
-            Debug.Log("Player is in " + entities
-                .Contains(player));
-            
-            _enemyPlanningPositions.Clear();
+            if (_board == null || _board.EnemySpawns.Count == 0)
+                return defaultSpots;
+
+            List<Vector2Int> paintedSpots = _board.EnemySpawns
+                .Where(position => position != playerPosition)
+                .ToList();
+
+            if (!_board.EnemySpawnsInOrder)
+                paintedSpots = paintedSpots.OrderBy(_ => random.Next()).ToList();
+
+            paintedSpots.AddRange(defaultSpots.Where(position => !paintedSpots.Contains(position)));
+            return paintedSpots;
         }
 
         private bool TryGetRandomEmptyHex(RandomState randomState, out Vector2Int pos)
@@ -1048,55 +1080,55 @@ namespace StateManager
             return Mathf.Max(1, Mathf.RoundToInt(amount * multiplier));
         }
         
-        [Header("Generated Initial Map")]
-        [SerializeField] private bool generateInitialMap = true;
+        [Header("Default Board (encounters without maps)")]
         [SerializeField] private int initialMapRadius = 2;
-        [SerializeField] private string homeTileType = "start";
         [SerializeField] private string generatedTileType = "basic";
         [SerializeField, Min(0.001f)] private float tileHeightNoiseScale = 0.001f;
 
-        public List<MapData> maps = new List<MapData>();
+        private GeneratedBoard _board;
 
+        // Where the player started this fight.
+        public Vector2Int PlayerStartPosition { get; private set; }
+
+        // The encounter owns the board: every fight rebuilds it from the encounter's map and seed,
+        // so a resumed fight gets the same board it started with.
         private void SetupInitialTiles()
         {
-            var origin = new Vector2Int(0, 0);
-            int perlinNoiseSeed = encounterData != null ? encounterData.PerlinNoiseSeed : 0;
-            RandomState noiseOffsetRandom = new RandomState(perlinNoiseSeed);
-            Vector2 noiseOffset = new Vector2(
-                (float)noiseOffsetRandom.NextDouble() * 10000f,
-                (float)noiseOffsetRandom.NextDouble() * 10000f);
+            int seed = encounterData != null ? encounterData.PerlinNoiseSeed : 0;
+            _board = BoardGenerator.Generate(
+                SelectEncounterBoard(seed),
+                initialMapRadius,
+                generatedTileType,
+                seed,
+                tileHeightNoiseScale);
 
-            if (generateInitialMap)
-            {
-                foreach (Vector2Int position in HexGridManager.HexesInRadius(initialMapRadius))
-                {
-                    _grid.TryAdd(position, position == origin ? homeTileType : generatedTileType);
-                }
-            }
-
-            foreach (MapData map in maps)
-            {
-                foreach (MapEntry mapEntry in map.entries)
-                {
-                    _grid.TryAdd(mapEntry.key, mapEntry.value);
-                }
-            }
-
-            foreach (Vector2Int position in _grid.BoardDictionary.Keys)
-            {
-                _grid.SetHeight(position, GetNoiseHeight(position, noiseOffset));
-            }
-            
-            _grid.UpdateBoard();
+            _grid.SetColorScheme(_board.Colors);
+            _grid.SetBoard(_board.Tiles, _board.Heights, _board.Walls);
+            SpawnBG.instance?.SetBoardColors(_board.Colors?.backgroundColors?.Select(color => (Color)color));
         }
 
-        private int GetNoiseHeight(Vector2Int position, Vector2 noiseOffset)
+        // Environment passives flip the background when they're added, and they already use the
+        // map's background colors. With no passives, flip it here so the map's colors show.
+        private void ApplyBoardBackground()
         {
-            Vector2 center = HexGridManager.GetHexCenter(position.x, position.y);
-            float noise = Mathf.PerlinNoise(
-                center.x * tileHeightNoiseScale + noiseOffset.x,
-                center.y * tileHeightNoiseScale + noiseOffset.y);
-            return Mathf.Min(2, Mathf.FloorToInt(noise * 3f));
+            if (SpawnBG.instance == null || !SpawnBG.instance.HasBoardColors)
+                return;
+
+            if (EnvironmentManager.instance != null && EnvironmentManager.instance.GetPassiveEntries().Count > 0)
+                return;
+
+            SpawnBG.instance.SetColorAnimation();
+        }
+
+        private BoardMapData SelectEncounterBoard(int seed)
+        {
+            if (encounterData == null)
+                return null;
+
+            // Normally already picked in EncounterData.CreateRuntimeCopy. This only covers
+            // encounters that didn't go through it.
+            encounterData.SelectedBoard ??= encounterData.PickBoard(new RandomState(seed));
+            return encounterData.SelectedBoard;
         }
 
         private void RestoreOrInitializeTileCountdownStates()
@@ -1943,6 +1975,10 @@ namespace StateManager
             cameraFollowEntity = null;
             RefreshSelectedEntityCircle();
             ClearBattleTiles();
+            // Drop the map's colors first, so flattening the tiles and clearing passives below
+            // return the board and background to the normal colors.
+            HexGridManager.Instance?.SetColorScheme(null);
+            SpawnBG.instance?.SetBoardColors(null);
             HexGridManager.Instance?.ResetAllHeights();
             PlayWindowOutSound();
             playingHealth.targetLocation = new Vector3(0, -600, 0);

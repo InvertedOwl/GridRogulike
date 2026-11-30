@@ -17,6 +17,7 @@ namespace Grid
     public class MapData
     {
         public List<MapEntry> entries = new List<MapEntry>();
+        public List<Vector2Int> walls = new List<Vector2Int>();
 
         public Dictionary<Vector2Int, string> ToDictionary()
         {

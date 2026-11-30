@@ -1655,12 +1655,12 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 85
   m_MaskInteraction: 0
-  m_Sprite: {fileID: -632156320559168036, guid: ee9e40b598c5d17439458050fadf20fa, type: 3}
+  m_Sprite: {fileID: 21300000, guid: ee9e40b598c5d17439458050fadf20fa, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 0.92156863}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
-  m_Size: {x: 1, y: 1}
+  m_Size: {x: 10, y: 10}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
@@ -2081,7 +2081,8 @@ RectTransform:
   m_LocalPosition: {x: 0, y: 0, z: 0.043}
   m_LocalScale: {x: 0.005936705, y: 0.005936705, z: 0.005936705}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 6201085167900195715}
   m_Father: {fileID: 840955106872033110}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -2163,7 +2164,6 @@ RectTransform:
   - {fileID: 2319963291853731923}
   - {fileID: 6449685655271558551}
   - {fileID: 2584316636663017874}
-  - {fileID: 6201085167900195715}
   m_Father: {fileID: 568234234297479083}
   m_LocalEulerAnglesHint: {x: 10, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -2988,16 +2988,16 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7711962620488610644}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0.017}
-  m_LocalScale: {x: 0.012181605, y: 0.012181605, z: 0.012181605}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: -4.379536}
+  m_LocalScale: {x: 2.0519137, y: 2.0519137, z: 2.0519133}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 840955106872033110}
+  m_Father: {fileID: 2584316636663017874}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 2.19, y: -0.158}
+  m_AnchoredPosition: {x: -177.70795, y: 41.774}
   m_SizeDelta: {x: 100, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2798158372436640619

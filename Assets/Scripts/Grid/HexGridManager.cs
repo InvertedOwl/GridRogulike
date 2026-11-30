@@ -39,10 +39,21 @@ namespace Grid
         private static float _hexWidth = 1f;
         private const int OrthogonalLayerCount = 5;
 
+        public const string WallTileId = "wall";
+        // Walls are drawn above the tallest floor tile so they read as pillars.
+        private const int WallDisplayHeight = 3;
+
         public GameObject hexPrefab;
         private Dictionary<Vector2Int, string> _boardDictionary = new Dictionary<Vector2Int, string>();
         private Dictionary<Vector2Int, int> _heightDictionary = new Dictionary<Vector2Int, int>();
         public Dictionary<Vector2Int, GameObject> _hexObjects = new Dictionary<Vector2Int, GameObject>();
+        // Walls are kept out of _boardDictionary on purpose. Movement, pathing, pushes, card
+        // range and enemy line checks all treat positions that aren't on the board as blocked,
+        // so walls block movement and line of sight without any of that code knowing about them.
+        private HashSet<Vector2Int> _walls = new HashSet<Vector2Int>();
+        private readonly Dictionary<Vector2Int, GameObject> _wallObjects = new Dictionary<Vector2Int, GameObject>();
+        // The current fight's map colors, or null to use the normal tile colors.
+        private BoardColorScheme _colorScheme;
         public Transform grid;
         public static HexGridManager Instance;
         private static MapData _saveData;
@@ -109,21 +120,59 @@ namespace Grid
             //     new Vector3(normalizedPos.x, normalizedPos.y, -10);
         }
 
-        public void TryAdd(Vector2Int current, string type, int height = 0)
+        // Replaces the whole board (walkable tiles, heights and walls) and rebuilds the tile objects.
+        public void SetBoard(
+            IReadOnlyDictionary<Vector2Int, string> tiles,
+            IReadOnlyDictionary<Vector2Int, int> heights,
+            IEnumerable<Vector2Int> walls)
         {
-            if (!_boardDictionary.ContainsKey(current))
+            _boardDictionary = new Dictionary<Vector2Int, string>();
+            _heightDictionary = new Dictionary<Vector2Int, int>();
+
+            if (tiles != null)
             {
-                _boardDictionary.Add(current, type);
-                _heightDictionary[current] = Mathf.Max(0, height);
+                foreach (KeyValuePair<Vector2Int, string> tile in tiles)
+                {
+                    _boardDictionary[tile.Key] = tile.Value;
+                    int height = heights != null && heights.TryGetValue(tile.Key, out int value) ? value : 0;
+                    _heightDictionary[tile.Key] = Mathf.Max(0, height);
+                }
             }
+
+            _walls = walls != null ? new HashSet<Vector2Int>(walls) : new HashSet<Vector2Int>();
+            _walls.ExceptWith(_boardDictionary.Keys);
+
+            UpdateBoard();
         }
 
-        public void Replace(Vector2Int current, string type)
+        public bool IsWall(Vector2Int position)
         {
-            _boardDictionary[current] = type;
-            if (!_heightDictionary.ContainsKey(current))
-                _heightDictionary[current] = 0;
+            return _walls.Contains(position);
         }
+
+        // Call before SetBoard so new tiles get the colors. Null (or a disabled scheme) goes back
+        // to the normal colors for tiles built or recolored afterwards.
+        public void SetColorScheme(BoardColorScheme scheme)
+        {
+            _colorScheme = scheme != null && scheme.enabled ? scheme : null;
+        }
+
+        // Plain floor tiles follow the map's height colors. Special tile types keep their own color.
+        private bool TryGetSchemeTileColor(Vector2Int position, out Color color)
+        {
+            color = default;
+            if (_colorScheme == null ||
+                !_boardDictionary.TryGetValue(position, out string tileId) ||
+                tileId != BoardMapData.DefaultTileId)
+            {
+                return false;
+            }
+
+            color = SpawnBG.RandomizeColor(_colorScheme.GetHeightColor(GetHeight(position)), 0.001f, 0.005f, 0.01f);
+            return true;
+        }
+
+        public IReadOnlyCollection<Vector2Int> Walls => _walls;
 
         public int GetHeight(Vector2Int position)
         {
@@ -145,6 +194,9 @@ namespace Grid
                     tileOrthogonalSeparation,
                     _heightDictionary[position]);
                 AnimateTileToPosition(tile, targetPosition);
+
+                if (TryGetSchemeTileColor(position, out Color schemeColor))
+                    SetHexObjectDisplayColors(tile, schemeColor);
             }
         }
 
@@ -195,6 +247,7 @@ namespace Grid
                 });
             }
 
+            data.walls = _walls.OrderBy(position => position.x).ThenBy(position => position.y).ToList();
             return data;
         }
 
@@ -207,6 +260,8 @@ namespace Grid
 
             _boardDictionary = data.ToDictionary();
             _heightDictionary = data.ToHeightDictionary();
+            _walls = data.walls != null ? new HashSet<Vector2Int>(data.walls) : new HashSet<Vector2Int>();
+            _walls.ExceptWith(_boardDictionary.Keys);
             UpdateBoard();
         }
 
@@ -242,6 +297,7 @@ namespace Grid
             }
 
             _hexObjects.Clear();
+            _wallObjects.Clear();
             _tileBaseScales.Clear();
 
             foreach (var kvp in _boardDictionary)
@@ -264,7 +320,36 @@ namespace Grid
                 SetHeight(pos, GetHeight(pos));
             }
 
+            foreach (Vector2Int pos in _walls)
+            {
+                CreateWallObject(pos);
+            }
+
             SpawnBG.instance?.RefreshDecorations();
+        }
+
+        // Walls get no click or hover forwarders, so they can't be picked as a move or card target.
+        private void CreateWallObject(Vector2Int pos)
+        {
+            GameObject wallHex = GetHexPrefab(WallTileId, grid);
+            Vector3 targetPosition = GetHexCenterWithOrthogonalOffset(
+                pos.x,
+                pos.y,
+                tileOrthogonalSeparation,
+                WallDisplayHeight);
+            wallHex.transform.localPosition = targetPosition;
+            _wallObjects[pos] = wallHex;
+
+            SpriteRenderer displayRenderer = wallHex.transform.GetChild(3).GetComponent<SpriteRenderer>();
+            displayRenderer.sortingOrder = (int)(wallHex.transform.position.y * -3);
+
+            // Must be set, or the preview handler registers itself as the tile at (0,0).
+            wallHex.GetComponent<HexPreviewHandler>().currentPos = pos;
+
+            if (_colorScheme != null)
+                SetHexObjectDisplayColors(wallHex, _colorScheme.wallColor);
+
+            AnimateTileToPosition(wallHex, targetPosition);
         }
 
         private void AttachClickForwarder(GameObject hexObj, Vector2Int gridPos)
@@ -541,6 +626,13 @@ namespace Grid
 
                 if (entry.TileType == "basic")
                 {
+                    // A map with its own colors keeps them while the background changes around it.
+                    if (TryGetSchemeTileColor(entry.Position, out Color schemeColor))
+                    {
+                        StartCoroutine(SetTileColorAfterDelay(entry.Tile, schemeColor, colorChangeDelay));
+                        continue;
+                    }
+
                     Color color = colors[UnityEngine.Random.Range(0, colors.Count)];
                     StartCoroutine(SetBasicTileColorAfterDelay(entry.Tile, color, colorChangeDelay));
                 }
@@ -563,6 +655,7 @@ namespace Grid
                 tiles.Add(new BoardTileAnimationEntry
                 {
                     Tile = tile,
+                    Position = position,
                     TileType = tileType,
                     Ring = HexDistance(centerCoords, position)
                 });
@@ -609,6 +702,14 @@ namespace Grid
             SetHexObjectDisplayColors(tile, color);
         }
 
+        private IEnumerator SetTileColorAfterDelay(GameObject tile, Color color, float colorChangeDelay)
+        {
+            yield return new WaitForSeconds(Mathf.Max(0f, colorChangeDelay));
+
+            if (tile != null)
+                SetHexObjectDisplayColors(tile, color);
+        }
+
         private void SetHexObjectDisplayColors(GameObject tile, Color color)
         {
             GOList goList = tile.GetComponentInChildren<GOList>();
@@ -645,6 +746,7 @@ namespace Grid
         private struct BoardTileAnimationEntry
         {
             public GameObject Tile;
+            public Vector2Int Position;
             public string TileType;
             public int Ring;
         }

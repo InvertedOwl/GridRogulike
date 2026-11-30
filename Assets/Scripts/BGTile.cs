@@ -196,6 +196,9 @@ public class BGTile : MonoBehaviour
 
     private bool IsGameplayTile(Vector2Int coords)
     {
+        if (HexGridManager.Instance.IsWall(coords))
+            return true;
+
         return HexGridManager.Instance.BoardDictionary.TryGetValue(coords, out string tileType) &&
                tileType != "none";
     }

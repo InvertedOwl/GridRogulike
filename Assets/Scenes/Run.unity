@@ -2656,7 +2656,6 @@ Transform:
   - {fileID: 1054202566}
   - {fileID: 718058140}
   - {fileID: 698215252}
-  - {fileID: 1127343414}
   - {fileID: 2102400002}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -26534,58 +26533,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1122213955}
   m_CullTransparentMesh: 1
---- !u!1 &1127343413
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1127343414}
-  - component: {fileID: 1127343415}
-  m_Layer: 0
-  m_Name: TilePickState
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1127343414
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1127343413}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 170506536}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1127343415
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1127343413}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 38070dcfcf43454996f165a2aeea5c68, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::StateManager.TilePickState
-  window: {fileID: 1784090627}
-  choices: []
-  tiles:
-  - {fileID: 1917113368}
-  - {fileID: 513678769}
-  - {fileID: 959368587}
-  boardZ: 0
-  previewDepthOffset: -0.05
 --- !u!224 &1128874749 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 5047102865341555486, guid: 57609e1eb4ad74ebba2bca406dcec7ad, type: 3}
@@ -27556,7 +27503,7 @@ MonoBehaviour:
   m_HandleRect: {fileID: 1247426029}
   m_Direction: 0
   m_Value: 1
-  m_Size: 0.51592994
+  m_Size: 1
   m_NumberOfSteps: 0
   m_OnValueChanged:
     m_PersistentCalls:
@@ -29693,12 +29640,9 @@ MonoBehaviour:
   enemyDamageScalePerMapLayer: 0.05
   playingUI: {fileID: 900554495}
   playingHealth: {fileID: 6097504617308708764}
-  generateInitialMap: 1
   initialMapRadius: 4
-  homeTileType: basic
   generatedTileType: basic
   tileHeightNoiseScale: 0.3
-  maps: []
 --- !u!114 &1327594992
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -30684,6 +30628,10 @@ MonoBehaviour:
   - draw
   - draw
   - draw
+  _newTile: {fileID: 0}
+  _grid: {fileID: 0}
+  _chosenIndex: 0
+  _windowVisible: 0
   tiles:
   - {fileID: 1917113368}
   - {fileID: 513678769}

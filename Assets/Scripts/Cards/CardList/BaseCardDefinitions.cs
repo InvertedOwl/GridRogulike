@@ -101,7 +101,6 @@ namespace Cards.CardList
     // -- Conditional offense --
     // Common
     [CardDefinition("Planted")]
-    [StartingDeck(StartingDecks.basic, 1)]
     public sealed class Planted : CardDefinition
     {
         public override string DisplayName => "Planted";
@@ -310,7 +309,6 @@ namespace Cards.CardList
     }
 
     [CardDefinition("Mark")]
-    [StartingDeck(StartingDecks.basic, 1)]
     public sealed class MarkCard : CardDefinition
     {
         public override string DisplayName => "Mark";
@@ -324,7 +322,6 @@ namespace Cards.CardList
     }
     
     [CardDefinition("Email Chain")]
-    [StartingDeck(StartingDecks.basic, 1)]
     public sealed class EmailChain : CardDefinition
     {
         public override string DisplayName => "Email Chain";
@@ -339,7 +336,6 @@ namespace Cards.CardList
     }
     
     [CardDefinition("Spear Phishing")]
-    [StartingDeck(StartingDecks.basic, 1)]
     public sealed class SpearPhishing : CardDefinition
     {
         public override string DisplayName => "Spear Phishing";
@@ -353,7 +349,6 @@ namespace Cards.CardList
     }
     
     [CardDefinition("Track")]
-    [StartingDeck(StartingDecks.basic, 1)]
     public sealed class Track : CardDefinition
     {
         public override string DisplayName => "Track";

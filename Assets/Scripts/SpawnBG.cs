@@ -17,6 +17,11 @@ public class SpawnBG : MonoBehaviour
 
     public List<Color> currentColors = new List<Color>();
 
+    // Background colors from the current fight's board map. While set they win over
+    // environment passive colors and the default grassland colors.
+    private readonly List<Color> _boardColors = new List<Color>();
+    public bool HasBoardColors => _boardColors.Count > 0;
+
     public static SpawnBG instance;
     public bool IsColorAnimationRunning => _activeColorAnimations > 0;
     private int _activeColorAnimations;
@@ -100,6 +105,14 @@ public class SpawnBG : MonoBehaviour
         SpawnBackground();
     }
 
+    // Null or empty clears them. Takes effect on the next SetColorAnimation.
+    public void SetBoardColors(IEnumerable<Color> colors)
+    {
+        _boardColors.Clear();
+        if (colors != null)
+            _boardColors.AddRange(colors);
+    }
+
     public void SetColorAnimation(List<string> decorationNames = null)
     {
         StartCoroutine(ColorAnimationRadial(decorationNames));
@@ -111,7 +124,11 @@ public class SpawnBG : MonoBehaviour
 
         List<Color> colors = new List<Color>();
 
-        if (currentColors.Count != 0)
+        if (_boardColors.Count != 0)
+        {
+            colors.AddRange(_boardColors);
+        }
+        else if (currentColors.Count != 0)
         {
             colors.AddRange(currentColors);
         }

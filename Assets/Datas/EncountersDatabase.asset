@@ -24,36 +24,5 @@ MonoBehaviour:
     PerlinNoiseSeed: 0
     TurnsLeft: 10
     rewards: []
-  - DifficultyMin: 0
-    DifficultyMax: 2
-    enemies:
-    - Snake
-    - Flyer
-    - Flyer
-    environmentPassives: []
-    EncounterType: 0
-    PerlinNoiseSeed: 0
-    TurnsLeft: 9
-    rewards: []
-  - DifficultyMin: 0
-    DifficultyMax: 2
-    enemies:
-    - Flyer
-    - Spy
-    - Spy
-    environmentPassives: []
-    EncounterType: 0
-    PerlinNoiseSeed: 0
-    TurnsLeft: 10
-    rewards: []
-  - DifficultyMin: 0
-    DifficultyMax: 2
-    enemies:
-    - Snake
-    - Snake
-    - Sector
-    environmentPassives: []
-    EncounterType: 0
-    PerlinNoiseSeed: 0
-    TurnsLeft: 10
-    rewards: []
+    maps:
+    - {fileID: 11400000, guid: c7b28da786595874d833329d1cf9bba8, type: 2}
