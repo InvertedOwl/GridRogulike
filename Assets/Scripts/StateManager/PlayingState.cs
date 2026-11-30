@@ -375,14 +375,11 @@ namespace StateManager
                 _hasCameraResetPosition = true;
             }
 
-            // The scene camera is framed on the original (0, 0) tile. Keep that
-            // fixed baseline so a newly selected spawn tile shifts the camera
-            // along with the player instead of being normalized back to zero.
-            _cameraWorldOrigin = HexGridManager.Instance._hexObjects.TryGetValue(
-                Vector2Int.zero,
-                out GameObject originTile) && originTile != null
-                ? originTile.transform.position
-                : GetPlayerHexWorldPosition();
+            // The scene camera is framed on hex (0, 0). Keep that fixed baseline so
+            // the camera shifts with the player wherever they spawn. Work it out from
+            // the grid rather than the tile there: a map can have a wall or hole at
+            // (0, 0), and falling back to the player's tile pinned the camera.
+            _cameraWorldOrigin = HexGridManager.Instance.GetHexWorldPosition(Vector2Int.zero);
             _cameraFollowActive = true;
 
             EasePosition resetEase = cameraFollowRig.GetComponent<EasePosition>();
@@ -439,11 +436,6 @@ namespace StateManager
         {
             Vector3 entityPosition = GetEntityHexWorldPosition(cameraFollowEntity);
             return entityPosition;
-        }
-
-        private Vector3 GetPlayerHexWorldPosition()
-        {
-            return GetEntityHexWorldPosition(player);
         }
 
         private Vector3 GetEntityHexWorldPosition(AbstractEntity entity)

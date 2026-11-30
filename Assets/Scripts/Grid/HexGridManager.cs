@@ -150,6 +150,16 @@ namespace Grid
             return _walls.Contains(position);
         }
 
+        // Where a hex sits in the world at height 0, whether or not the board has a tile there.
+        public Vector3 GetHexWorldPosition(Vector2Int position)
+        {
+            Vector3 localPosition = GetHexCenterWithOrthogonalOffset(
+                position.x,
+                position.y,
+                tileOrthogonalSeparation);
+            return grid != null ? grid.TransformPoint(localPosition) : localPosition;
+        }
+
         // Call before SetBoard so new tiles get the colors. Null (or a disabled scheme) goes back
         // to the normal colors for tiles built or recolored afterwards.
         public void SetColorScheme(BoardColorScheme scheme)
