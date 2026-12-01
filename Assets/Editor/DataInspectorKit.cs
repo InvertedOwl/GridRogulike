@@ -56,6 +56,10 @@ namespace GridRoguelike.EditorTools
             wordWrap = true
         };
 
+        // A borderless button for small icons, like the ones on component headers.
+        public static GUIStyle IconButton => _iconButton ??= GUI.skin.FindStyle("IconButton") ?? EditorStyles.miniButton;
+        private static GUIStyle _iconButton;
+
         public static Color EnemyTypeColor(EnemyType type)
         {
             switch (type)
@@ -201,6 +205,13 @@ namespace GridRoguelike.EditorTools
 
         public bool Compact;
         public float RowHeight = EditorGUIUtility.singleLineHeight + 4f;
+
+        // Grid lays entries out as tiles. Each tile keeps a strip along its top for the warning
+        // icon and delete button; DrawRow draws the rest of the tile below it.
+        public bool Grid;
+        public Vector2 CellSize = new Vector2(88f, 108f);
+        public const float GridTopBarHeight = 18f;
+        private const float GridSpacing = 6f;
         public Action<Rect, SerializedProperty> DrawRow;
         public Action<SerializedProperty> DrawBody;
         public Func<SerializedProperty, List<string>> GetProblems;
@@ -229,7 +240,7 @@ namespace GridRoguelike.EditorTools
             set => SessionState.SetString(_searchStateKey, value ?? "");
         }
 
-        private bool Foldable => !Compact && DrawBody != null;
+        private bool Foldable => !Compact && !Grid && DrawBody != null;
 
         public void OnGUI()
         {
@@ -423,6 +434,12 @@ namespace GridRoguelike.EditorTools
 
         private void DrawItems(SerializedProperty array, List<int> indices)
         {
+            if (Grid)
+            {
+                DrawGrid(array, indices);
+                return;
+            }
+
             if (Compact)
                 EditorGUILayout.BeginVertical(EditorStyles.helpBox);
 
@@ -532,6 +549,53 @@ namespace GridRoguelike.EditorTools
                     EditorGUI.DrawRect(new Rect(box.x, box.y, 3f, box.height), strip.Value);
                 }
             }
+        }
+
+        private void DrawGrid(SerializedProperty array, List<int> indices)
+        {
+            // Layout needs the column count before it hands out rects, so work it out from the
+            // inspector's width minus its margins, the box padding and the scrollbar.
+            float available = EditorGUIUtility.currentViewWidth - 56f;
+            int columns = Mathf.Max(1, Mathf.FloorToInt((available + GridSpacing) / (CellSize.x + GridSpacing)));
+
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            for (int start = 0; start < indices.Count; start += columns)
+            {
+                Rect row = EditorGUILayout.GetControlRect(false, CellSize.y);
+                for (int column = 0; column < columns && start + column < indices.Count; column++)
+                {
+                    Rect cell = new Rect(row.x + column * (CellSize.x + GridSpacing), row.y, CellSize.x, CellSize.y);
+                    DrawCell(array, indices[start + column], cell);
+                }
+
+                if (start + columns < indices.Count)
+                    EditorGUILayout.Space(GridSpacing);
+            }
+
+            EditorGUILayout.EndVertical();
+        }
+
+        private void DrawCell(SerializedProperty array, int index, Rect cell)
+        {
+            SerializedProperty element = array.GetArrayElementAtIndex(index);
+            List<string> problems = GetProblems?.Invoke(element) ?? NoProblems;
+
+            EditorGUI.DrawRect(cell, problems.Count > 0 ? new Color(1f, 0.6f, 0.2f, 0.12f) : new Color(0f, 0f, 0f, 0.08f));
+
+            if (problems.Count > 0)
+                GUI.Label(new Rect(cell.x + 1f, cell.y + 1f, 16f, 16f), DataInspectorKit.Warning(problems), GUIStyle.none);
+
+            bool canDelete = CanDeleteItem?.Invoke(element) ?? true;
+            if (canDelete &&
+                GUI.Button(new Rect(cell.xMax - 17f, cell.y + 1f, 16f, 16f),
+                    DataInspectorKit.Icon("TreeEditor.Trash", "✕", "Delete this " + ItemName + " (Ctrl+Z to undo)"),
+                    DataInspectorKit.IconButton))
+            {
+                array.DeleteArrayElementAtIndex(index);
+                FinishStructuralChange();
+            }
+
+            DrawRow?.Invoke(new Rect(cell.x, cell.y + GridTopBarHeight, cell.width, cell.height - GridTopBarHeight), element);
         }
 
         private bool MatchesSearch(SerializedProperty element)

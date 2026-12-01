@@ -6,8 +6,8 @@ using UnityEngine;
 
 namespace GridRoguelike.EditorTools
 {
-    // A compact table of sprite keys with thumbnails. Drop sprites or textures on it to add them,
-    // keyed by the sprite's name.
+    // A grid of sprite tiles: each shows the sprite in a slot you can drop onto or click to pick,
+    // with its key underneath. Drop sprites or textures on the drop zone to add them, keyed by name.
     [CustomEditor(typeof(SpriteDatabase))]
     public class SpriteDatabaseEditor : Editor
     {
@@ -22,8 +22,8 @@ namespace GridRoguelike.EditorTools
             {
                 ItemName = "sprite",
                 ItemNamePlural = "sprites",
-                Compact = true,
-                RowHeight = 36f,
+                Grid = true,
+                CellSize = new Vector2(88f, 108f),
                 CanDuplicate = false,
                 GetSortKey = element => DataInspectorKit.ReadString(element, "key"),
                 GetSearchText = element => new[]
@@ -60,17 +60,19 @@ namespace GridRoguelike.EditorTools
             serializedObject.ApplyModifiedProperties();
         }
 
+        // The tile below its warning/delete strip: a large sprite slot, then the key.
         private void DrawRow(Rect rect, SerializedProperty element)
         {
-            SerializedProperty sprite = element.FindPropertyRelative("sprite");
-            DataInspectorKit.DrawSprite(new Rect(rect.x, rect.y + 2f, 32f, 32f), sprite.objectReferenceValue as Sprite);
+            const float slotSize = 64f;
+            float lineHeight = EditorGUIUtility.singleLineHeight;
 
-            Rect line = DataInspectorKit.CenterLine(new Rect(rect.x + 40f, rect.y, rect.width - 40f, rect.height));
-            float keyWidth = Mathf.Min(200f, line.width * 0.45f);
-            EditorGUI.PropertyField(new Rect(line.x, line.y, keyWidth, line.height),
-                element.FindPropertyRelative("key"), GUIContent.none);
-            EditorGUI.ObjectField(new Rect(line.x + keyWidth + 6f, line.y, line.width - keyWidth - 6f, line.height),
-                sprite, typeof(Sprite), GUIContent.none);
+            // A sprite field this tall draws as a thumbnail slot: drop a sprite on it or click to pick one.
+            Rect slot = new Rect(rect.x + (rect.width - slotSize) / 2f, rect.y + 1f, slotSize, slotSize);
+            EditorGUI.ObjectField(slot, element.FindPropertyRelative("sprite"), typeof(Sprite), GUIContent.none);
+
+            SerializedProperty key = element.FindPropertyRelative("key");
+            Rect keyRect = new Rect(rect.x + 3f, rect.yMax - lineHeight - 3f, rect.width - 6f, lineHeight);
+            EditorGUI.PropertyField(keyRect, key, new GUIContent("", key.stringValue));
         }
 
         private List<string> GetProblems(SerializedProperty element)
