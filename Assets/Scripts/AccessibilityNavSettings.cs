@@ -1,59 +1,28 @@
 using UnityEngine;
 using UnityEngine.UI;
 
+/// <summary>
+/// Accessibility tab of the settings screen. It only shows <see cref="GameSettings"/> and
+/// passes the player's changes to it.
+/// </summary>
 public class AccessibilityNavSettings : MonoBehaviour
 {
-    private const string DisableScreenShakeKey = "disableScreenShake";
-
     public Toggle DisableScreenShakeToggle;
-
-    public static bool DisableScreenShake { get; private set; }
-    private static bool _loaded;
-
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStaticsOnLoad()
-    {
-        DisableScreenShake = false;
-        _loaded = false;
-    }
 
     public void Start()
     {
-        LoadSettings();
+        RefreshFromSettings();
     }
 
-    public void LoadSettings()
+    public void RefreshFromSettings()
     {
-        LoadStaticSettings();
-
         if (DisableScreenShakeToggle != null)
-            DisableScreenShakeToggle.SetIsOnWithoutNotify(DisableScreenShake);
+            DisableScreenShakeToggle.SetIsOnWithoutNotify(GameSettings.DisableScreenShake);
     }
 
     public void SetDisableScreenShake()
     {
-        DisableScreenShake = DisableScreenShakeToggle != null && DisableScreenShakeToggle.isOn;
-        _loaded = true;
-
-        PlayerPrefs.SetInt(DisableScreenShakeKey, DisableScreenShake ? 1 : 0);
-        PlayerPrefs.Save();
-
-        if (DisableScreenShake && ScreenShake.Instance != null)
-            ScreenShake.Instance.StopShake();
-    }
-
-    public static bool IsScreenShakeDisabled()
-    {
-        LoadStaticSettings();
-        return DisableScreenShake;
-    }
-
-    private static void LoadStaticSettings()
-    {
-        if (_loaded)
-            return;
-
-        DisableScreenShake = PlayerPrefs.GetInt(DisableScreenShakeKey, 0) == 1;
-        _loaded = true;
+        if (DisableScreenShakeToggle != null)
+            GameSettings.SetDisableScreenShake(DisableScreenShakeToggle.isOn);
     }
 }

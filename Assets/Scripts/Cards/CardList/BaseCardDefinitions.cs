@@ -124,7 +124,7 @@ namespace Cards.CardList
         public override bool CanShowInShop => false;
         public override List<AbstractAction> BuildActions() => Actions(
             new AttackAction(1, "basic", null, 4),
-            new AttackIfNotAdjacentAction(0, "basic", null, 4)
+            new AttackIfNotAdjacentAction(0, "basic", null, 6)
             );
     }
     // Uncommon
@@ -213,7 +213,7 @@ namespace Cards.CardList
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.Self);
         public override bool CanShowInShop => false;
         public override List<AbstractAction> BuildActions() => Actions(
-            new ShieldAction(1, "basic", null, 6)
+            new ShieldAction(1, "basic", null, 8)
         );
     }
     [CardDefinition("Heavy Shield")]
@@ -225,7 +225,7 @@ namespace Cards.CardList
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.Self);
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
-            new ShieldAction(2, "basic", null, 14)
+            new ShieldAction(2, "basic", null, 18)
         );
     }
 
@@ -255,7 +255,7 @@ namespace Cards.CardList
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
             new ShieldAction(1, "basic", null, 5),
-            new ShieldIfDoneDamageAction(0, "basic", null, 5, 10)
+            new ShieldIfDoneDamageAction(0, "basic", null, 8, 10)
         );
     }
     
@@ -270,8 +270,7 @@ namespace Cards.CardList
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
-            new ShieldDetonationAction(1, "basic", null),
-            new RemoveAllShieldAction(0, "basic", null)
+            new ShieldDetonationAction(1, "basic", null)
         );
     }
     // Rare

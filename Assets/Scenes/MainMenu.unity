@@ -175,6 +175,7 @@ MonoBehaviour:
   currentColors: []
   flipAnimDuration: 0.2
   radialRingPause: 0.04
+  radialSpeedDoublingDistance: 5
   colorChangeDelay: 0.1
   radialCenterOffset: {x: 0, y: 0}
   tileOrthogonalSeparation: 0.001
@@ -2708,10 +2709,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: ...
+  m_text: Ante-Virus
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: d6f1254b6a403934a8caacccda9a93e5, type: 2}
-  m_sharedMaterial: {fileID: -4673465573792361752, guid: d6f1254b6a403934a8caacccda9a93e5, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: ec0734524e7f89c4cb616d3f99739b81, type: 2}
+  m_sharedMaterial: {fileID: -6789528112515909511, guid: ec0734524e7f89c4cb616d3f99739b81, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -2745,7 +2746,7 @@ MonoBehaviour:
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 512
   m_textAlignment: 65535
-  m_characterSpacing: 0
+  m_characterSpacing: 7.58
   m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0

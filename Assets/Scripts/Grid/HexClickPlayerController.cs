@@ -965,7 +965,7 @@ namespace Grid {
                                 yield break;
                             }
 
-                            yield return new WaitForSeconds(0.3f * (1/GameplayNavSettings.speed));
+                            yield return new WaitForSeconds(0.3f * (1/GameSettings.AnimationSpeed));
 
                             tileMovedPlayer = playingState.player.positionRowCol != pos;
                             break;

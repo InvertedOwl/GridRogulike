@@ -8,7 +8,7 @@ namespace Cards.Actions
 {
     public class ShieldFromSurroundedAction : AbstractAction
     {
-        private const int ShieldPerAdjacentEnemy = 4;
+        private const int ShieldPerAdjacentEnemy = 6;
 
         public ShieldFromSurroundedAction(int baseCost, string color, AbstractEntity entity) : base(baseCost, color, entity)
         {

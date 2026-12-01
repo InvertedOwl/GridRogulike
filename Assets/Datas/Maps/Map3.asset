@@ -16,127 +16,127 @@ MonoBehaviour:
     tiles:
     - position: {x: -3, y: 0}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: -4, y: -1}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: -3, y: -2}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: -2, y: -2}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: -2, y: -1}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: -3, y: -1}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: -2, y: 0}
       kind: 0
-      height: 1
+      height: 0
       tileId: basic
     - position: {x: -1, y: -2}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: -2, y: -3}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: -3, y: -3}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: 0, y: 3}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: -1, y: 3}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: -1, y: 2}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: 0, y: 2}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: 1, y: 2}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: 1, y: 3}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: 1, y: 4}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: 0, y: 4}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: 3, y: -2}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: 2, y: -1}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: 2, y: -2}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: 1, y: -3}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: 3, y: 0}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: 2, y: 0}
       kind: 0
-      height: 1
+      height: 0
       tileId: basic
     - position: {x: 1, y: -1}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: 1, y: -2}
       kind: 0
-      height: 1
+      height: 0
       tileId: basic
     - position: {x: 0, y: -2}
       kind: 0
-      height: 1
+      height: 0
       tileId: basic
     - position: {x: 1, y: 1}
       kind: 0
-      height: 1
+      height: 0
       tileId: basic
     - position: {x: -2, y: 1}
       kind: 0
-      height: 1
+      height: 0
       tileId: basic
     - position: {x: 2, y: -3}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     - position: {x: 3, y: -1}
       kind: 0
-      height: 2
+      height: 1
       tileId: basic
     useNoiseHeights: 0
     playerSpawns: []

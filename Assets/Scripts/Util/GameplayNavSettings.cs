@@ -1,45 +1,37 @@
 using UnityEngine;
 using UnityEngine.UI;
 
+/// <summary>
+/// Gameplay tab of the settings screen. It only shows <see cref="GameSettings"/> and passes the
+/// player's changes to it. Game code reads GameSettings.AnimationSpeed / AutoEndTurn directly.
+/// </summary>
 public class GameplayNavSettings : MonoBehaviour
 {
     public Slider Speed;
     public Toggle autoendturn;
-    public static float speed;
-    public static bool endturn;
-    
-    
+
     public void Start()
     {
-        float animSpeed = PlayerPrefs.GetFloat("speed", 1.0f);
-        bool automaticallyendturn = PlayerPrefs.GetInt("endturn", 0) == 1 ? true : false;
-
-        Speed.value = animSpeed;
-        autoendturn.isOn = automaticallyendturn;
-        
-
-        UpdateSettings();
+        RefreshFromSettings();
     }
 
-
-    public void UpdateSettings()
+    public void RefreshFromSettings()
     {
-        float animSpeed = PlayerPrefs.GetFloat("speed", 1.0f);
-        speed = animSpeed;
-        
-        endturn = PlayerPrefs.GetInt("endturn", 0) == 1 ? true : false;
+        if (Speed != null)
+            Speed.SetValueWithoutNotify(GameSettings.AnimationSpeed);
+        if (autoendturn != null)
+            autoendturn.SetIsOnWithoutNotify(GameSettings.AutoEndTurn);
     }
 
     public void ChangeSliderSpeed()
     {
-        PlayerPrefs.SetFloat("speed", Speed.value);
-        UpdateSettings();
-    }
-    
-    public void ChangeAutoEndTurn()
-    {
-        PlayerPrefs.SetInt("endturn", autoendturn.isOn ? 1 : 0);
-        UpdateSettings();
+        if (Speed != null)
+            GameSettings.SetAnimationSpeed(Speed.value);
     }
 
+    public void ChangeAutoEndTurn()
+    {
+        if (autoendturn != null)
+            GameSettings.SetAutoEndTurn(autoendturn.isOn);
+    }
 }

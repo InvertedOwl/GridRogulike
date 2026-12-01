@@ -46,7 +46,7 @@ namespace Entities.Enemies
 
         protected virtual float GetActionDelay(AbstractAction action)
         {
-            return 2f * (1 / (GameplayNavSettings.speed * 6));
+            return 2f * (1 / (GameSettings.AnimationSpeed * 6));
         }
 
         protected virtual void OnBeforeAction(AbstractAction action) { }

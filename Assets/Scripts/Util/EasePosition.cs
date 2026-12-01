@@ -73,7 +73,7 @@ namespace Util
             _elapsedTime = 0f;
             _onComplete = onComplete;
 
-            if ((durationSeconds / GameplayNavSettings.speed) <= 0f)
+            if ((durationSeconds / GameSettings.AnimationSpeed) <= 0f)
             {
                 SetPosition(_targetPosition);
                 _onComplete?.Invoke();
@@ -85,13 +85,13 @@ namespace Util
         {
             Initialize();
 
-            if (_elapsedTime >= (durationSeconds / GameplayNavSettings.speed))
+            if (_elapsedTime >= (durationSeconds / GameSettings.AnimationSpeed))
                 return;
 
             _elapsedTime += Time.deltaTime;
 
-            float progress = (durationSeconds / GameplayNavSettings.speed) > 0f
-                ? Mathf.Clamp01(_elapsedTime / (durationSeconds / GameplayNavSettings.speed))
+            float progress = (durationSeconds / GameSettings.AnimationSpeed) > 0f
+                ? Mathf.Clamp01(_elapsedTime / (durationSeconds / GameSettings.AnimationSpeed))
                 : 1f;
 
             float eased = (float)EaseInOutCubic(progress);

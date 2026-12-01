@@ -2,14 +2,13 @@ using UnityEngine.Audio;
 using UnityEngine;
 using UnityEngine.UI;
 
+/// <summary>
+/// Audio tab of the settings screen. It only shows <see cref="GameSettings"/> and passes the
+/// player's changes to it. The mixer reference lives here because GameSettings has no assets
+/// of its own; it is handed over once and GameSettings ignores it on later scene loads.
+/// </summary>
 public class AudioNavSettings : MonoBehaviour
 {
-    private const string MasterVolumeKey = "masterVolume";
-    private const string MusicVolumeKey = "musicVolume";
-    private const string SfxVolumeKey = "sfxVolume";
-    private const string UiVolumeKey = "uiVolume";
-    private const string MuteWhenUnfocusedKey = "muteWhenUnfocused";
-
     [Header("Mixer")]
     public AudioMixer AudioMixer;
     public string MasterVolumeParameter = "MasterVolume";
@@ -24,47 +23,41 @@ public class AudioNavSettings : MonoBehaviour
     public Slider UiVolume;
     public Toggle MuteWhenUnfocused;
 
-    private bool _hasFocus = true;
-
+    // AudioMixer.SetFloat is ignored in Awake, so the mixer is handed over in Start.
     public void Start()
     {
-        LoadSettings();
-        ApplySettings();
+        GameSettings.RegisterAudioMixer(AudioMixer, MasterVolumeParameter, MusicVolumeParameter,
+            SfxVolumeParameter, UiVolumeParameter);
+        RefreshFromSettings();
     }
 
-    public void LoadSettings()
+    public void RefreshFromSettings()
     {
-        SetSliderWithoutNotify(MasterVolume, PlayerPrefs.GetFloat(MasterVolumeKey, 1f));
-        SetSliderWithoutNotify(MusicVolume, PlayerPrefs.GetFloat(MusicVolumeKey, 1f));
-        SetSliderWithoutNotify(SfxVolume, PlayerPrefs.GetFloat(SfxVolumeKey, 1f));
-        SetSliderWithoutNotify(UiVolume, PlayerPrefs.GetFloat(UiVolumeKey, 1f));
+        SetSliderWithoutNotify(MasterVolume, GameSettings.MasterVolume);
+        SetSliderWithoutNotify(MusicVolume, GameSettings.MusicVolume);
+        SetSliderWithoutNotify(SfxVolume, GameSettings.SfxVolume);
+        SetSliderWithoutNotify(UiVolume, GameSettings.UiVolume);
 
         if (MuteWhenUnfocused != null)
-            MuteWhenUnfocused.SetIsOnWithoutNotify(PlayerPrefs.GetInt(MuteWhenUnfocusedKey, 0) == 1);
-    }
-
-    public void ApplySettings()
-    {
-        ApplyMixerVolume(MasterVolumeParameter, GetSliderValue(MasterVolume));
-        ApplyMixerVolume(MusicVolumeParameter, GetSliderValue(MusicVolume));
-        ApplyMixerVolume(SfxVolumeParameter, GetSliderValue(SfxVolume));
-        ApplyMixerVolume(UiVolumeParameter, GetSliderValue(UiVolume));
-        ApplyFocusMute();
+            MuteWhenUnfocused.SetIsOnWithoutNotify(GameSettings.MuteWhenUnfocused);
     }
 
     public void SetMasterVolume()
     {
-        SaveAndApplyVolume(MasterVolumeKey, MasterVolumeParameter, MasterVolume);
+        if (MasterVolume != null)
+            GameSettings.SetMasterVolume(MasterVolume.value);
     }
 
     public void SetMusicVolume()
     {
-        SaveAndApplyVolume(MusicVolumeKey, MusicVolumeParameter, MusicVolume);
+        if (MusicVolume != null)
+            GameSettings.SetMusicVolume(MusicVolume.value);
     }
 
     public void SetSfxVolume()
     {
-        SaveAndApplyVolume(SfxVolumeKey, SfxVolumeParameter, SfxVolume);
+        if (SfxVolume != null)
+            GameSettings.SetSfxVolume(SfxVolume.value);
     }
 
     public void SetSFXVolume()
@@ -74,7 +67,8 @@ public class AudioNavSettings : MonoBehaviour
 
     public void SetUiVolume()
     {
-        SaveAndApplyVolume(UiVolumeKey, UiVolumeParameter, UiVolume);
+        if (UiVolume != null)
+            GameSettings.SetUiVolume(UiVolume.value);
     }
 
     public void SetUIVolume()
@@ -84,68 +78,13 @@ public class AudioNavSettings : MonoBehaviour
 
     public void SetMuteWhenUnfocused()
     {
-        PlayerPrefs.SetInt(MuteWhenUnfocusedKey, IsMuteWhenUnfocusedEnabled() ? 1 : 0);
-        PlayerPrefs.Save();
-        ApplyFocusMute();
-    }
-
-    private void SaveAndApplyVolume(string prefsKey, string mixerParameter, Slider slider)
-    {
-        float value = GetSliderValue(slider);
-        PlayerPrefs.SetFloat(prefsKey, value);
-        PlayerPrefs.Save();
-        ApplyMixerVolume(mixerParameter, value);
-    }
-
-    private void ApplyMixerVolume(string mixerParameter, float sliderValue)
-    {
-        if (AudioMixer == null || string.IsNullOrWhiteSpace(mixerParameter))
-            return;
-
-        AudioMixer.SetFloat(mixerParameter, SliderToDecibels(sliderValue));
-    }
-
-    private static float SliderToDecibels(float value)
-    {
-        value = Mathf.Clamp01(value);
-        if (value <= 0f)
-            return -80f;
-
-        return Mathf.Log10(value) * 20f;
-    }
-
-    private static float GetSliderValue(Slider slider)
-    {
-        return slider != null ? Mathf.Clamp01(slider.value) : 1f;
+        if (MuteWhenUnfocused != null)
+            GameSettings.SetMuteWhenUnfocused(MuteWhenUnfocused.isOn);
     }
 
     private static void SetSliderWithoutNotify(Slider slider, float value)
     {
         if (slider != null)
-            slider.SetValueWithoutNotify(Mathf.Clamp01(value));
-    }
-
-    private bool IsMuteWhenUnfocusedEnabled()
-    {
-        return MuteWhenUnfocused != null
-            ? MuteWhenUnfocused.isOn
-            : PlayerPrefs.GetInt(MuteWhenUnfocusedKey, 0) == 1;
-    }
-
-    private void ApplyFocusMute()
-    {
-        AudioListener.volume = IsMuteWhenUnfocusedEnabled() && !_hasFocus ? 0f : 1f;
-    }
-
-    private void OnApplicationFocus(bool hasFocus)
-    {
-        _hasFocus = hasFocus;
-        ApplyFocusMute();
-    }
-
-    private void OnApplicationPause(bool pauseStatus)
-    {
-        _hasFocus = !pauseStatus;
-        ApplyFocusMute();
+            slider.SetValueWithoutNotify(value);
     }
 }

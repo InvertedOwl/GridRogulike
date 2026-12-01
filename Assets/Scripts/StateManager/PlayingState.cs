@@ -498,7 +498,7 @@ namespace StateManager
 
         private void TryAutoEndPlayerTurn()
         {
-            if (!GameplayNavSettings.endturn)
+            if (!GameSettings.AutoEndTurn)
             {
                 ResetAutoEndTimer();
                 return;
@@ -2287,9 +2287,9 @@ namespace StateManager
                 EntityEndTurn();
                 yield break;
             }
-            yield return new WaitForSeconds(0.25f * (1/GameplayNavSettings.speed));
+            yield return new WaitForSeconds(0.25f * (1/GameSettings.AnimationSpeed));
             yield return nonPlayerEntity.behavior.MakeTurn();
-            yield return new WaitForSeconds(0.25f * (1/GameplayNavSettings.speed));
+            yield return new WaitForSeconds(0.25f * (1/GameSettings.AnimationSpeed));
             EntityEndTurn();
             
             
@@ -2360,7 +2360,7 @@ namespace StateManager
                 return;
             }
 
-            easeScale.durationSeconds = Mathf.Max(0.01f, deadEnemyCleanupScaleDuration / GameplayNavSettings.speed);
+            easeScale.durationSeconds = Mathf.Max(0.01f, deadEnemyCleanupScaleDuration / GameSettings.AnimationSpeed);
             easeScale.SetScale(Vector3.zero, () =>
             {
                 if (entityObject != null)

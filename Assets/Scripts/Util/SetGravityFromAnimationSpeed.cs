@@ -12,6 +12,6 @@ public class SetGravityFromAnimationSpeed : MonoBehaviour
 
     void Update()
     {
-        rb2d.gravityScale = (GameplayNavSettings.speed + 1) * 2f;
+        rb2d.gravityScale = (GameSettings.AnimationSpeed + 1) * 2f;
     }
 }

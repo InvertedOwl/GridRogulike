@@ -543,7 +543,7 @@ public class Deck : MonoBehaviour
     private IEnumerator DiscardButtonPatient()
     {
         DiscardHand();
-        yield return new WaitForSeconds(0.25f * (1/GameplayNavSettings.speed));
+        yield return new WaitForSeconds(0.25f * (1/GameSettings.AnimationSpeed));
         DrawHand();
     }
 
@@ -711,7 +711,7 @@ public class Deck : MonoBehaviour
 
     IEnumerator WaitToDrawHand(int numToDraw)
     {
-        yield return new WaitForSeconds(0f * (1/GameplayNavSettings.speed));
+        yield return new WaitForSeconds(0f * (1/GameSettings.AnimationSpeed));
         FullDrawHand(numToDraw);
         yield break;
     }
@@ -852,7 +852,7 @@ public class Deck : MonoBehaviour
 
     IEnumerator DelayedAnimation(float delaySecs, CardMonobehaviour card, Vector2 vector)
     {
-        yield return new WaitForSeconds(delaySecs * (1/GameplayNavSettings.speed));
+        yield return new WaitForSeconds(delaySecs * (1/GameSettings.AnimationSpeed));
         card.GetComponent<LerpPosition>().targetLocation = vector;
     }
 }

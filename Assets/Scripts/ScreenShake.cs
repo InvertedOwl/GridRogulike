@@ -17,7 +17,7 @@ public class ScreenShake : MonoBehaviour
 
     public void Shake(float magnitude, float damping = 1f)
     {
-        if (AccessibilityNavSettings.IsScreenShakeDisabled())
+        if (GameSettings.DisableScreenShake)
         {
             StopShake();
             return;
