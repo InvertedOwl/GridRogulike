@@ -65,6 +65,15 @@ namespace GridRoguelike.EditorTools
             _nameCounts = DataInspectorKit.CountValues(serializedObject.FindProperty("enemies"), "enemyName");
             CountEncounterUsage();
 
+            if (GUILayout.Button(new GUIContent("Build an encounter with these enemies",
+                    "Opens the Encounter Builder: click enemies to make an encounter, pick boards, and save it."),
+                    GUILayout.Height(24f)))
+            {
+                EncounterBuilderWindow.Open(null, -1);
+                GUIUtility.ExitGUI();
+            }
+
+            EditorGUILayout.Space(4);
             _view.OnGUI();
             serializedObject.ApplyModifiedProperties();
         }

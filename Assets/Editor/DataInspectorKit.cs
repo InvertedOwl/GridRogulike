@@ -17,6 +17,7 @@ namespace GridRoguelike.EditorTools
         private static readonly Color HardColor = new Color(0.92f, 0.62f, 0.22f);
         private static readonly Color BossColor = new Color(0.86f, 0.32f, 0.32f);
         private static readonly Color EmptySlotColor = new Color(0.5f, 0.5f, 0.5f, 0.18f);
+        public static readonly Color ProblemColor = new Color(1f, 0.55f, 0.25f);
 
         private static GUIStyle _richLabel;
         private static GUIStyle _groupHeader;
@@ -156,6 +157,40 @@ namespace GridRoguelike.EditorTools
                 width = height * aspect;
 
             return new Rect(rect.x + (rect.width - width) / 2f, rect.y + (rect.height - height) / 2f, width, height);
+        }
+
+        // "Spy, Spy, Sector" becomes "Spy ×2, Sector", keeping the order names first appear in.
+        public static string CountNames(IEnumerable<string> names)
+        {
+            List<string> order = new List<string>();
+            Dictionary<string, int> counts = new Dictionary<string, int>();
+            foreach (string raw in names)
+            {
+                string name = string.IsNullOrEmpty(raw) ? "?" : raw;
+                if (counts.ContainsKey(name))
+                {
+                    counts[name]++;
+                }
+                else
+                {
+                    counts[name] = 1;
+                    order.Add(name);
+                }
+            }
+
+            return string.Join(", ", order.Select(name => counts[name] > 1 ? name + " ×" + counts[name] : name));
+        }
+
+        public static List<string> ReadStrings(SerializedProperty array)
+        {
+            List<string> values = new List<string>();
+            if (array == null)
+                return values;
+
+            for (int i = 0; i < array.arraySize; i++)
+                values.Add(array.GetArrayElementAtIndex(i).stringValue);
+
+            return values;
         }
 
         public static string ReadString(SerializedProperty element, string field)

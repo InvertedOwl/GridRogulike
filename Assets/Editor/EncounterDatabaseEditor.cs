@@ -61,6 +61,7 @@ namespace GridRoguelike.EditorTools
         private GUIStyle _hintStyle;
         private GUIContent _addContent;
         private GUIContent _removeContent;
+        private GUIContent _editContent;
         private GUIContent _duplicateContent;
         private GUIContent _deleteContent;
         private GUIContent _warningContent;
@@ -134,6 +135,14 @@ namespace GridRoguelike.EditorTools
                     EditorStyles.miniButton, GUILayout.ExpandWidth(false)))
             {
                 SortEncounters();
+            }
+
+            GUILayout.Space(6f);
+            if (GUILayout.Button(new GUIContent("Open builder", "Build encounters by clicking enemies."),
+                    EditorStyles.miniButton, GUILayout.ExpandWidth(false)))
+            {
+                EncounterBuilderWindow.Open((EncounterDatabase)target, -1);
+                GUIUtility.ExitGUI();
             }
 
             GUILayout.FlexibleSpace();
@@ -291,7 +300,8 @@ namespace GridRoguelike.EditorTools
             const float buttonWidth = 24f;
             Rect deleteRect = new Rect(header.xMax - buttonWidth, header.y, buttonWidth, header.height);
             Rect duplicateRect = new Rect(deleteRect.x - buttonWidth - 2f, header.y, buttonWidth, header.height);
-            Rect warningRect = new Rect(duplicateRect.x - 22f, header.y, 20f, header.height);
+            Rect editRect = new Rect(duplicateRect.x - buttonWidth - 2f, header.y, buttonWidth, header.height);
+            Rect warningRect = new Rect(editRect.x - 22f, header.y, 20f, header.height);
             Rect foldoutRect = new Rect(header.x + 4f, header.y, warningRect.x - header.x - 6f, header.height);
 
             encounter.isExpanded = EditorGUI.Foldout(foldoutRect, encounter.isExpanded,
@@ -300,6 +310,12 @@ namespace GridRoguelike.EditorTools
 
             if (problems.Count > 0)
                 GUI.Label(warningRect, new GUIContent(_warningContent.image, string.Join("\n", problems)));
+
+            if (GUI.Button(editRect, _editContent, EditorStyles.miniButton))
+            {
+                EncounterBuilderWindow.Open((EncounterDatabase)target, index);
+                GUIUtility.ExitGUI();
+            }
 
             if (GUI.Button(duplicateRect, _duplicateContent, EditorStyles.miniButton))
             {
@@ -387,26 +403,9 @@ namespace GridRoguelike.EditorTools
             return "<b>" + enemyText + "</b>   <color=" + DetailColor + ">" + string.Join("  ·  ", details) + "</color>";
         }
 
-        // "Spy, Spy, Sector" becomes "Spy ×2, Sector", keeping the order enemies first appear in.
         private static string CountNames(List<string> names)
         {
-            List<string> order = new List<string>();
-            Dictionary<string, int> counts = new Dictionary<string, int>();
-            foreach (string raw in names)
-            {
-                string name = string.IsNullOrEmpty(raw) ? "?" : raw;
-                if (counts.ContainsKey(name))
-                {
-                    counts[name]++;
-                }
-                else
-                {
-                    counts[name] = 1;
-                    order.Add(name);
-                }
-            }
-
-            return string.Join(", ", order.Select(name => counts[name] > 1 ? name + " ×" + counts[name] : name));
+            return DataInspectorKit.CountNames(names);
         }
 
         private bool MatchesSearch(SerializedProperty encounter)
@@ -904,6 +903,7 @@ namespace GridRoguelike.EditorTools
 
             _addContent = Icon("Toolbar Plus", "+", "Add");
             _removeContent = Icon("Toolbar Minus", "−", "Remove");
+            _editContent = Icon("editicon.sml", "…", "Edit in the Encounter Builder");
             _duplicateContent = Icon("TreeEditor.Duplicate", "⧉", "Duplicate this encounter");
             _deleteContent = Icon("TreeEditor.Trash", "✕", "Delete this encounter (Ctrl+Z to undo)");
             _warningContent = Icon("console.warnicon.sml", "!", "");
