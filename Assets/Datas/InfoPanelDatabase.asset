@@ -29,7 +29,7 @@ MonoBehaviour:
     title: Shield
     description: Temporary HP that does not last between turns.
   - key: burning
-    sprite: {fileID: 1098286324429101383, guid: fea4cd5b7ae97fd4684cb5169b64f60d, type: 3}
+    sprite: {fileID: 21300000, guid: fea4cd5b7ae97fd4684cb5169b64f60d, type: 3}
     color: {r: 1, g: 0.41974682, b: 0.3537736, a: 1}
     title: Burning
     description: If card not played, deal 5 damage to self.

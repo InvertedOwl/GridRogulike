@@ -813,7 +813,7 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
         InfoPanel.gameObject.SetActive(true);
         siblingIndex = transform.GetSiblingIndex();
         LerpPosition lerpPosition = transform.GetChild(0).GetChild(0).GetComponent<LerpPosition>();
-        lerpPosition.targetLocation = new Vector2(0, hoverOffset + GetLoweredHandHoverCompensation());
+        lerpPosition.targetLocation = new Vector2(0, hoverOffset + (GetLoweredHandHoverCompensation() * 5));
         lerpPosition.targetScale = lerpPosition.startScale * hoverScale;
         GetComponent<Canvas>().overrideSorting = true;
         GetComponent<Canvas>().sortingOrder = sortingLayer;

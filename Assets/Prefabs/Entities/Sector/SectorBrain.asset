@@ -18,7 +18,7 @@ MonoBehaviour:
   - guid: a64d199b-7bb9-4561-911d-b0e465154746
     title: Pre Plan
     type: 3
-    editorPosition: {x: -180, y: 105}
+    editorPosition: {x: -330, y: 105}
     rule: {fileID: 0}
     condition: {fileID: 0}
     prePlanOption: 
@@ -36,7 +36,7 @@ MonoBehaviour:
   - guid: 32586630-2563-433c-bfa6-8eac22965baa
     title: MoveBuff
     type: 1
-    editorPosition: {x: 915, y: -90}
+    editorPosition: {x: 915, y: -165}
     rule: {fileID: 11400000, guid: a84e412bb306bc845bb6b536f118f70f, type: 2}
     condition: {fileID: 0}
     prePlanOption: 
@@ -45,7 +45,7 @@ MonoBehaviour:
   - guid: fb614e56-1845-41ca-ba9c-3559ffbeeeeb
     title: ShieldTargetRule
     type: 1
-    editorPosition: {x: 1110, y: 45}
+    editorPosition: {x: 1170, y: 60}
     rule: {fileID: 11400000, guid: abd3c717747dd6647baa850aa57328f1, type: 2}
     condition: {fileID: 0}
     prePlanOption: 
@@ -54,7 +54,7 @@ MonoBehaviour:
   - guid: b514e9c1-0ca8-4b77-bf84-162a36bda710
     title: TargetDistanceCondition
     type: 2
-    editorPosition: {x: 210, y: 150}
+    editorPosition: {x: 120, y: 120}
     rule: {fileID: 0}
     condition: {fileID: 11400000, guid: e653ed4564cb10140b3799d7fbd45dbc, type: 2}
     prePlanOption: 
@@ -63,7 +63,7 @@ MonoBehaviour:
   - guid: 478335be-6c8a-492c-aeeb-ceca17db0665
     title: MovePlayer
     type: 1
-    editorPosition: {x: 1110, y: 195}
+    editorPosition: {x: 1185, y: 270}
     rule: {fileID: 11400000, guid: 20274bf091c4b124fb50a9ff3b4f9cdb, type: 2}
     condition: {fileID: 0}
     prePlanOption: 
@@ -72,7 +72,7 @@ MonoBehaviour:
   - guid: 732be1ce-4188-45a3-8b70-60f2a89eb5ed
     title: Attack
     type: 1
-    editorPosition: {x: 915, y: 210}
+    editorPosition: {x: 915, y: 270}
     rule: {fileID: 11400000, guid: 6651ff48969d74e49993546b3f998ad0, type: 2}
     condition: {fileID: 0}
     prePlanOption: 
@@ -81,7 +81,7 @@ MonoBehaviour:
   - guid: 79a98a61-404a-4e70-9ef6-e97c37391df4
     title: IsAloneCondition
     type: 2
-    editorPosition: {x: 15, y: 0}
+    editorPosition: {x: -135, y: -60}
     rule: {fileID: 0}
     condition: {fileID: 11400000, guid: f390b821a440bf848b88d3eb7fbf9404, type: 2}
     prePlanOption: 
@@ -90,7 +90,7 @@ MonoBehaviour:
   - guid: c90707ea-1791-415f-85ff-3257eede2ca9
     title: Preplan
     type: 4
-    editorPosition: {x: 405, y: 240}
+    editorPosition: {x: 375, y: 210}
     rule: {fileID: 0}
     condition: {fileID: 0}
     prePlanOption: Moving
@@ -99,7 +99,7 @@ MonoBehaviour:
   - guid: 9df86bdb-18ca-4dc4-9803-84ceb391ed6f
     title: Preplan
     type: 4
-    editorPosition: {x: 405, y: 120}
+    editorPosition: {x: 375, y: 90}
     rule: {fileID: 0}
     condition: {fileID: 0}
     prePlanOption: Defending
@@ -108,7 +108,7 @@ MonoBehaviour:
   - guid: aef754b3-f4c0-4d45-aca7-dad9974a90ce
     title: Preplan
     type: 4
-    editorPosition: {x: 210, y: -75}
+    editorPosition: {x: 120, y: -60}
     rule: {fileID: 0}
     condition: {fileID: 0}
     prePlanOption: Attacking

@@ -17,7 +17,7 @@ MonoBehaviour:
     sprite: {fileID: -2892740419126503564, guid: e1615694ff7204cdcb48049215f7b610, type: 3}
     color: {r: 0.23905014, g: 0.735849, b: 0.20478818, a: 1}
   - key: burning
-    sprite: {fileID: 1098286324429101383, guid: fea4cd5b7ae97fd4684cb5169b64f60d, type: 3}
+    sprite: {fileID: 21300000, guid: fea4cd5b7ae97fd4684cb5169b64f60d, type: 3}
     color: {r: 0.8584906, g: 0.34384882, b: 0.25511748, a: 1}
   - key: bramble
     sprite: {fileID: 21300000, guid: 1d9cb7607e7c219449787c1f670b8154, type: 3}
