@@ -36,9 +36,6 @@ namespace GridRoguelike.EditorTools
         private static readonly string[] TypeFilterLabels =
             new[] { "All" }.Concat(EnemyTypes.Select(type => type.ToString())).ToArray();
 
-        private static readonly Color NormalColor = new Color(0.35f, 0.58f, 0.80f);
-        private static readonly Color HardColor = new Color(0.92f, 0.62f, 0.22f);
-        private static readonly Color BossColor = new Color(0.86f, 0.32f, 0.32f);
         private static readonly Color ProblemTint = new Color(1f, 0.72f, 0.45f);
         private const string DetailColor = "#8C8C8C";
 
@@ -870,12 +867,7 @@ namespace GridRoguelike.EditorTools
 
         private static Color GetTypeColor(EnemyType type)
         {
-            switch (type)
-            {
-                case EnemyType.Hard: return HardColor;
-                case EnemyType.Boss: return BossColor;
-                default: return NormalColor;
-            }
+            return DataInspectorKit.EnemyTypeColor(type);
         }
 
         private static List<string> ReadStrings(SerializedProperty array)

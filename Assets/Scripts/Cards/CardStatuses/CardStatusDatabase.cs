@@ -59,6 +59,9 @@ namespace Cards.CardStatuses
             }
         };
 
+        // Every status the game defines, for the inspector.
+        public static IEnumerable<string> StatusKeys => StatusLogic.Keys;
+
         [SerializeField] private List<CardStatus> cardStatuses = new();
 
         private Dictionary<string, CardStatus> _lookup;
