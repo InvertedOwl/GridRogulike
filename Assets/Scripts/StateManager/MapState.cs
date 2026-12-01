@@ -328,7 +328,17 @@ namespace StateManager
             if (encounter != null)
                 return encounter.CreateRuntimeCopy(random.Next());
 
-            Debug.LogError("MapState has no EncounterDatabase assigned and no EnemyData fallback component.");
+            if (encounterDatabase == null && GetComponent<EnemyData>() == null)
+            {
+                Debug.LogError("MapState has no EncounterDatabase assigned and no EnemyData fallback component.");
+            }
+            else
+            {
+                Debug.LogError($"No {enemyType} encounter can be picked at difficulty {encounterDifficulty}, so this " +
+                               $"{enemyType} map node has no fight. Add a {enemyType} encounter whose difficulty range " +
+                               "covers it (Tools > Encounter Builder).");
+            }
+
             return null;
         }
 

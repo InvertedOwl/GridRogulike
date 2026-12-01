@@ -265,7 +265,10 @@ namespace GridRoguelike.EditorTools
                 anyShown = true;
                 DrawGroupHeader(type, shown.Count, ofType.Count, searching);
 
-                if (shown.Count == 0)
+                if (ofType.Count == 0)
+                    EditorGUILayout.HelpBox("No " + type + " encounters, so " + type +
+                                            " map nodes will have no fight.", MessageType.Warning);
+                else if (shown.Count == 0)
                     EditorGUILayout.LabelField("None", _hintStyle);
 
                 foreach (int index in shown)
