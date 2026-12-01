@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Entities.Enemies;
 using UnityEditor;
+using UnityEditor.Callbacks;
 using UnityEditor.Experimental.GraphView;
 using UnityEditor.UIElements;
 using UnityEngine;
@@ -10,10 +11,34 @@ using UnityEngine.UIElements;
 
 namespace GridRoguelike.EditorTools
 {
+    // The enemy brain editor: a list of every brain (and the enemies that run it) on the left, the
+    // brain's graph in the middle, and a list of problems along the bottom. Double-clicking a brain
+    // asset opens it here.
     public class EnemyBrainGraphWindow : EditorWindow
     {
+        private static readonly Color SelectedRowColor = new Color(0.25f, 0.45f, 0.8f, 0.45f);
+        private static readonly Color HoverRowColor = new Color(1f, 1f, 1f, 0.06f);
+        private static readonly Color MutedTextColor = new Color(0.62f, 0.62f, 0.62f);
+        private const float BrainListWidth = 230f;
+
+        // Serialized so the window comes back the same after a script reload.
+        [SerializeField] private EnemyBrainData currentBrain;
+        [SerializeField] private bool showBrainList = true;
+        [SerializeField] private bool showProblems = true;
+        [SerializeField] private bool showMiniMap;
+        [SerializeField] private string brainSearch = "";
+
         private EnemyBrainGraphView graphView;
         private ObjectField brainDataField;
+        private VisualElement brainListPanel;
+        private ScrollView brainListScroll;
+        private VisualElement problemsPanel;
+        private ScrollView problemsScroll;
+        private ToolbarToggle problemsToggle;
+        private Label emptyStateLabel;
+
+        private List<EnemyBrainData> brains = new List<EnemyBrainData>();
+        private Dictionary<EnemyBrainData, List<string>> brainUsers = new Dictionary<EnemyBrainData, List<string>>();
 
         [MenuItem("Tools/Enemy Brain Graph")]
         public static void Open()
@@ -22,16 +47,60 @@ namespace GridRoguelike.EditorTools
             window.titleContent = new GUIContent("Enemy Brain Graph");
         }
 
+        public static void OpenBrain(EnemyBrainData brain)
+        {
+            EnemyBrainGraphWindow window = GetWindow<EnemyBrainGraphWindow>();
+            window.titleContent = new GUIContent("Enemy Brain Graph");
+            window.SetBrain(brain);
+            window.Focus();
+        }
+
+        // Double-clicking a brain asset opens it in this window.
+        [OnOpenAsset]
+        public static bool OnOpenAsset(int instanceId, int line)
+        {
+            // Unity 6.3 marks the int lookup obsolete in favor of EntityId, but this callback still
+            // passes an int, and the lookup still works.
+#pragma warning disable CS0618
+            UnityEngine.Object opened = EditorUtility.InstanceIDToObject(instanceId);
+#pragma warning restore CS0618
+            if (opened is not EnemyBrainData brain)
+                return false;
+
+            OpenBrain(brain);
+            return true;
+        }
+
         private void OnEnable()
         {
             rootVisualElement.Clear();
+            rootVisualElement.style.flexDirection = FlexDirection.Column;
+
             CreateToolbar();
-            CreateGraphView();
-            LoadSelectedBrainData();
+
+            VisualElement body = new VisualElement();
+            body.style.flexGrow = 1f;
+            body.style.flexDirection = FlexDirection.Row;
+            rootVisualElement.Add(body);
+
+            body.Add(CreateBrainList());
+            body.Add(CreateGraphColumn());
+
+            RefreshBrainList();
+
+            EnemyBrainData startBrain = Selection.activeObject as EnemyBrainData ?? currentBrain;
+            SetBrain(startBrain);
+
+            EditorApplication.projectChanged += RefreshBrainList;
+            Undo.undoRedoPerformed += OnUndoRedo;
         }
 
         private void OnDisable()
         {
+            EditorApplication.projectChanged -= RefreshBrainList;
+            Undo.undoRedoPerformed -= OnUndoRedo;
+
+            graphView?.Dispose();
             rootVisualElement.Clear();
             graphView = null;
             brainDataField = null;
@@ -39,70 +108,422 @@ namespace GridRoguelike.EditorTools
 
         private void OnSelectionChange()
         {
-            if (Selection.activeObject is not EnemyBrainData brainData)
-                return;
-
-            if (brainDataField != null)
-                brainDataField.value = brainData;
+            if (Selection.activeObject is EnemyBrainData brainData && brainData != currentBrain)
+                SetBrain(brainData);
         }
+
+        private void OnUndoRedo()
+        {
+            graphView?.Reload();
+            RebuildBrainRows();
+        }
+
+        private void SetBrain(EnemyBrainData brain)
+        {
+            currentBrain = brain;
+            brainDataField?.SetValueWithoutNotify(brain);
+            graphView?.SetBrainData(brain);
+
+            if (emptyStateLabel != null)
+                emptyStateLabel.style.display = brain == null ? DisplayStyle.Flex : DisplayStyle.None;
+
+            RebuildBrainRows();
+        }
+
+        // ---------- Toolbar ----------
 
         private void CreateToolbar()
         {
             Toolbar toolbar = new Toolbar();
-            brainDataField = new ObjectField("Brain Data")
+
+            ToolbarToggle listToggle = new ToolbarToggle { text = "Brains", value = showBrainList, tooltip = "Show or hide the list of brains." };
+            listToggle.RegisterValueChangedCallback(evt =>
+            {
+                showBrainList = evt.newValue;
+                if (brainListPanel != null)
+                    brainListPanel.style.display = showBrainList ? DisplayStyle.Flex : DisplayStyle.None;
+            });
+            toolbar.Add(listToggle);
+
+            brainDataField = new ObjectField
             {
                 objectType = typeof(EnemyBrainData),
-                allowSceneObjects = false
+                allowSceneObjects = false,
+                tooltip = "The brain being edited. Drop a brain asset here or pick one from the list."
             };
+            brainDataField.style.width = 200f;
+            brainDataField.RegisterValueChangedCallback(evt => SetBrain(evt.newValue as EnemyBrainData));
+            toolbar.Add(brainDataField);
 
-            brainDataField.RegisterValueChangedCallback(evt =>
+            toolbar.Add(new ToolbarButton(() => graphView?.OpenNodeSearchAtCenter())
             {
-                graphView?.SetBrainData(evt.newValue as EnemyBrainData);
+                text = "Add Node",
+                tooltip = "Add a rule, condition, preplan option or comment (Space over the graph)."
+            });
+            toolbar.Add(new ToolbarButton(() => graphView?.FrameAll())
+            {
+                text = "Frame All",
+                tooltip = "Fit the whole brain in view (A)."
             });
 
-            Button saveButton = new Button(() =>
+            ToolbarToggle miniMapToggle = new ToolbarToggle { text = "Minimap", value = showMiniMap };
+            miniMapToggle.RegisterValueChangedCallback(evt =>
             {
-                if (graphView?.BrainData != null)
-                {
-                    EditorUtility.SetDirty(graphView.BrainData);
-                    AssetDatabase.SaveAssets();
-                }
+                showMiniMap = evt.newValue;
+                graphView?.SetMiniMapVisible(showMiniMap);
+            });
+            toolbar.Add(miniMapToggle);
+
+            problemsToggle = new ToolbarToggle { text = "Problems", value = showProblems, tooltip = "Show or hide the problems list." };
+            problemsToggle.RegisterValueChangedCallback(evt =>
+            {
+                showProblems = evt.newValue;
+                if (problemsPanel != null)
+                    problemsPanel.style.display = showProblems ? DisplayStyle.Flex : DisplayStyle.None;
+            });
+            toolbar.Add(problemsToggle);
+
+            ToolbarSpacer spacer = new ToolbarSpacer();
+            spacer.style.flexGrow = 1f;
+            toolbar.Add(spacer);
+
+            toolbar.Add(new ToolbarButton(() =>
+            {
+                if (currentBrain == null)
+                    return;
+                Selection.activeObject = currentBrain;
+                EditorGUIUtility.PingObject(currentBrain);
+            })
+            {
+                text = "Select Asset",
+                tooltip = "Select this brain in the Project window."
+            });
+
+            toolbar.Add(new ToolbarButton(() =>
+            {
+                if (graphView?.BrainData == null)
+                    return;
+                EditorUtility.SetDirty(graphView.BrainData);
+                AssetDatabase.SaveAssets();
             })
             {
                 text = "Save"
-            };
+            });
 
-            toolbar.Add(brainDataField);
-            toolbar.Add(saveButton);
             rootVisualElement.Add(toolbar);
         }
 
-        private void CreateGraphView()
+        // ---------- Brain list ----------
+
+        private VisualElement CreateBrainList()
         {
-            graphView = new EnemyBrainGraphView();
-            graphView.StretchToParentSize();
-            rootVisualElement.Add(graphView);
+            brainListPanel = new VisualElement();
+            brainListPanel.style.width = BrainListWidth;
+            brainListPanel.style.flexShrink = 0f;
+            brainListPanel.style.borderRightWidth = 1f;
+            brainListPanel.style.borderRightColor = new Color(0f, 0f, 0f, 0.4f);
+            brainListPanel.style.display = showBrainList ? DisplayStyle.Flex : DisplayStyle.None;
+
+            ToolbarSearchField search = new ToolbarSearchField { value = brainSearch };
+            search.style.width = StyleKeyword.Auto;
+            search.style.flexGrow = 1f;
+            search.RegisterValueChangedCallback(evt =>
+            {
+                brainSearch = evt.newValue;
+                RebuildBrainRows();
+            });
+
+            Toolbar searchBar = new Toolbar();
+            searchBar.Add(search);
+            brainListPanel.Add(searchBar);
+
+            brainListScroll = new ScrollView();
+            brainListScroll.style.flexGrow = 1f;
+            brainListPanel.Add(brainListScroll);
+
+            VisualElement buttons = new VisualElement();
+            buttons.style.flexDirection = FlexDirection.Row;
+            buttons.style.paddingLeft = 4f;
+            buttons.style.paddingRight = 4f;
+            buttons.style.paddingTop = 4f;
+            buttons.style.paddingBottom = 4f;
+
+            Button newButton = new Button(CreateNewBrain) { text = "+ New Brain", tooltip = "Make a new brain asset." };
+            newButton.style.flexGrow = 1f;
+            buttons.Add(newButton);
+
+            Button duplicateButton = new Button(DuplicateBrain)
+            {
+                text = "Duplicate",
+                tooltip = "Copy this brain. The copy shares its rule and condition assets; use Make Unique Copy on a node to give it its own."
+            };
+            duplicateButton.style.flexGrow = 1f;
+            buttons.Add(duplicateButton);
+
+            brainListPanel.Add(buttons);
+            return brainListPanel;
         }
 
-        private void LoadSelectedBrainData()
+        private void RefreshBrainList()
         {
-            if (Selection.activeObject is EnemyBrainData selectedBrainData)
-                brainDataField.value = selectedBrainData;
+            brains = EnemyBrainCatalog.FindBrains();
+            brainUsers = EnemyBrainCatalog.FindBrainUsers();
+            RebuildBrainRows();
         }
+
+        private void RebuildBrainRows()
+        {
+            if (brainListScroll == null)
+                return;
+
+            brainListScroll.Clear();
+            string[] terms = (brainSearch ?? "").Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+            int shown = 0;
+
+            foreach (EnemyBrainData brain in brains)
+            {
+                if (brain == null)
+                    continue;
+
+                List<string> users = brainUsers.TryGetValue(brain, out List<string> names) ? names : new List<string>();
+                List<string> haystack = new List<string>(users) { brain.name };
+                if (!terms.All(term => haystack.Any(text => text.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)))
+                    continue;
+
+                brainListScroll.Add(CreateBrainRow(brain, users));
+                shown++;
+            }
+
+            if (shown == 0)
+            {
+                brainListScroll.Add(MutedLabel(brains.Count == 0
+                    ? "No brains yet. Press + New Brain to make one."
+                    : "No brains match the search."));
+            }
+        }
+
+        private VisualElement CreateBrainRow(EnemyBrainData brain, List<string> users)
+        {
+            bool selected = brain == currentBrain;
+            int rules = brain.nodes?.Count(node => node != null && node.type == EnemyBrainNodeType.Rule) ?? 0;
+            int conditions = brain.nodes?.Count(node => node != null && node.type == EnemyBrainNodeType.Condition) ?? 0;
+
+            VisualElement row = new VisualElement();
+            row.style.paddingLeft = 8f;
+            row.style.paddingRight = 6f;
+            row.style.paddingTop = 4f;
+            row.style.paddingBottom = 5f;
+            row.style.borderBottomWidth = 1f;
+            row.style.borderBottomColor = new Color(0f, 0f, 0f, 0.2f);
+            row.style.backgroundColor = selected ? SelectedRowColor : Color.clear;
+            row.tooltip = AssetDatabase.GetAssetPath(brain);
+
+            Label name = new Label(brain.name);
+            name.style.unityFontStyleAndWeight = FontStyle.Bold;
+            row.Add(name);
+            row.Add(MutedLabel(users.Count > 0 ? "Used by " + string.Join(", ", users) : "Not used by any enemy"));
+            row.Add(MutedLabel(Plural(rules, "rule") + " · " + Plural(conditions, "condition")));
+
+            row.RegisterCallback<MouseEnterEvent>(_ =>
+            {
+                if (brain != currentBrain)
+                    row.style.backgroundColor = HoverRowColor;
+            });
+            row.RegisterCallback<MouseLeaveEvent>(_ =>
+                row.style.backgroundColor = brain == currentBrain ? SelectedRowColor : Color.clear);
+            row.RegisterCallback<ClickEvent>(_ => SetBrain(brain));
+            return row;
+        }
+
+        private void CreateNewBrain()
+        {
+            string folder = currentBrain != null ? EnemyBrainCatalog.FolderOf(currentBrain) : "Assets";
+            string path = EditorUtility.SaveFilePanelInProject("New Enemy Brain", "NewBrain", "asset",
+                "Choose where to save the new brain.", folder);
+            if (string.IsNullOrEmpty(path))
+                return;
+
+            EnemyBrainData brain = CreateInstance<EnemyBrainData>();
+            brain.EnsurePlanNodes();
+            AssetDatabase.CreateAsset(brain, path);
+            AssetDatabase.SaveAssets();
+
+            RefreshBrainList();
+            SetBrain(brain);
+        }
+
+        private void DuplicateBrain()
+        {
+            if (currentBrain == null)
+                return;
+
+            string source = AssetDatabase.GetAssetPath(currentBrain);
+            string target = AssetDatabase.GenerateUniqueAssetPath(source);
+            if (!AssetDatabase.CopyAsset(source, target))
+                return;
+
+            RefreshBrainList();
+            SetBrain(AssetDatabase.LoadAssetAtPath<EnemyBrainData>(target));
+        }
+
+        // ---------- Graph and problems ----------
+
+        private VisualElement CreateGraphColumn()
+        {
+            VisualElement column = new VisualElement();
+            column.style.flexGrow = 1f;
+            column.style.flexDirection = FlexDirection.Column;
+
+            VisualElement graphHost = new VisualElement();
+            graphHost.style.flexGrow = 1f;
+            column.Add(graphHost);
+
+            graphView = new EnemyBrainGraphView(this);
+            graphView.StretchToParentSize();
+            graphView.SetMiniMapVisible(showMiniMap);
+            graphView.ProblemsChanged += RebuildProblems;
+            graphHost.Add(graphView);
+
+            emptyStateLabel = new Label("Pick a brain on the left, or press + New Brain.");
+            emptyStateLabel.style.position = Position.Absolute;
+            emptyStateLabel.style.left = 0f;
+            emptyStateLabel.style.right = 0f;
+            emptyStateLabel.style.top = 0f;
+            emptyStateLabel.style.bottom = 0f;
+            emptyStateLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
+            emptyStateLabel.style.color = MutedTextColor;
+            emptyStateLabel.style.fontSize = 14f;
+            emptyStateLabel.pickingMode = PickingMode.Ignore;
+            graphHost.Add(emptyStateLabel);
+
+            Label hints = new Label("Space: add node · drag a connection into empty space to add a connected node · " +
+                                    "A: frame all · F: frame selection · Ctrl+D: duplicate");
+            hints.style.position = Position.Absolute;
+            hints.style.right = 8f;
+            hints.style.bottom = 4f;
+            hints.style.fontSize = 10f;
+            hints.style.color = MutedTextColor;
+            hints.pickingMode = PickingMode.Ignore;
+            graphHost.Add(hints);
+
+            problemsPanel = new VisualElement();
+            problemsPanel.style.maxHeight = 140f;
+            problemsPanel.style.borderTopWidth = 1f;
+            problemsPanel.style.borderTopColor = new Color(0f, 0f, 0f, 0.5f);
+            problemsPanel.style.display = showProblems ? DisplayStyle.Flex : DisplayStyle.None;
+
+            problemsScroll = new ScrollView();
+            problemsScroll.style.paddingTop = 2f;
+            problemsScroll.style.paddingBottom = 2f;
+            problemsPanel.Add(problemsScroll);
+            column.Add(problemsPanel);
+
+            return column;
+        }
+
+        private void RebuildProblems()
+        {
+            if (problemsScroll == null || graphView == null)
+                return;
+
+            List<BrainProblem> problems = graphView.Problems;
+            problemsToggle.text = problems.Count == 0 ? "Problems" : "Problems (" + problems.Count + ")";
+            problemsScroll.Clear();
+
+            if (graphView.BrainData == null)
+                return;
+
+            if (problems.Count == 0)
+            {
+                Label clear = MutedLabel("No problems found.");
+                clear.style.paddingLeft = 8f;
+                problemsScroll.Add(clear);
+                return;
+            }
+
+            foreach (BrainProblem problem in problems)
+            {
+                VisualElement row = new VisualElement();
+                row.style.flexDirection = FlexDirection.Row;
+                row.style.alignItems = Align.Center;
+                row.style.paddingLeft = 6f;
+                row.style.paddingTop = 2f;
+                row.style.paddingBottom = 2f;
+                row.tooltip = "Click to show this node.";
+
+                Image icon = new Image
+                {
+                    image = EditorGUIUtility.IconContent(problem.IsError ? "console.erroricon.sml" : "console.warnicon.sml").image
+                };
+                icon.style.width = 16f;
+                icon.style.height = 16f;
+                icon.style.marginRight = 6f;
+                row.Add(icon);
+                row.Add(new Label(problem.Message));
+
+                row.RegisterCallback<MouseEnterEvent>(_ => row.style.backgroundColor = HoverRowColor);
+                row.RegisterCallback<MouseLeaveEvent>(_ => row.style.backgroundColor = Color.clear);
+                string guid = problem.NodeGuid;
+                row.RegisterCallback<ClickEvent>(_ => graphView.FocusNode(guid));
+                problemsScroll.Add(row);
+            }
+        }
+
+        private static Label MutedLabel(string text)
+        {
+            Label label = new Label(text);
+            label.style.fontSize = 10f;
+            label.style.color = MutedTextColor;
+            label.style.whiteSpace = WhiteSpace.Normal;
+            return label;
+        }
+
+        private static string Plural(int count, string word)
+        {
+            return count + " " + word + (count == 1 ? "" : "s");
+        }
+    }
+
+    // Something wrong with a brain, tied to the node it's about.
+    public sealed class BrainProblem
+    {
+        public string Message;
+        public string NodeGuid;
+        public bool IsError;
     }
 
     public class EnemyBrainGraphView : GraphView
     {
         internal const float GridSpacing = 15f;
         private const string GraphStylePath = "Assets/Editor/EnemyBrainGraph.uss";
+        private const string ClipboardPrefix = "EnemyBrainNodes:";
+
         private readonly Dictionary<string, EnemyBrainGraphNode> nodeViews = new();
+        private readonly EditorWindow window;
+        private readonly EnemyBrainNodeSearchProvider searchProvider;
+        private readonly MiniMap miniMap;
+        private List<EnemyBrainData> allBrains = new List<EnemyBrainData>();
+        private Vector2 lastMouseWorldPosition;
         private bool isLoading;
+        private bool problemsQueued;
 
         public EnemyBrainData BrainData { get; private set; }
+        public IEdgeConnectorListener ConnectorListener { get; }
+        public List<BrainProblem> Problems { get; private set; } = new List<BrainProblem>();
+        public event Action ProblemsChanged;
 
-        public EnemyBrainGraphView()
+        [Serializable]
+        private class Clipboard
         {
+            public List<EnemyBrainNodeData> nodes = new List<EnemyBrainNodeData>();
+            public List<EnemyBrainConnectionData> connections = new List<EnemyBrainConnectionData>();
+        }
+
+        public EnemyBrainGraphView(EditorWindow window)
+        {
+            this.window = window;
             style.flexGrow = 1;
+            focusable = true;
             AddToClassList("enemy-brain-graph");
 
             StyleSheet graphStyle = AssetDatabase.LoadAssetAtPath<StyleSheet>(GraphStylePath);
@@ -121,12 +542,51 @@ namespace GridRoguelike.EditorTools
 
             SetupZoom(ContentZoomer.DefaultMinScale, ContentZoomer.DefaultMaxScale);
             graphViewChanged = OnGraphViewChanged;
+
+            ConnectorListener = new EnemyBrainEdgeConnectorListener(this);
+            searchProvider = ScriptableObject.CreateInstance<EnemyBrainNodeSearchProvider>();
+            searchProvider.hideFlags = HideFlags.HideAndDontSave;
+            searchProvider.Init(window, this);
+            nodeCreationRequest = context => OpenNodeSearch(context.screenMousePosition, null);
+
+            serializeGraphElements = SerializeElements;
+            canPasteSerializedData = data => data != null && data.StartsWith(ClipboardPrefix, StringComparison.Ordinal);
+            unserializeAndPaste = PasteElements;
+
+            miniMap = new MiniMap { anchored = true };
+            miniMap.SetPosition(new Rect(10f, 10f, 200f, 140f));
+            Add(miniMap);
+
+            RegisterCallback<PointerMoveEvent>(evt => lastMouseWorldPosition = evt.position);
+            RegisterCallback<KeyDownEvent>(OnKeyDown);
+        }
+
+        public void Dispose()
+        {
+            if (searchProvider != null)
+                UnityEngine.Object.DestroyImmediate(searchProvider);
         }
 
         public void SetBrainData(EnemyBrainData brainData)
         {
+            bool changed = brainData != BrainData;
             BrainData = brainData;
+            allBrains = EnemyBrainCatalog.FindBrains();
             LoadGraph();
+
+            // Fit a newly opened brain once its nodes have been laid out.
+            if (changed && brainData != null)
+                schedule.Execute(() => FrameAll()).StartingIn(60);
+        }
+
+        public void Reload()
+        {
+            LoadGraph();
+        }
+
+        public void SetMiniMapVisible(bool visible)
+        {
+            miniMap.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         public override List<Port> GetCompatiblePorts(Port startPort, NodeAdapter nodeAdapter)
@@ -143,44 +603,130 @@ namespace GridRoguelike.EditorTools
         {
             base.BuildContextualMenu(evt);
 
-            evt.menu.AppendAction("Refresh Graph View", _ => RefreshGraphView());
-            evt.menu.AppendSeparator();
-
-            if (BrainData == null)
+            if (evt.target is GraphView)
             {
-                evt.menu.AppendAction(
-                    "Create Rule Node",
-                    _ => { },
-                    _ => DropdownMenuAction.Status.Disabled);
-                evt.menu.AppendAction(
-                    "Create Condition Node",
-                    _ => { },
-                    _ => DropdownMenuAction.Status.Disabled);
-                evt.menu.AppendAction(
-                    "Create Preplan Node",
-                    _ => { },
-                    _ => DropdownMenuAction.Status.Disabled);
-                evt.menu.AppendAction(
-                    "Create Comment Node",
-                    _ => { },
-                    _ => DropdownMenuAction.Status.Disabled);
+                evt.menu.AppendSeparator();
+                evt.menu.AppendAction("Frame All", _ => FrameAll());
+                evt.menu.AppendAction("Refresh Graph View", _ => LoadGraph());
+            }
+        }
+
+        private void OnKeyDown(KeyDownEvent evt)
+        {
+            // Only act on keys pressed over the graph itself, not while typing into a node's field.
+            if (BrainData == null || evt.actionKey || evt.altKey || (evt.target != this && evt.target is not Node))
                 return;
+
+            switch (evt.keyCode)
+            {
+                case KeyCode.Space:
+                    OpenNodeSearch(ScreenPositionOf(lastMouseWorldPosition), null);
+                    break;
+                case KeyCode.F:
+                    if (selection.Count > 0)
+                        FrameSelection();
+                    else
+                        FrameAll();
+                    break;
+                case KeyCode.A:
+                    FrameAll();
+                    break;
+                default:
+                    return;
             }
 
-            Vector2 graphPosition = contentViewContainer.WorldToLocal(evt.mousePosition);
-            evt.menu.AppendAction("Create Rule Node", _ => CreateNode(EnemyBrainNodeType.Rule, graphPosition));
-            evt.menu.AppendAction("Create Condition Node", _ => CreateNode(EnemyBrainNodeType.Condition, graphPosition));
-            evt.menu.AppendAction("Create Preplan Node", _ => CreateNode(EnemyBrainNodeType.PrePlan, graphPosition));
-            evt.menu.AppendAction("Create Comment Node", _ => CreateNode(EnemyBrainNodeType.Comment, graphPosition));
+            evt.StopPropagation();
         }
 
-        private void RefreshGraphView()
+        // ---------- Adding nodes ----------
+
+        public void OpenNodeSearch(Vector2 screenPosition, Port pendingPort)
         {
-            if (BrainData == null && Selection.activeObject is EnemyBrainData selectedBrainData)
-                BrainData = selectedBrainData;
+            if (BrainData == null)
+                return;
 
-            LoadGraph();
+            searchProvider.PendingPort = pendingPort;
+            SearchWindow.Open(new SearchWindowContext(screenPosition), searchProvider);
         }
+
+        public void OpenNodeSearchAtCenter()
+        {
+            OpenNodeSearch(ScreenPositionOf(worldBound.center), null);
+        }
+
+        // Opened by dropping a connection in empty space: the new node gets connected to it.
+        public void OpenNodeSearchFromDrop(Port fromPort, Vector2 worldPosition)
+        {
+            OpenNodeSearch(ScreenPositionOf(worldPosition), fromPort);
+        }
+
+        private Vector2 ScreenPositionOf(Vector2 worldPosition)
+        {
+            return window.position.position + window.rootVisualElement.WorldToLocal(worldPosition);
+        }
+
+        internal void AddNode(BrainNodeChoice choice, Vector2 graphPosition, Port pendingPort)
+        {
+            if (BrainData == null || choice == null)
+                return;
+
+            ScriptableObject asset = choice.ExistingAsset;
+            if (asset == null && choice.NewAssetType != null)
+                asset = EnemyBrainCatalog.CreateNodeAsset(choice.NewAssetType, BrainData);
+
+            Undo.RecordObject(BrainData, "Add Enemy Brain Node");
+            EnemyBrainNodeData nodeData = new EnemyBrainNodeData
+            {
+                guid = Guid.NewGuid().ToString(),
+                type = choice.NodeType,
+                title = asset != null ? asset.name : DefaultTitle(choice.NodeType),
+                rule = asset as EnemyBrainRule,
+                condition = asset as EnemyBrainCondition,
+                editorPosition = SnapPosition(graphPosition)
+            };
+            BrainData.nodes.Add(nodeData);
+
+            EnemyBrainGraphNode node = AddNodeView(nodeData);
+            if (pendingPort != null)
+                ConnectToNewNode(pendingPort, node);
+
+            MarkAssetDirty();
+            ClearSelection();
+            AddToSelection(node);
+        }
+
+        private void ConnectToNewNode(Port pendingPort, EnemyBrainGraphNode node)
+        {
+            if (pendingPort.direction == Direction.Output && node.InputPort != null)
+                ConnectPorts(pendingPort, node.InputPort);
+            else if (pendingPort.direction == Direction.Input && node.FirstOutputPort != null)
+                ConnectPorts(node.FirstOutputPort, pendingPort);
+        }
+
+        private void ConnectPorts(Port output, Port input)
+        {
+            Edge edge = new Edge { output = output, input = input };
+            foreach (Edge created in HandleEdgesToCreate(new List<Edge> { edge }))
+            {
+                created.output.Connect(created);
+                created.input.Connect(created);
+                AddElement(created);
+            }
+        }
+
+        private static string DefaultTitle(EnemyBrainNodeType type)
+        {
+            switch (type)
+            {
+                case EnemyBrainNodeType.Rule: return "Rule";
+                case EnemyBrainNodeType.Condition: return "Condition";
+                case EnemyBrainNodeType.PrePlan: return EnemyBrainData.PrePlanSelectorNodeTitle;
+                case EnemyBrainNodeType.Comment: return "Comment";
+                default: return "Node";
+            }
+        }
+
+        // ---------- Loading ----------
 
         private void LoadGraph()
         {
@@ -190,6 +736,7 @@ namespace GridRoguelike.EditorTools
             if (BrainData == null)
             {
                 isLoading = false;
+                RefreshProblemsNow();
                 return;
             }
 
@@ -198,11 +745,7 @@ namespace GridRoguelike.EditorTools
             EditorUtility.SetDirty(BrainData);
 
             foreach (EnemyBrainNodeData nodeData in BrainData.nodes)
-            {
-                EnemyBrainGraphNode node = CreateNodeView(nodeData);
-                AddElement(node);
-                nodeViews[nodeData.guid] = node;
-            }
+                AddNodeView(nodeData);
 
             foreach (EnemyBrainConnectionData connection in BrainData.connections.ToList())
             {
@@ -218,76 +761,45 @@ namespace GridRoguelike.EditorTools
                 if (outputPort == null || inputPort == null)
                     continue;
 
-                Edge edge = outputPort.ConnectTo(inputPort);
-                AddElement(edge);
+                AddElement(outputPort.ConnectTo(inputPort));
             }
 
             isLoading = false;
+            RefreshProblemsNow();
         }
 
         private void ClearGraph()
         {
             foreach (GraphElement element in graphElements.ToList())
             {
-                RemoveElement(element);
+                if (element != miniMap)
+                    RemoveElement(element);
             }
 
             nodeViews.Clear();
         }
 
-        private EnemyBrainGraphNode CreateNodeView(EnemyBrainNodeData nodeData)
+        private EnemyBrainGraphNode AddNodeView(EnemyBrainNodeData nodeData)
         {
-            EnemyBrainGraphNode node = new EnemyBrainGraphNode(
-                nodeData,
-                BrainData.GetPlanOutputNames(),
-                MarkAssetDirty,
-                UpdatePrePlanOption,
-                UpdateComment,
-                () => schedule.Execute(LoadGraph))
+            EnemyBrainGraphNode node = new EnemyBrainGraphNode(nodeData, this)
             {
                 viewDataKey = nodeData.guid
             };
 
             nodeData.editorPosition = SnapPosition(nodeData.editorPosition);
-            Vector2 defaultSize = EnemyBrainGraphNode.GetDefaultSize(nodeData.type);
-            node.SetPosition(new Rect(
-                nodeData.editorPosition,
-                defaultSize));
+            node.SetPosition(new Rect(nodeData.editorPosition, EnemyBrainGraphNode.GetDefaultSize(nodeData.type)));
+            AddElement(node);
+            nodeViews[nodeData.guid] = node;
             return node;
         }
 
-        private void CreateNode(EnemyBrainNodeType type, Vector2 position)
+        // Rebuilds the graph after the current event, for changes that add or remove ports.
+        internal void RequestReload()
         {
-            if (BrainData == null ||
-                type == EnemyBrainNodeType.Start ||
-                type == EnemyBrainNodeType.PrePlanStart)
-                return;
-
-            Undo.RecordObject(BrainData, $"Create {type} Node");
-
-            EnemyBrainNodeData nodeData = new EnemyBrainNodeData
-            {
-                guid = Guid.NewGuid().ToString(),
-                title = type switch
-                {
-                    EnemyBrainNodeType.Rule => "Rule",
-                    EnemyBrainNodeType.Condition => "Condition",
-                    EnemyBrainNodeType.PrePlan => EnemyBrainData.PrePlanSelectorNodeTitle,
-                    EnemyBrainNodeType.Comment => "Comment",
-                    _ => "Node"
-                },
-                type = type,
-                editorPosition = SnapPosition(position)
-            };
-
-            BrainData.nodes.Add(nodeData);
-
-            EnemyBrainGraphNode node = CreateNodeView(nodeData);
-            AddElement(node);
-            nodeViews[nodeData.guid] = node;
-
-            MarkAssetDirty();
+            schedule.Execute(LoadGraph);
         }
+
+        // ---------- Graph changes ----------
 
         private GraphViewChange OnGraphViewChanged(GraphViewChange change)
         {
@@ -401,7 +913,10 @@ namespace GridRoguelike.EditorTools
                 Mathf.Round(position.y / GridSpacing) * GridSpacing);
         }
 
-        private void UpdatePrePlanOption(EnemyBrainNodeData nodeData, string option)
+        internal IReadOnlyList<string> PlanOutputNames =>
+            BrainData != null ? BrainData.GetPlanOutputNames() : new[] { EnemyBrainData.DefaultPlanOutputName };
+
+        internal void UpdatePrePlanOption(EnemyBrainNodeData nodeData, string option)
         {
             if (BrainData == null || nodeData == null)
                 return;
@@ -409,11 +924,10 @@ namespace GridRoguelike.EditorTools
             Undo.RecordObject(BrainData, "Change Enemy Preplan Option");
             BrainData.SetPrePlanOption(nodeData, option);
             MarkAssetDirty();
-
-            schedule.Execute(LoadGraph);
+            RequestReload();
         }
 
-        private void UpdateComment(EnemyBrainNodeData nodeData, string comment)
+        internal void UpdateComment(EnemyBrainNodeData nodeData, string comment)
         {
             if (BrainData == null || nodeData == null)
                 return;
@@ -421,6 +935,22 @@ namespace GridRoguelike.EditorTools
             Undo.RecordObject(BrainData, "Edit Enemy Brain Comment");
             nodeData.comment = comment ?? string.Empty;
             MarkAssetDirty();
+        }
+
+        internal void AssignAsset(EnemyBrainNodeData nodeData, UnityEngine.Object asset)
+        {
+            if (BrainData == null || nodeData == null)
+                return;
+
+            Undo.RecordObject(BrainData, "Change Enemy Brain Node Asset");
+            if (nodeData.type == EnemyBrainNodeType.Rule)
+                nodeData.rule = asset as EnemyBrainRule;
+            else if (nodeData.type == EnemyBrainNodeType.Condition)
+                nodeData.condition = asset as EnemyBrainCondition;
+
+            nodeData.title = asset != null ? asset.name : DefaultTitle(nodeData.type);
+            MarkAssetDirty();
+            RequestReload();
         }
 
         private void RemoveConnection(Edge edge)
@@ -456,15 +986,304 @@ namespace GridRoguelike.EditorTools
             nodeViews.Remove(node.NodeData.guid);
 
             if (removedPrePlanOption)
-                schedule.Execute(LoadGraph);
+                RequestReload();
         }
 
-        private void MarkAssetDirty()
+        internal void MarkAssetDirty()
         {
             if (isLoading || BrainData == null)
                 return;
 
             EditorUtility.SetDirty(BrainData);
+            QueueProblemRefresh();
+        }
+
+        // ---------- Shared assets ----------
+
+        // Other nodes in this brain, and other brains, that use the same rule or condition asset.
+        internal (int otherNodesHere, List<string> otherBrains) GetUses(UnityEngine.Object asset, EnemyBrainNodeData exceptNode)
+        {
+            if (asset == null || BrainData == null)
+                return (0, new List<string>());
+
+            int here = BrainData.nodes.Count(node => node != null && node != exceptNode && Uses(node, asset));
+            List<string> others = allBrains
+                .Where(brain => brain != null && brain != BrainData && brain.nodes != null && brain.nodes.Any(node => node != null && Uses(node, asset)))
+                .Select(brain => brain.name)
+                .ToList();
+            return (here, others);
+        }
+
+        private static bool Uses(EnemyBrainNodeData node, UnityEngine.Object asset)
+        {
+            return (node.rule != null && node.rule == asset) || (node.condition != null && node.condition == asset);
+        }
+
+        // Gives the node its own copy of its asset, so changing it doesn't change other nodes or brains.
+        internal void MakeUnique(EnemyBrainGraphNode node)
+        {
+            if (node.AssignedAsset is not ScriptableObject asset || BrainData == null)
+                return;
+
+            ScriptableObject copy = EnemyBrainCatalog.CopyNodeAsset(asset, BrainData);
+            if (copy == null)
+                return;
+
+            allBrains = EnemyBrainCatalog.FindBrains();
+            AssignAsset(node.NodeData, copy);
+        }
+
+        // ---------- Copy and paste ----------
+
+        private string SerializeElements(IEnumerable<GraphElement> elements)
+        {
+            List<EnemyBrainNodeData> nodes = elements
+                .OfType<EnemyBrainGraphNode>()
+                .Select(node => node.NodeData)
+                .Where(node => node.type != EnemyBrainNodeType.Start && node.type != EnemyBrainNodeType.PrePlanStart)
+                .ToList();
+            HashSet<string> guids = new HashSet<string>(nodes.Select(node => node.guid));
+
+            Clipboard clipboard = new Clipboard
+            {
+                nodes = nodes,
+                connections = BrainData?.connections
+                    .Where(connection => connection != null && guids.Contains(connection.fromNodeGuid) && guids.Contains(connection.toNodeGuid))
+                    .ToList() ?? new List<EnemyBrainConnectionData>()
+            };
+
+            return ClipboardPrefix + EditorJsonUtility.ToJson(clipboard);
+        }
+
+        private void PasteElements(string operationName, string data)
+        {
+            if (BrainData == null || string.IsNullOrEmpty(data))
+                return;
+
+            Clipboard clipboard = new Clipboard();
+            EditorJsonUtility.FromJsonOverwrite(data.Substring(ClipboardPrefix.Length), clipboard);
+            if (clipboard.nodes.Count == 0)
+                return;
+
+            Undo.RecordObject(BrainData, operationName + " Enemy Brain Nodes");
+
+            // Pasted copies get new ids and sit a little down and right of the originals.
+            Dictionary<string, string> newGuids = new Dictionary<string, string>();
+            Vector2 offset = new Vector2(GridSpacing * 3f, GridSpacing * 3f);
+            foreach (EnemyBrainNodeData node in clipboard.nodes)
+            {
+                string guid = Guid.NewGuid().ToString();
+                newGuids[node.guid] = guid;
+                node.guid = guid;
+                node.editorPosition = SnapPosition(node.editorPosition + offset);
+                BrainData.nodes.Add(node);
+            }
+
+            foreach (EnemyBrainConnectionData connection in clipboard.connections)
+            {
+                if (newGuids.TryGetValue(connection.fromNodeGuid, out string from) &&
+                    newGuids.TryGetValue(connection.toNodeGuid, out string to))
+                {
+                    BrainData.connections.Add(new EnemyBrainConnectionData
+                    {
+                        fromNodeGuid = from,
+                        toNodeGuid = to,
+                        outputName = connection.outputName
+                    });
+                }
+            }
+
+            EditorUtility.SetDirty(BrainData);
+            LoadGraph();
+
+            ClearSelection();
+            foreach (string guid in newGuids.Values)
+            {
+                if (nodeViews.TryGetValue(guid, out EnemyBrainGraphNode node))
+                    AddToSelection(node);
+            }
+        }
+
+        // ---------- Problems ----------
+
+        public void FocusNode(string guid)
+        {
+            if (string.IsNullOrEmpty(guid) || !nodeViews.TryGetValue(guid, out EnemyBrainGraphNode node))
+                return;
+
+            ClearSelection();
+            AddToSelection(node);
+            FrameSelection();
+        }
+
+        private void QueueProblemRefresh()
+        {
+            if (problemsQueued)
+                return;
+
+            problemsQueued = true;
+            schedule.Execute(RefreshProblemsNow);
+        }
+
+        private void RefreshProblemsNow()
+        {
+            problemsQueued = false;
+            Problems = FindProblems();
+
+            foreach (EnemyBrainGraphNode node in nodeViews.Values)
+            {
+                node.SetProblems(Problems
+                    .Where(problem => problem.NodeGuid == node.NodeData.guid)
+                    .Select(problem => problem.Message)
+                    .ToList());
+            }
+
+            ProblemsChanged?.Invoke();
+        }
+
+        private List<BrainProblem> FindProblems()
+        {
+            List<BrainProblem> problems = new List<BrainProblem>();
+            if (BrainData?.nodes == null)
+                return problems;
+
+            EnemyBrainNodeData planNode = BrainData.nodes.FirstOrDefault(node => node != null && node.type == EnemyBrainNodeType.Start);
+            EnemyBrainNodeData prePlanNode = BrainData.nodes.FirstOrDefault(node => node != null && node.type == EnemyBrainNodeType.PrePlanStart);
+            HashSet<string> fromPlan = Reachable(planNode);
+            HashSet<string> fromPrePlan = Reachable(prePlanNode);
+
+            if (planNode != null && !BrainData.connections.Any(connection => connection != null && connection.fromNodeGuid == planNode.guid))
+                problems.Add(Problem(planNode, "Nothing is connected to Plan, so this enemy never plans an action.", true));
+
+            if (planNode != null)
+            {
+                foreach (string option in BrainData.GetPlanOutputNames().Skip(1))
+                {
+                    bool connected = BrainData.connections.Any(connection =>
+                        connection != null && connection.fromNodeGuid == planNode.guid && connection.outputName == option);
+                    if (!connected)
+                        problems.Add(Problem(planNode, "Plan's \"" + option + "\" output isn't connected, so turns that pre-plan \"" + option + "\" do nothing.", false));
+                }
+            }
+
+            foreach (EnemyBrainNodeData node in BrainData.nodes)
+            {
+                if (node == null)
+                    continue;
+
+                string name = string.IsNullOrEmpty(node.title) ? DefaultTitle(node.type) : node.title;
+                switch (node.type)
+                {
+                    case EnemyBrainNodeType.Rule:
+                        if (node.rule == null)
+                            problems.Add(Problem(node, "A rule node has no rule picked.", true));
+                        if (!fromPlan.Contains(node.guid))
+                        {
+                            problems.Add(Problem(node, fromPrePlan.Contains(node.guid)
+                                ? "\"" + name + "\" is only reached from Pre Plan, where rules don't run."
+                                : "\"" + name + "\" isn't connected to Plan, so it never runs.", false));
+                        }
+                        break;
+
+                    case EnemyBrainNodeType.Condition:
+                        if (node.condition == null)
+                            problems.Add(Problem(node, "A condition node has no condition picked.", true));
+                        if (!fromPlan.Contains(node.guid) && !fromPrePlan.Contains(node.guid))
+                            problems.Add(Problem(node, "\"" + name + "\" isn't connected to Plan or Pre Plan, so it never runs.", false));
+                        break;
+
+                    case EnemyBrainNodeType.PrePlan:
+                        if (string.IsNullOrWhiteSpace(node.prePlanOption))
+                            problems.Add(Problem(node, "A Preplan node has no option name.", false));
+                        else if (!fromPrePlan.Contains(node.guid))
+                            problems.Add(Problem(node, "The \"" + node.prePlanOption + "\" Preplan node isn't reached from Pre Plan, so it's never picked.", false));
+                        break;
+                }
+            }
+
+            return problems
+                .OrderBy(problem => problem.IsError ? 0 : 1)
+                .ToList();
+        }
+
+        // Every node a start node leads to, through any output.
+        private HashSet<string> Reachable(EnemyBrainNodeData start)
+        {
+            HashSet<string> reached = new HashSet<string>();
+            if (start == null)
+                return reached;
+
+            Queue<string> queue = new Queue<string>();
+            queue.Enqueue(start.guid);
+            while (queue.Count > 0)
+            {
+                string guid = queue.Dequeue();
+                if (!reached.Add(guid))
+                    continue;
+
+                foreach (EnemyBrainConnectionData connection in BrainData.connections)
+                {
+                    if (connection != null && connection.fromNodeGuid == guid && !string.IsNullOrEmpty(connection.toNodeGuid))
+                        queue.Enqueue(connection.toNodeGuid);
+                }
+            }
+
+            return reached;
+        }
+
+        private static BrainProblem Problem(EnemyBrainNodeData node, string message, bool isError)
+        {
+            return new BrainProblem { NodeGuid = node.guid, Message = message, IsError = isError };
+        }
+    }
+
+    // Like Unity's default edge listener, but dropping a connection in empty space opens the Add
+    // Node menu, and the node you pick gets connected to it.
+    internal sealed class EnemyBrainEdgeConnectorListener : IEdgeConnectorListener
+    {
+        private readonly EnemyBrainGraphView graphView;
+
+        public EnemyBrainEdgeConnectorListener(EnemyBrainGraphView graphView)
+        {
+            this.graphView = graphView;
+        }
+
+        public void OnDropOutsidePort(Edge edge, Vector2 position)
+        {
+            Port fromPort = edge.output != null && edge.input == null ? edge.output : edge.input;
+            if (fromPort != null)
+                graphView.OpenNodeSearchFromDrop(fromPort, position);
+        }
+
+        public void OnDrop(GraphView view, Edge edge)
+        {
+            List<Edge> edgesToCreate = new List<Edge> { edge };
+            if (view.graphViewChanged != null)
+                edgesToCreate = view.graphViewChanged(new GraphViewChange { edgesToCreate = edgesToCreate }).edgesToCreate;
+
+            foreach (Edge created in edgesToCreate)
+            {
+                view.AddElement(created);
+                created.input.Connect(created);
+                created.output.Connect(created);
+            }
+        }
+    }
+
+    // A port whose connections go through EnemyBrainEdgeConnectorListener.
+    internal sealed class EnemyBrainPort : Port
+    {
+        private EnemyBrainPort(Direction direction)
+            : base(Orientation.Horizontal, direction, Capacity.Multi, typeof(bool))
+        {
+        }
+
+        public static EnemyBrainPort Create(Direction direction, IEdgeConnectorListener listener)
+        {
+            EnemyBrainPort port = new EnemyBrainPort(direction);
+            port.m_EdgeConnector = new EdgeConnector<Edge>(listener);
+            port.AddManipulator(port.m_EdgeConnector);
+            return port;
         }
     }
 
@@ -473,47 +1292,45 @@ namespace GridRoguelike.EditorTools
         public static readonly Vector2 DefaultSize = new Vector2(165f, 120f);
         private static readonly CustomStyleProperty<Color> NodeColorProperty =
             new CustomStyleProperty<Color>("--enemy-brain-node-color");
+        private const float AssetNodeWidth = 230f;
         private const float PrePlanNodeWidth = 240f;
         private const float CommentNodeWidth = 210f;
         private const float CommentNodeHeight = 126f;
+        private const int SummaryValueCount = 4;
 
-        private readonly Action markDirty;
-        private readonly Action refreshGraph;
-        private readonly IReadOnlyList<string> planOutputNames;
-        private readonly Action<EnemyBrainNodeData, string> updatePrePlanOption;
-        private readonly Action<EnemyBrainNodeData, string> updateComment;
+        private readonly EnemyBrainGraphView owner;
         private readonly Dictionary<string, Port> outputPorts = new();
-        private Label assetNameLabel;
-        private Foldout assetValuesFoldout;
-        private VisualElement assetValuesContainer;
+        private Color? categoryColor;
+        private Image problemIcon;
+        private Label summaryLabel;
 
         public EnemyBrainNodeData NodeData { get; }
         public Port InputPort { get; private set; }
+        public Port FirstOutputPort => outputContainer.Children().OfType<Port>().FirstOrDefault();
+
+        public UnityEngine.Object AssignedAsset => NodeData.type switch
+        {
+            EnemyBrainNodeType.Rule => NodeData.rule,
+            EnemyBrainNodeType.Condition => NodeData.condition,
+            _ => null
+        };
 
         public static Vector2 GetDefaultSize(EnemyBrainNodeType nodeType)
         {
             return nodeType switch
             {
+                EnemyBrainNodeType.Rule => new Vector2(AssetNodeWidth, DefaultSize.y),
+                EnemyBrainNodeType.Condition => new Vector2(AssetNodeWidth, DefaultSize.y),
                 EnemyBrainNodeType.PrePlan => new Vector2(PrePlanNodeWidth, DefaultSize.y),
                 EnemyBrainNodeType.Comment => new Vector2(CommentNodeWidth, CommentNodeHeight),
                 _ => DefaultSize
             };
         }
 
-        public EnemyBrainGraphNode(
-            EnemyBrainNodeData nodeData,
-            IReadOnlyList<string> planOutputNames,
-            Action markDirty,
-            Action<EnemyBrainNodeData, string> updatePrePlanOption,
-            Action<EnemyBrainNodeData, string> updateComment,
-            Action refreshGraph)
+        public EnemyBrainGraphNode(EnemyBrainNodeData nodeData, EnemyBrainGraphView owner)
         {
             NodeData = nodeData;
-            this.planOutputNames = planOutputNames;
-            this.markDirty = markDirty;
-            this.updatePrePlanOption = updatePrePlanOption;
-            this.updateComment = updateComment;
-            this.refreshGraph = refreshGraph;
+            this.owner = owner;
             title = GetNodeTitle();
             AddToClassList("enemy-brain-node");
             AddToClassList(GetNodeTypeClass(NodeData.type));
@@ -521,11 +1338,27 @@ namespace GridRoguelike.EditorTools
             inputContainer.AddToClassList("enemy-brain-node__ports");
             outputContainer.AddToClassList("enemy-brain-node__ports");
             extensionContainer.AddToClassList("enemy-brain-node__extension");
+
+            // Rules take their kind's color (attack, move, utility) instead of one rule color.
+            UnityEngine.Object asset = AssignedAsset;
+            if (asset != null)
+                categoryColor = EnemyBrainCatalog.CategoryColor(EnemyBrainCatalog.CategoryOf(asset.GetType()));
+            if (categoryColor.HasValue)
+                titleContainer.style.backgroundColor = categoryColor.Value;
             RegisterCallback<CustomStyleResolvedEvent>(ApplyNodeTypeColor);
+
             float nodeWidth = GetDefaultSize(NodeData.type).x;
             style.width = nodeWidth;
             style.minWidth = nodeWidth;
             style.maxWidth = nodeWidth;
+
+            problemIcon = new Image { image = EditorGUIUtility.IconContent("console.warnicon.sml").image };
+            problemIcon.style.width = 16f;
+            problemIcon.style.height = 16f;
+            problemIcon.style.alignSelf = Align.Center;
+            problemIcon.style.marginRight = 4f;
+            problemIcon.style.display = DisplayStyle.None;
+            titleContainer.Insert(1, problemIcon);
 
             BuildPorts();
             BuildInspectorControls();
@@ -557,12 +1390,23 @@ namespace GridRoguelike.EditorTools
             };
         }
 
+        public void SetProblems(List<string> messages)
+        {
+            bool any = messages != null && messages.Count > 0;
+            problemIcon.style.display = any ? DisplayStyle.Flex : DisplayStyle.None;
+            problemIcon.tooltip = any ? string.Join("\n", messages) : null;
+        }
+
         private void ApplyNodeTypeColor(CustomStyleResolvedEvent evt)
         {
-            if (!evt.customStyle.TryGetValue(NodeColorProperty, out Color nodeColor))
+            if (categoryColor.HasValue)
+            {
+                titleContainer.style.backgroundColor = categoryColor.Value;
                 return;
+            }
 
-            titleContainer.style.backgroundColor = nodeColor;
+            if (evt.customStyle.TryGetValue(NodeColorProperty, out Color nodeColor))
+                titleContainer.style.backgroundColor = nodeColor;
         }
 
         public Port GetOutputPort(string outputName)
@@ -573,38 +1417,44 @@ namespace GridRoguelike.EditorTools
             return outputPorts.TryGetValue(outputName, out Port port) ? port : null;
         }
 
+        public override void BuildContextualMenu(ContextualMenuPopulateEvent evt)
+        {
+            UnityEngine.Object asset = AssignedAsset;
+            if (asset != null)
+            {
+                string kind = NodeData.type == EnemyBrainNodeType.Rule ? "Rule" : "Condition";
+                evt.menu.AppendAction("Select " + kind + " Asset", _ =>
+                {
+                    Selection.activeObject = asset;
+                    EditorGUIUtility.PingObject(asset);
+                });
+
+                (int here, List<string> others) = owner.GetUses(asset, NodeData);
+                evt.menu.AppendAction("Make Unique Copy", _ => owner.MakeUnique(this),
+                    _ => here + others.Count > 0 ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
+                evt.menu.AppendSeparator();
+            }
+
+            base.BuildContextualMenu(evt);
+        }
+
         private string GetNodeTitle()
         {
-            return NodeData.type switch
+            switch (NodeData.type)
             {
-                EnemyBrainNodeType.Start => EnemyBrainData.PlanNodeTitle,
-                EnemyBrainNodeType.Rule => "Rule",
-                EnemyBrainNodeType.Condition => "Condition",
-                EnemyBrainNodeType.PrePlanStart => EnemyBrainData.PrePlanNodeTitle,
-                EnemyBrainNodeType.PrePlan => EnemyBrainData.PrePlanSelectorNodeTitle,
-                EnemyBrainNodeType.Comment => "Comment",
-                _ => "Node"
-            };
-        }
-
-        private string GetAssetName()
-        {
-            return NodeData.type switch
-            {
-                EnemyBrainNodeType.Rule => NodeData.rule != null ? NodeData.rule.name : "Unassigned",
-                EnemyBrainNodeType.Condition => NodeData.condition != null ? NodeData.condition.name : "Unassigned",
-                _ => string.Empty
-            };
-        }
-
-        private UnityEngine.Object GetAssignedAsset()
-        {
-            return NodeData.type switch
-            {
-                EnemyBrainNodeType.Rule => NodeData.rule,
-                EnemyBrainNodeType.Condition => NodeData.condition,
-                _ => null
-            };
+                case EnemyBrainNodeType.Start: return EnemyBrainData.PlanNodeTitle;
+                case EnemyBrainNodeType.PrePlanStart: return EnemyBrainData.PrePlanNodeTitle;
+                case EnemyBrainNodeType.PrePlan: return EnemyBrainData.PrePlanSelectorNodeTitle;
+                case EnemyBrainNodeType.Comment: return "Comment";
+                case EnemyBrainNodeType.Rule:
+                case EnemyBrainNodeType.Condition:
+                    UnityEngine.Object asset = AssignedAsset;
+                    if (asset != null)
+                        return asset.name;
+                    return NodeData.type == EnemyBrainNodeType.Rule ? "Rule (empty)" : "Condition (empty)";
+                default:
+                    return "Node";
+            }
         }
 
         private void BuildPorts()
@@ -613,11 +1463,7 @@ namespace GridRoguelike.EditorTools
                 NodeData.type != EnemyBrainNodeType.PrePlanStart &&
                 NodeData.type != EnemyBrainNodeType.Comment)
             {
-                InputPort = InstantiatePort(
-                    Orientation.Horizontal,
-                    Direction.Input,
-                    Port.Capacity.Multi,
-                    typeof(bool));
+                InputPort = EnemyBrainPort.Create(Direction.Input, owner.ConnectorListener);
                 InputPort.portName = "In";
                 inputContainer.Add(InputPort);
             }
@@ -625,7 +1471,7 @@ namespace GridRoguelike.EditorTools
             switch (NodeData.type)
             {
                 case EnemyBrainNodeType.Start:
-                    foreach (string outputName in planOutputNames)
+                    foreach (string outputName in owner.PlanOutputNames)
                         AddOutputPort(outputName);
                     break;
                 case EnemyBrainNodeType.PrePlanStart:
@@ -652,11 +1498,7 @@ namespace GridRoguelike.EditorTools
             if (string.IsNullOrWhiteSpace(outputName) || outputPorts.ContainsKey(outputName))
                 return;
 
-            Port outputPort = InstantiatePort(
-                Orientation.Horizontal,
-                Direction.Output,
-                Port.Capacity.Multi,
-                typeof(bool));
+            Port outputPort = EnemyBrainPort.Create(Direction.Output, owner.ConnectorListener);
             outputPort.portName = outputName;
             outputPort.userData = outputName;
             outputContainer.Add(outputPort);
@@ -665,87 +1507,158 @@ namespace GridRoguelike.EditorTools
 
         private void BuildInspectorControls()
         {
-            if (NodeData.type == EnemyBrainNodeType.Start ||
-                NodeData.type == EnemyBrainNodeType.PrePlanStart)
-                return;
-
-            if (NodeData.type == EnemyBrainNodeType.PrePlan)
+            switch (NodeData.type)
             {
-                BuildPrePlanControls();
-                return;
+                case EnemyBrainNodeType.Start:
+                case EnemyBrainNodeType.PrePlanStart:
+                    return;
+                case EnemyBrainNodeType.PrePlan:
+                    BuildPrePlanControls();
+                    return;
+                case EnemyBrainNodeType.Comment:
+                    BuildCommentControls();
+                    return;
+                default:
+                    BuildAssetControls();
+                    return;
             }
+        }
 
-            if (NodeData.type == EnemyBrainNodeType.Comment)
-            {
-                BuildCommentControls();
-                return;
-            }
+        // A rule or condition node: what kind it is, the asset, whether it's shared, a summary of its
+        // values, and its settings to edit in place.
+        private void BuildAssetControls()
+        {
+            UnityEngine.Object asset = AssignedAsset;
+            bool isRule = NodeData.type == EnemyBrainNodeType.Rule;
 
-            assetNameLabel = new Label(GetAssetName());
-            assetNameLabel.style.whiteSpace = WhiteSpace.Normal;
-            assetNameLabel.style.marginTop = 2f;
-            assetNameLabel.style.marginBottom = 3f;
-            assetNameLabel.style.marginLeft = 4f;
-            assetNameLabel.style.marginRight = 4f;
-            assetNameLabel.style.fontSize = 11f;
-            extensionContainer.Add(assetNameLabel);
+            Label kindLabel = MutedLabel(asset != null
+                ? EnemyBrainCatalog.DisplayNameOf(asset.GetType()) + " · " +
+                  EnemyBrainCatalog.CategoryLabel(EnemyBrainCatalog.CategoryOf(asset.GetType())) +
+                  (isRule ? " rule" : "")
+                : "Pick a " + (isRule ? "rule" : "condition") + " asset, or drop one here.");
+            kindLabel.style.marginTop = 3f;
+            kindLabel.style.marginLeft = 4f;
+            kindLabel.style.marginRight = 4f;
+            extensionContainer.Add(kindLabel);
 
             ObjectField objectField = new ObjectField
             {
-                objectType = NodeData.type == EnemyBrainNodeType.Rule
-                    ? typeof(EnemyBrainRule)
-                    : typeof(EnemyBrainCondition),
+                objectType = isRule ? typeof(EnemyBrainRule) : typeof(EnemyBrainCondition),
                 allowSceneObjects = false,
-                value = NodeData.type == EnemyBrainNodeType.Rule
-                    ? (UnityEngine.Object)NodeData.rule
-                    : NodeData.condition
+                value = asset
             };
-
             objectField.labelElement.style.display = DisplayStyle.None;
-            objectField.style.width = Length.Percent(100f);
             objectField.style.minWidth = 0f;
             objectField.style.flexShrink = 1f;
-            objectField.style.marginLeft = 0f;
-            objectField.style.marginRight = 0f;
-
-            objectField.RegisterValueChangedCallback(evt =>
-            {
-                if (NodeData.type == EnemyBrainNodeType.Rule)
-                {
-                    NodeData.rule = evt.newValue as EnemyBrainRule;
-                }
-                else
-                {
-                    NodeData.condition = evt.newValue as EnemyBrainCondition;
-                }
-
-                NodeData.title = GetAssetName();
-                assetNameLabel.text = GetAssetName();
-                RebuildAssetValuesInspector();
-                markDirty?.Invoke();
-                refreshGraph?.Invoke();
-            });
-
+            objectField.style.marginTop = 3f;
+            objectField.RegisterValueChangedCallback(evt => owner.AssignAsset(NodeData, evt.newValue));
             extensionContainer.Add(objectField);
 
-            assetValuesFoldout = new Foldout
+            if (asset == null)
+                return;
+
+            AddSharedNote(asset);
+
+            SerializedObject assetObject = new SerializedObject(asset);
+            summaryLabel = MutedLabel(BuildSummary(assetObject));
+            summaryLabel.style.marginLeft = 4f;
+            summaryLabel.style.marginRight = 4f;
+            summaryLabel.style.marginTop = 3f;
+            extensionContainer.Add(summaryLabel);
+
+            Foldout settings = new Foldout { text = "Settings", value = false };
+            settings.viewDataKey = NodeData.guid + "-settings";
+            settings.AddToClassList("enemy-brain-node__settings");
+            settings.style.marginTop = 2f;
+
+            SerializedProperty property = assetObject.GetIterator();
+            bool enterChildren = true;
+            while (property.NextVisible(enterChildren))
             {
-                text = "Values",
-                value = false
+                enterChildren = false;
+                if (property.propertyPath == "m_Script")
+                    continue;
+
+                settings.Add(new PropertyField(property.Copy()));
+            }
+
+            settings.Bind(assetObject);
+            settings.TrackSerializedObjectValue(assetObject, OnAssetValuesChanged);
+            extensionContainer.Add(settings);
+        }
+
+        private void AddSharedNote(UnityEngine.Object asset)
+        {
+            (int here, List<string> others) = owner.GetUses(asset, NodeData);
+            if (here == 0 && others.Count == 0)
+                return;
+
+            List<string> parts = new List<string>();
+            if (here > 0)
+                parts.Add(here == 1 ? "1 other node here" : here + " other nodes here");
+            if (others.Count > 0)
+                parts.Add(string.Join(", ", others));
+
+            VisualElement row = new VisualElement();
+            row.style.flexDirection = FlexDirection.Row;
+            row.style.alignItems = Align.Center;
+            row.style.marginTop = 3f;
+            row.style.marginLeft = 4f;
+
+            Label note = MutedLabel("Shared with " + string.Join(" and ", parts) + ". Changes apply there too.");
+            note.style.flexShrink = 1f;
+            note.style.flexGrow = 1f;
+            note.style.color = new Color(0.95f, 0.75f, 0.4f);
+            row.Add(note);
+
+            Button unique = new Button(() => owner.MakeUnique(this))
+            {
+                text = "Make Unique",
+                tooltip = "Give this node its own copy of the asset, in this brain's folder."
             };
-            assetValuesFoldout.style.marginTop = 4f;
-            assetValuesFoldout.style.marginLeft = 0f;
-            assetValuesFoldout.style.marginRight = 0f;
+            unique.style.fontSize = 10f;
+            row.Add(unique);
 
-            assetValuesContainer = new VisualElement();
-            assetValuesContainer.AddToClassList("enemy-brain-node__values");
-            assetValuesContainer.style.marginLeft = 0f;
-            assetValuesContainer.style.marginRight = 0f;
-            assetValuesContainer.style.minWidth = 0f;
-            assetValuesFoldout.Add(assetValuesContainer);
-            extensionContainer.Add(assetValuesFoldout);
+            extensionContainer.Add(row);
+        }
 
-            RebuildAssetValuesInspector();
+        private void OnAssetValuesChanged(SerializedObject assetObject)
+        {
+            if (summaryLabel != null)
+                summaryLabel.text = BuildSummary(assetObject);
+
+            // A condition's outputs can depend on its values (like a Cycle's option count).
+            if (NodeData.type == EnemyBrainNodeType.Condition && NodeData.condition != null)
+            {
+                IReadOnlyList<string> outputs = NodeData.condition.GetOutputNames();
+                if (outputs != null && !outputs.SequenceEqual(outputPorts.Keys))
+                    owner.RequestReload();
+            }
+        }
+
+        // The first few of the asset's values, like "Damage 10 · Range 1 · Target Selector Player".
+        private static string BuildSummary(SerializedObject assetObject)
+        {
+            assetObject.Update();
+            List<string> values = new List<string>();
+            SerializedProperty property = assetObject.GetIterator();
+            bool enterChildren = true;
+            int total = 0;
+            while (property.NextVisible(enterChildren))
+            {
+                enterChildren = false;
+                if (property.propertyPath == "m_Script")
+                    continue;
+
+                total++;
+                if (values.Count < SummaryValueCount)
+                    values.Add(property.displayName + " " + ValueText(property));
+            }
+
+            if (total == 0)
+                return "No settings";
+
+            return string.Join(" · ", values) + (total > values.Count ? " · …" : "");
         }
 
         private void BuildPrePlanControls()
@@ -763,7 +1676,7 @@ namespace GridRoguelike.EditorTools
             {
                 string normalizedOption = EnemyBrainData.NormalizePrePlanOption(evt.newValue);
                 optionField.SetValueWithoutNotify(normalizedOption);
-                updatePrePlanOption?.Invoke(NodeData, normalizedOption);
+                owner.UpdatePrePlanOption(NodeData, normalizedOption);
             });
 
             extensionContainer.Add(optionField);
@@ -782,295 +1695,178 @@ namespace GridRoguelike.EditorTools
             commentField.style.height = 84f;
             commentField.style.marginTop = 4f;
             commentField.style.marginBottom = 4f;
-            commentField.RegisterValueChangedCallback(evt =>
-            {
-                updateComment?.Invoke(NodeData, evt.newValue);
-            });
+            commentField.RegisterValueChangedCallback(evt => owner.UpdateComment(NodeData, evt.newValue));
 
             extensionContainer.Add(commentField);
         }
 
-        private void RebuildAssetValuesInspector()
-        {
-            if (assetValuesFoldout == null || assetValuesContainer == null)
-                return;
-
-            assetValuesContainer.Clear();
-
-            UnityEngine.Object assignedAsset = GetAssignedAsset();
-            assetValuesFoldout.SetEnabled(assignedAsset != null);
-            if (assignedAsset == null)
-                return;
-
-            SerializedObject serializedAsset = new SerializedObject(assignedAsset);
-            serializedAsset.Update();
-
-            SerializedProperty property = serializedAsset.GetIterator();
-            bool enterChildren = true;
-            bool addedAny = false;
-            while (property.NextVisible(enterChildren))
-            {
-                enterChildren = property.propertyType == SerializedPropertyType.Generic && !property.isArray;
-                if (property.propertyPath == "m_Script")
-                    continue;
-
-                VisualElement row = CreateReadOnlyPropertyRow(property);
-                if (row == null)
-                    continue;
-
-                assetValuesContainer.Add(row);
-                addedAny = true;
-            }
-
-            if (!addedAny)
-                assetValuesContainer.Add(CreateMutedLabel("No serialized values"));
-        }
-
-        private VisualElement CreateReadOnlyPropertyRow(SerializedProperty property)
-        {
-            if (property.propertyType == SerializedPropertyType.Generic && !property.isArray)
-                return CreateSectionLabel(property);
-
-            VisualElement row = new VisualElement();
-            row.AddToClassList("enemy-brain-node__value-row");
-            row.style.flexDirection = FlexDirection.Row;
-            row.style.justifyContent = Justify.SpaceBetween;
-            row.style.marginTop = 1f;
-            row.style.marginBottom = 1f;
-            row.style.paddingLeft = Mathf.Min(property.depth * 8, 24);
-
-            Label nameLabel = CreateMutedLabel($"{property.displayName}:");
-            nameLabel.style.whiteSpace = WhiteSpace.NoWrap;
-            nameLabel.style.flexShrink = 0f;
-            nameLabel.style.marginRight = 4f;
-
-            Label valueLabel = new Label(GetPropertyValueText(property));
-            valueLabel.style.fontSize = 10f;
-            valueLabel.style.unityTextAlign = TextAnchor.UpperRight;
-            valueLabel.style.whiteSpace = WhiteSpace.NoWrap;
-            valueLabel.style.flexGrow = 1f;
-            valueLabel.style.flexBasis = 0f;
-            valueLabel.style.flexShrink = 1f;
-
-            row.Add(nameLabel);
-            row.Add(valueLabel);
-            return row;
-        }
-
-        private Label CreateSectionLabel(SerializedProperty property)
-        {
-            Label label = CreateMutedLabel(property.displayName);
-            label.style.whiteSpace = WhiteSpace.NoWrap;
-            label.style.paddingLeft = Mathf.Min(property.depth * 8, 24);
-            label.style.marginTop = 2f;
-            label.style.unityFontStyleAndWeight = FontStyle.Bold;
-            return label;
-        }
-
-        private Label CreateMutedLabel(string text)
+        private static Label MutedLabel(string text)
         {
             Label label = new Label(text);
             label.style.fontSize = 10f;
             label.style.whiteSpace = WhiteSpace.Normal;
-            label.style.opacity = 0.9f;
+            label.style.opacity = 0.85f;
             return label;
         }
 
-        private string GetPropertyValueText(SerializedProperty property)
+        private static string ValueText(SerializedProperty property)
         {
             switch (property.propertyType)
             {
                 case SerializedPropertyType.Integer:
                     return property.intValue.ToString();
                 case SerializedPropertyType.Boolean:
-                    return property.boolValue ? "True" : "False";
+                    return property.boolValue ? "on" : "off";
                 case SerializedPropertyType.Float:
                     return property.floatValue.ToString("0.###");
                 case SerializedPropertyType.String:
                     return string.IsNullOrEmpty(property.stringValue) ? "\"\"" : property.stringValue;
-                case SerializedPropertyType.Color:
-                    return $"#{ColorUtility.ToHtmlStringRGBA(property.colorValue)}";
-                case SerializedPropertyType.ObjectReference:
-                    return property.objectReferenceValue != null ? property.objectReferenceValue.name : "None";
-                case SerializedPropertyType.LayerMask:
-                    return property.intValue.ToString();
                 case SerializedPropertyType.Enum:
                     return property.enumValueIndex >= 0 && property.enumValueIndex < property.enumDisplayNames.Length
                         ? property.enumDisplayNames[property.enumValueIndex]
-                        : property.enumValueIndex.ToString();
-                case SerializedPropertyType.Vector2:
-                    return property.vector2Value.ToString();
-                case SerializedPropertyType.Vector3:
-                    return property.vector3Value.ToString();
-                case SerializedPropertyType.Vector4:
-                    return property.vector4Value.ToString();
-                case SerializedPropertyType.Rect:
-                    return property.rectValue.ToString();
-                case SerializedPropertyType.ArraySize:
-                    return property.intValue.ToString();
-                case SerializedPropertyType.Character:
-                    return ((char)property.intValue).ToString();
-                case SerializedPropertyType.AnimationCurve:
-                    return "Curve";
-                case SerializedPropertyType.Bounds:
-                    return property.boundsValue.ToString();
-                case SerializedPropertyType.Quaternion:
-                    return property.quaternionValue.eulerAngles.ToString();
-                case SerializedPropertyType.ExposedReference:
-                    return property.exposedReferenceValue != null ? property.exposedReferenceValue.name : "None";
-                case SerializedPropertyType.FixedBufferSize:
-                    return property.fixedBufferSize.ToString();
+                        : property.intValue.ToString();
+                case SerializedPropertyType.ObjectReference:
+                    return property.objectReferenceValue != null ? property.objectReferenceValue.name : "None";
                 case SerializedPropertyType.Vector2Int:
                     return property.vector2IntValue.ToString();
-                case SerializedPropertyType.Vector3Int:
-                    return property.vector3IntValue.ToString();
-                case SerializedPropertyType.RectInt:
-                    return property.rectIntValue.ToString();
-                case SerializedPropertyType.BoundsInt:
-                    return property.boundsIntValue.ToString();
-                case SerializedPropertyType.ManagedReference:
-                    return property.managedReferenceValue != null
-                        ? property.managedReferenceValue.ToString()
-                        : "None";
-                case SerializedPropertyType.Hash128:
-                    return property.hash128Value.ToString();
+                case SerializedPropertyType.Vector2:
+                    return property.vector2Value.ToString();
                 default:
-                    return property.isArray ? $"Array ({property.arraySize})" : property.type;
+                    return property.isArray ? property.arraySize + " items" : property.type;
             }
         }
     }
-    
 
-public class NoAutoPanSelectionDragger : MouseManipulator
-{
-    private bool active;
-    private Vector2 dragStartGraphMousePosition;
-    private readonly List<GraphElement> draggedElements = new();
-    private readonly Dictionary<GraphElement, Rect> startingPositions = new();
-
-    public NoAutoPanSelectionDragger()
+    public class NoAutoPanSelectionDragger : MouseManipulator
     {
-        activators.Add(new ManipulatorActivationFilter
+        private bool active;
+        private Vector2 dragStartGraphMousePosition;
+        private readonly List<GraphElement> draggedElements = new();
+        private readonly Dictionary<GraphElement, Rect> startingPositions = new();
+
+        public NoAutoPanSelectionDragger()
         {
-            button = MouseButton.LeftMouse
-        });
-    }
-
-    protected override void RegisterCallbacksOnTarget()
-    {
-        target.RegisterCallback<MouseDownEvent>(OnMouseDown);
-        target.RegisterCallback<MouseMoveEvent>(OnMouseMove);
-        target.RegisterCallback<MouseUpEvent>(OnMouseUp);
-        target.RegisterCallback<MouseCaptureOutEvent>(OnMouseCaptureOut);
-    }
-
-    protected override void UnregisterCallbacksFromTarget()
-    {
-        target.UnregisterCallback<MouseDownEvent>(OnMouseDown);
-        target.UnregisterCallback<MouseMoveEvent>(OnMouseMove);
-        target.UnregisterCallback<MouseUpEvent>(OnMouseUp);
-        target.UnregisterCallback<MouseCaptureOutEvent>(OnMouseCaptureOut);
-    }
-
-    private void OnMouseDown(MouseDownEvent evt)
-    {
-        if (active)
-            return;
-
-        if (!CanStartManipulation(evt))
-            return;
-
-        if (evt.target is not GraphElement clickedElement)
-            return;
-
-        GraphView graphView = target as GraphView;
-        if (graphView == null)
-            return;
-
-        draggedElements.Clear();
-
-        foreach (ISelectable selectable in graphView.selection)
-        {
-            if (selectable is GraphElement graphElement && graphElement.IsMovable())
-                draggedElements.Add(graphElement);
+            activators.Add(new ManipulatorActivationFilter
+            {
+                button = MouseButton.LeftMouse
+            });
         }
 
-        if (!draggedElements.Contains(clickedElement) && clickedElement.IsMovable())
+        protected override void RegisterCallbacksOnTarget()
         {
-            graphView.ClearSelection();
-            graphView.AddToSelection(clickedElement);
-            draggedElements.Add(clickedElement);
+            target.RegisterCallback<MouseDownEvent>(OnMouseDown);
+            target.RegisterCallback<MouseMoveEvent>(OnMouseMove);
+            target.RegisterCallback<MouseUpEvent>(OnMouseUp);
+            target.RegisterCallback<MouseCaptureOutEvent>(OnMouseCaptureOut);
         }
 
-        if (draggedElements.Count == 0)
-            return;
-
-        startingPositions.Clear();
-        foreach (GraphElement element in draggedElements)
-            startingPositions[element] = element.GetPosition();
-
-        active = true;
-        dragStartGraphMousePosition = graphView.contentViewContainer.WorldToLocal(evt.mousePosition);
-
-        target.CaptureMouse();
-        evt.StopImmediatePropagation();
-    }
-
-    private void OnMouseMove(MouseMoveEvent evt)
-    {
-        if (!active || !target.HasMouseCapture())
-            return;
-
-        if (target is not GraphView graphView)
-            return;
-
-        Vector2 graphMousePosition =
-            graphView.contentViewContainer.WorldToLocal(evt.mousePosition);
-        Vector2 delta = graphMousePosition - dragStartGraphMousePosition;
-
-        foreach (GraphElement element in draggedElements.ToList())
+        protected override void UnregisterCallbacksFromTarget()
         {
-            if (!startingPositions.TryGetValue(element, out Rect position))
-                continue;
-
-            position.position = EnemyBrainGraphView.SnapPosition(position.position + delta);
-            element.SetPosition(position);
+            target.UnregisterCallback<MouseDownEvent>(OnMouseDown);
+            target.UnregisterCallback<MouseMoveEvent>(OnMouseMove);
+            target.UnregisterCallback<MouseUpEvent>(OnMouseUp);
+            target.UnregisterCallback<MouseCaptureOutEvent>(OnMouseCaptureOut);
         }
 
-        evt.StopImmediatePropagation();
+        private void OnMouseDown(MouseDownEvent evt)
+        {
+            if (active)
+                return;
+
+            if (!CanStartManipulation(evt))
+                return;
+
+            if (evt.target is not GraphElement clickedElement)
+                return;
+
+            GraphView graphView = target as GraphView;
+            if (graphView == null)
+                return;
+
+            draggedElements.Clear();
+
+            foreach (ISelectable selectable in graphView.selection)
+            {
+                if (selectable is GraphElement graphElement && graphElement.IsMovable())
+                    draggedElements.Add(graphElement);
+            }
+
+            if (!draggedElements.Contains(clickedElement) && clickedElement.IsMovable())
+            {
+                graphView.ClearSelection();
+                graphView.AddToSelection(clickedElement);
+                draggedElements.Add(clickedElement);
+            }
+
+            if (draggedElements.Count == 0)
+                return;
+
+            startingPositions.Clear();
+            foreach (GraphElement element in draggedElements)
+                startingPositions[element] = element.GetPosition();
+
+            active = true;
+            dragStartGraphMousePosition = graphView.contentViewContainer.WorldToLocal(evt.mousePosition);
+
+            target.CaptureMouse();
+            evt.StopImmediatePropagation();
+        }
+
+        private void OnMouseMove(MouseMoveEvent evt)
+        {
+            if (!active || !target.HasMouseCapture())
+                return;
+
+            if (target is not GraphView graphView)
+                return;
+
+            Vector2 graphMousePosition =
+                graphView.contentViewContainer.WorldToLocal(evt.mousePosition);
+            Vector2 delta = graphMousePosition - dragStartGraphMousePosition;
+
+            foreach (GraphElement element in draggedElements.ToList())
+            {
+                if (!startingPositions.TryGetValue(element, out Rect position))
+                    continue;
+
+                position.position = EnemyBrainGraphView.SnapPosition(position.position + delta);
+                element.SetPosition(position);
+            }
+
+            evt.StopImmediatePropagation();
+        }
+
+        private void OnMouseUp(MouseUpEvent evt)
+        {
+            if (!active || !CanStopManipulation(evt))
+                return;
+
+            StopDragging(evt);
+        }
+
+        private void OnMouseCaptureOut(MouseCaptureOutEvent evt)
+        {
+            if (active && target is EnemyBrainGraphView graphView)
+                graphView.SaveMovedElements(draggedElements);
+
+            active = false;
+            draggedElements.Clear();
+            startingPositions.Clear();
+        }
+
+        private void StopDragging(EventBase evt)
+        {
+            if (target is EnemyBrainGraphView graphView)
+                graphView.SaveMovedElements(draggedElements);
+
+            active = false;
+            draggedElements.Clear();
+            startingPositions.Clear();
+
+            if (target.HasMouseCapture())
+                target.ReleaseMouse();
+
+            evt.StopImmediatePropagation();
+        }
     }
-
-    private void OnMouseUp(MouseUpEvent evt)
-    {
-        if (!active || !CanStopManipulation(evt))
-            return;
-
-        StopDragging(evt);
-    }
-
-    private void OnMouseCaptureOut(MouseCaptureOutEvent evt)
-    {
-        if (active && target is EnemyBrainGraphView graphView)
-            graphView.SaveMovedElements(draggedElements);
-
-        active = false;
-        draggedElements.Clear();
-        startingPositions.Clear();
-    }
-
-    private void StopDragging(EventBase evt)
-    {
-        if (target is EnemyBrainGraphView graphView)
-            graphView.SaveMovedElements(draggedElements);
-
-        active = false;
-        draggedElements.Clear();
-        startingPositions.Clear();
-
-        if (target.HasMouseCapture())
-            target.ReleaseMouse();
-
-        evt.StopImmediatePropagation();
-    }
-}
 }

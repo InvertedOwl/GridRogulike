@@ -34,6 +34,18 @@
     --enemy-brain-node-color: rgb(82, 94, 116);
 }
 
+/* Rule and condition settings edited in place: narrow labels so the fields fit inside a node. */
+.enemy-brain-node__settings .unity-base-field__label {
+    min-width: 84px;
+    width: 84px;
+    font-size: 10px;
+}
+
+.enemy-brain-node__settings .unity-base-field {
+    margin-left: 0;
+    margin-right: 2px;
+}
+
 .enemy-brain-node__main,
 .enemy-brain-node__ports,
 .enemy-brain-node__extension,

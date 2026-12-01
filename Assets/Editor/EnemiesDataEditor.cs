@@ -119,6 +119,15 @@ namespace GridRoguelike.EditorTools
             EditorGUILayout.PropertyField(element.FindPropertyRelative("enemyType"), new GUIContent("Type"));
             EditorGUILayout.PropertyField(element.FindPropertyRelative("enemyPrefab"), new GUIContent("Prefab"));
             EditorGUILayout.PropertyField(element.FindPropertyRelative("enemyIconPrefab"), new GUIContent("Icon"));
+
+            EnemyBrainData brain = EnemyBrainCatalog.FindBrainOn(
+                element.FindPropertyRelative("enemyPrefab").objectReferenceValue as GameObject);
+            if (brain != null &&
+                GUILayout.Button(new GUIContent("Edit brain: " + brain.name, "Open this enemy's brain in the Enemy Brain Graph.")))
+            {
+                EnemyBrainGraphWindow.OpenBrain(brain);
+                GUIUtility.ExitGUI();
+            }
         }
 
         private List<string> GetProblems(SerializedProperty element)
