@@ -173,6 +173,9 @@ namespace StateManager
         [SerializeField] private EasePosition MovePhase;
         [SerializeField] private EasePosition CardPhase;
 
+        // How far the hand slides down while the move phase is active.
+        public const float MovePhaseHandDrop = 100f;
+
         [Header("Enemy Scaling")]
         [Min(0)]
         [SerializeField] private int enemyScalingStartLayer = 1;
@@ -681,7 +684,7 @@ namespace StateManager
         {
             // YourTurn.targetLocation = new Vector2(0, 0);
             MovePhase.targetLocation = new Vector2(0, 0);
-            handLocation.GetComponent<EasePosition>().SendToLocation(handLocation.GetComponent<EasePosition>().targetLocation += new Vector3(0, -100, 0));
+            handLocation.GetComponent<EasePosition>().SendToLocation(handLocation.GetComponent<EasePosition>().targetLocation += new Vector3(0, -MovePhaseHandDrop, 0));
             borderColor.targetColor = moveColor;
             // CardPhase.targetLocation = new Vector2(0, 0);
             // EnemyTurn.targetLocation = new Vector2(0, 0);
@@ -693,7 +696,7 @@ namespace StateManager
         {
             // YourTurn.targetLocation = new Vector2(0, 0);
             MovePhase.targetLocation = new Vector2(100, 0);
-            handLocation.GetComponent<EasePosition>().SendToLocation(handLocation.GetComponent<EasePosition>().targetLocation += new Vector3(0, 100, 0));
+            handLocation.GetComponent<EasePosition>().SendToLocation(handLocation.GetComponent<EasePosition>().targetLocation += new Vector3(0, MovePhaseHandDrop, 0));
             borderColor.targetColor = defaultColor;
             // CardPhase.targetLocation = new Vector2(0, -14);
             // EnemyTurn.targetLocation = new Vector2(0, 50);

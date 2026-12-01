@@ -813,7 +813,7 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
         InfoPanel.gameObject.SetActive(true);
         siblingIndex = transform.GetSiblingIndex();
         LerpPosition lerpPosition = transform.GetChild(0).GetChild(0).GetComponent<LerpPosition>();
-        lerpPosition.targetLocation = new Vector2(0, hoverOffset);
+        lerpPosition.targetLocation = new Vector2(0, hoverOffset + GetLoweredHandHoverCompensation());
         lerpPosition.targetScale = lerpPosition.startScale * hoverScale;
         GetComponent<Canvas>().overrideSorting = true;
         GetComponent<Canvas>().sortingOrder = sortingLayer;
@@ -836,6 +836,19 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
         }
 
         washover = true;
+    }
+
+    // The hand slides down during the move phase; lift hovered hand cards by the same
+    // amount so they still rise to the normal, readable hover height.
+    private float GetLoweredHandHoverCompensation()
+    {
+        if (onlyDisplay || Deck.Instance == null || !Deck.Instance.Hand.Contains(this))
+            return 0f;
+
+        PlayingState playingState = GameStateManager.Instance != null
+            ? GameStateManager.Instance.GetCurrent<PlayingState>()
+            : null;
+        return playingState != null && playingState.IsMovePhaseActive ? PlayingState.MovePhaseHandDrop : 0f;
     }
 
     private void ResetHoverEffects()
