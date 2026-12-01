@@ -145,6 +145,13 @@ namespace Grid
             UpdateBoard();
         }
 
+        // Removes every tile and wall. Entities stand on tiles as children, so move anything that
+        // should survive off the board first, or it's destroyed with its tile.
+        public void ClearBoard()
+        {
+            SetBoard(null, null, null);
+        }
+
         public bool IsWall(Vector2Int position)
         {
             return _walls.Contains(position);
@@ -233,14 +240,6 @@ namespace Grid
             easePosition = tile.AddComponent<EasePosition>();
             easePosition.isLocal = true;
             easePosition.targetLocation = localPosition;
-        }
-
-        public void ResetAllHeights()
-        {
-            foreach (Vector2Int position in _boardDictionary.Keys)
-            {
-                SetHeight(position, 0);
-            }
         }
 
         public MapData CaptureSaveData()
@@ -594,43 +593,38 @@ namespace Grid
             SetHexObjectIcon(tile, entry.icon);
         }
 
+        // getFlipDelay gives each tile's seconds-after-start, so board tiles flip in the same wave
+        // as the background.
         public void AnimateTilesWithBackgroundColors(
             List<Color> colors,
-            Vector2Int centerCoords,
-            float radialRingPause,
+            Func<Vector2Int, float> getFlipDelay,
             float flipDuration,
             float colorChangeDelay)
         {
-            if (colors == null || colors.Count == 0 || _hexObjects.Count == 0)
+            if (colors == null || colors.Count == 0 || _hexObjects.Count == 0 || getFlipDelay == null)
                 return;
 
             StartCoroutine(AnimateTilesWithBackgroundColorsCoroutine(
                 colors,
-                centerCoords,
-                radialRingPause,
+                getFlipDelay,
                 flipDuration,
                 colorChangeDelay));
         }
 
         private IEnumerator AnimateTilesWithBackgroundColorsCoroutine(
             List<Color> colors,
-            Vector2Int centerCoords,
-            float radialRingPause,
+            Func<Vector2Int, float> getFlipDelay,
             float flipDuration,
             float colorChangeDelay)
         {
-            List<BoardTileAnimationEntry> tiles = GetBoardTilesByRadialRing(centerCoords);
-            int currentRing = -1;
+            List<BoardTileAnimationEntry> tiles = GetBoardTilesByFlipDelay(getFlipDelay);
+            float startTime = Time.time;
 
             foreach (BoardTileAnimationEntry entry in tiles)
             {
-                if (entry.Ring != currentRing)
-                {
-                    if (currentRing >= 0)
-                        yield return new WaitForSeconds(Mathf.Max(0f, radialRingPause));
-
-                    currentRing = entry.Ring;
-                }
+                // Tiles are sorted by delay, so this flips every tile that's due, then waits a frame.
+                while (Time.time - startTime < entry.Delay)
+                    yield return null;
 
                 AnimateTileFlip(entry.Tile, flipDuration);
 
@@ -649,7 +643,7 @@ namespace Grid
             }
         }
 
-        private List<BoardTileAnimationEntry> GetBoardTilesByRadialRing(Vector2Int centerCoords)
+        private List<BoardTileAnimationEntry> GetBoardTilesByFlipDelay(Func<Vector2Int, float> getFlipDelay)
         {
             List<BoardTileAnimationEntry> tiles = new List<BoardTileAnimationEntry>();
 
@@ -667,11 +661,11 @@ namespace Grid
                     Tile = tile,
                     Position = position,
                     TileType = tileType,
-                    Ring = HexDistance(centerCoords, position)
+                    Delay = getFlipDelay(position)
                 });
             }
 
-            tiles.Sort((a, b) => a.Ring.CompareTo(b.Ring));
+            tiles.Sort((a, b) => a.Delay.CompareTo(b.Delay));
             return tiles;
         }
 
@@ -758,7 +752,7 @@ namespace Grid
             public GameObject Tile;
             public Vector2Int Position;
             public string TileType;
-            public int Ring;
+            public float Delay;
         }
 
         private void ForceRebuildTMPLayout(TextMeshProUGUI tmp)
@@ -1037,28 +1031,6 @@ namespace Grid
             int s = -q - r;
 
             return Mathf.Max(Mathf.Abs(q), Mathf.Abs(r), Mathf.Abs(s));
-        }
-
-        private static int HexDistance(Vector2Int a, Vector2Int b)
-        {
-            Vector3Int cubeA = OddRowOffsetToCube(a);
-            Vector3Int cubeB = OddRowOffsetToCube(b);
-
-            return Mathf.Max(
-                Mathf.Abs(cubeA.x - cubeB.x),
-                Mathf.Abs(cubeA.y - cubeB.y),
-                Mathf.Abs(cubeA.z - cubeB.z)
-            );
-        }
-
-        private static Vector3Int OddRowOffsetToCube(Vector2Int coords)
-        {
-            int rowParity = Mathf.Abs(coords.y % 2);
-            int q = coords.x - ((coords.y - rowParity) / 2);
-            int r = coords.y;
-            int s = -q - r;
-
-            return new Vector3Int(q, r, s);
         }
 
         private static bool IsOdd(int value)

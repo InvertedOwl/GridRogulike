@@ -28,7 +28,10 @@ public class SpawnBG : MonoBehaviour
 
     // Fallback wait if a tile has no EaseScale to report its own duration.
     [SerializeField] private float flipAnimDuration = 0.2f;
+    [Tooltip("Seconds the color wave takes to cross one hex at the center, where it's slowest.")]
     [SerializeField] private float radialRingPause = 0.04f;
+    [Tooltip("The color wave speeds up as it spreads: its speed doubles every this many hexes. 0 keeps a constant speed.")]
+    [SerializeField, Min(0f)] private float radialSpeedDoublingDistance = 5f;
     [SerializeField] private float colorChangeDelay = 0.1f;
     [SerializeField] private Vector2Int radialCenterOffset = Vector2Int.zero;
     [SerializeField] private float tileOrthogonalSeparation = 0.001f;
@@ -137,27 +140,22 @@ public class SpawnBG : MonoBehaviour
             colors.AddRange(grasslandColors);
         }
         
-        List<RadialTileEntry> tiles = GetTilesByRadialRing();
+        List<RadialTileEntry> tiles = GetTilesByWaveDelay();
         float sharedFlipDuration = GetSharedFlipDuration(tiles);
         HexGridManager.Instance?.AnimateTilesWithBackgroundColors(
             colors,
-            GetBackgroundCenterCoords(),
-            radialRingPause,
+            GetWaveDelay,
             sharedFlipDuration,
             colorChangeDelay);
 
-        int currentRing = -1;
+        float startTime = Time.time;
         float longestFlipDuration = 0f;
 
         foreach (RadialTileEntry entry in tiles)
         {
-            if (entry.Ring != currentRing)
-            {
-                if (currentRing >= 0)
-                    yield return new WaitForSeconds(Mathf.Max(0f, radialRingPause));
-
-                currentRing = entry.Ring;
-            }
+            // Tiles are sorted by delay, so this flips every tile that's due, then waits a frame.
+            while (Time.time - startTime < entry.Delay)
+                yield return null;
 
             BGTile tile = entry.Tile;
             if (tile == null)
@@ -190,15 +188,13 @@ public class SpawnBG : MonoBehaviour
         return flipAnimDuration;
     }
 
-    private List<RadialTileEntry> GetTilesByRadialRing()
+    private List<RadialTileEntry> GetTilesByWaveDelay()
     {
         List<RadialTileEntry> tiles = new List<RadialTileEntry>();
         int count = transform.childCount;
 
         if (count == 0 || widthX <= 0)
             return tiles;
-
-        Vector2Int center = GetBackgroundCenterCoords();
 
         for (int i = 0; i < count; i++)
         {
@@ -208,25 +204,46 @@ public class SpawnBG : MonoBehaviour
             if (tile == null)
                 continue;
 
-            Vector2Int coords = GetCoordsForChildIndex(i);
-            int ring = HexDistance(center, coords);
-
             tiles.Add(new RadialTileEntry
             {
                 Tile = tile,
-                Ring = ring,
+                Delay = GetWaveDelay(GetCoordsForChildIndex(i)),
                 Index = i
             });
         }
 
         tiles.Sort((a, b) =>
         {
-            int ringCompare = a.Ring.CompareTo(b.Ring);
-            return ringCompare != 0 ? ringCompare : a.Index.CompareTo(b.Index);
+            int delayCompare = a.Delay.CompareTo(b.Delay);
+            return delayCompare != 0 ? delayCompare : a.Index.CompareTo(b.Index);
         });
 
         return tiles;
     }
+
+    // Seconds after the wave starts that the tile at these grid coords flips. Shared with the
+    // board tiles so both flip together.
+    public float GetWaveDelay(Vector2Int coords)
+    {
+        // Straight-line distance between hex centers, in hexes (a neighbor is 1), so the wave
+        // spreads as a circle instead of the hexagon you get from counting hex steps.
+        Vector2Int center = GetBackgroundCenterCoords();
+        float distance = Vector2.Distance(
+            HexGridManager.GetHexCenter(coords.x, coords.y),
+            HexGridManager.GetHexCenter(center.x, center.y)) / HexNeighborSpacing;
+
+        float secondsPerHexAtCenter = Mathf.Max(0f, radialRingPause);
+        if (radialSpeedDoublingDistance <= 0f)
+            return secondsPerHexAtCenter * distance;
+
+        // The wave's speed grows as e^(k*d), so the time to reach distance d is the integral of
+        // e^(-k*s) from 0 to d: (1 - e^(-k*d)) / k.
+        float k = Mathf.Log(2f) / radialSpeedDoublingDistance;
+        return secondsPerHexAtCenter * (1f - Mathf.Exp(-k * distance)) / k;
+    }
+
+    // Distance between neighboring hex centers in GetHexCenter's layout.
+    private static readonly float HexNeighborSpacing = Mathf.Sqrt(3f) / 2f;
 
     private Vector2Int GetBackgroundCenterCoords()
     {
@@ -238,32 +255,10 @@ public class SpawnBG : MonoBehaviour
         return new Vector2Int(startX + index % widthX, startY + index / widthX);
     }
 
-    private int HexDistance(Vector2Int a, Vector2Int b)
-    {
-        Vector3Int cubeA = OddRowOffsetToCube(a);
-        Vector3Int cubeB = OddRowOffsetToCube(b);
-
-        return Mathf.Max(
-            Mathf.Abs(cubeA.x - cubeB.x),
-            Mathf.Abs(cubeA.y - cubeB.y),
-            Mathf.Abs(cubeA.z - cubeB.z)
-        );
-    }
-
-    private Vector3Int OddRowOffsetToCube(Vector2Int coords)
-    {
-        int rowParity = Mathf.Abs(coords.y % 2);
-        int q = coords.x - ((coords.y - rowParity) / 2);
-        int r = coords.y;
-        int s = -q - r;
-
-        return new Vector3Int(q, r, s);
-    }
-
     private struct RadialTileEntry
     {
         public BGTile Tile;
-        public int Ring;
+        public float Delay;
         public int Index;
     }
 

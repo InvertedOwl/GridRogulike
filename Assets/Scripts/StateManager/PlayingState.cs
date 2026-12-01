@@ -134,6 +134,8 @@ namespace StateManager
         [SerializeField] private Transform cameraFollowRig;
         [SerializeField, Min(0f)] private float cameraFollowSpeed = 5f;
         [SerializeField, Min(0f)] private float cameraResetDuration = 0.5f;
+        [Tooltip("Zooming out on this camera blends the focus from the followed entity to hex (0, 0). Found automatically if empty.")]
+        [SerializeField] private ZoomCamera zoomCamera;
         private readonly HashSet<Vector2Int> _tilesUsedThisTurn = new();
         private readonly HashSet<Vector2Int> _tilesUsedThisCombat = new();
         private readonly HashSet<NonPlayerEntity> _enemiesNeedingIntentRefresh = new();
@@ -432,10 +434,48 @@ namespace StateManager
                 _cameraResetPosition.z);
         }
 
+        // What the camera centers on (and zooms toward). At the default zoom it's the followed
+        // entity; zooming out slides it toward hex (0, 0), reaching it at full zoom out.
         public Vector3 GetCameraFocusWorldPosition()
         {
             Vector3 entityPosition = GetEntityHexWorldPosition(cameraFollowEntity);
-            return entityPosition;
+            return Vector3.Lerp(entityPosition, _cameraWorldOrigin, GetZoomOutFocusBlend());
+        }
+
+        // The world point where the camera follow places its focus once it catches up: hex (0, 0)'s
+        // spot in the reset framing, carried along with the rig. It sits still relative to the
+        // camera rig, so zooming toward it moves along a fixed line instead of chasing the focus
+        // while the rig is still moving.
+        public bool TryGetCameraAnchorWorldPosition(out Vector3 anchor)
+        {
+            anchor = default;
+            if (!_cameraFollowActive || cameraFollowRig == null)
+                return false;
+
+            anchor = cameraFollowRig.position + (_cameraWorldOrigin - _cameraResetPosition);
+            return true;
+        }
+
+        private float GetZoomOutFocusBlend()
+        {
+            // The (0, 0) origin is only known once the camera starts following this fight.
+            if (!_cameraFollowActive)
+                return 0f;
+
+            ResolveZoomCamera();
+            return zoomCamera != null ? Mathf.SmoothStep(0f, 1f, zoomCamera.ZoomOutAmount) : 0f;
+        }
+
+        private void ResolveZoomCamera()
+        {
+            if (zoomCamera != null)
+                return;
+
+            if (cameraFollowRig != null)
+                zoomCamera = cameraFollowRig.GetComponentInChildren<ZoomCamera>(true);
+
+            if (zoomCamera == null)
+                zoomCamera = FindFirstObjectByType<ZoomCamera>();
         }
 
         private Vector3 GetEntityHexWorldPosition(AbstractEntity entity)
@@ -1967,11 +2007,10 @@ namespace StateManager
             cameraFollowEntity = null;
             RefreshSelectedEntityCircle();
             ClearBattleTiles();
-            // Drop the map's colors first, so flattening the tiles and clearing passives below
-            // return the board and background to the normal colors.
+            // Drop the map's colors first, so clearing passives below returns the background to
+            // the normal colors. The board itself is cleared at the end of Exit.
             HexGridManager.Instance?.SetColorScheme(null);
             SpawnBG.instance?.SetBoardColors(null);
-            HexGridManager.Instance?.ResetAllHeights();
             PlayWindowOutSound();
             playingHealth.targetLocation = new Vector3(0, -600, 0);
             
@@ -2026,6 +2065,11 @@ namespace StateManager
             
             HexClickPlayerController.instance?.ClearMovableParticles();
             HexClickPlayerController.instance?.ClearPendingAttacks();
+
+            // Last: the cleanup above still uses the tiles, and the player was moved off the
+            // board earlier in Exit, so it isn't destroyed with them. The next fight builds its
+            // own board from its encounter.
+            HexGridManager.Instance?.ClearBoard();
         }
 
         private void SubscribeToRunInfoEvents()

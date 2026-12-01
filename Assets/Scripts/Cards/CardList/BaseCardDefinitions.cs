@@ -66,7 +66,7 @@ namespace Cards.CardList
     [CardDefinition("Lance")]
     public sealed class Lance : CardDefinition
     {
-        public override string DisplayName => "Lance";
+        public override string DisplayName => "Traceroute";
         public override Rarity Rarity => Rarity.Common;
         public override CardSet CardSet => CardSet.Base;
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 2);
@@ -76,7 +76,7 @@ namespace Cards.CardList
     [CardDefinition("Finishing Blow")]
     public sealed class FinishingBlow : CardDefinition
     {
-        public override string DisplayName => "Finishing Blow";
+        public override string DisplayName => "Force Quit";
         public override Rarity Rarity => Rarity.Uncommon;
         public override CardSet CardSet => CardSet.Base;
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
@@ -88,7 +88,7 @@ namespace Cards.CardList
     [CardDefinition("Crush")]
     public sealed class Crush : CardDefinition
     {
-        public override string DisplayName => "Crush";
+        public override string DisplayName => "Blue Screen";
         public override Rarity Rarity => Rarity.Rare;
         public override CardSet CardSet => CardSet.Base;
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
@@ -103,7 +103,7 @@ namespace Cards.CardList
     [CardDefinition("Planted")]
     public sealed class Planted : CardDefinition
     {
-        public override string DisplayName => "Planted";
+        public override string DisplayName => "Localhost";
         public override Rarity Rarity => Rarity.Common;
         public override CardSet CardSet => CardSet.Base;
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
@@ -111,6 +111,20 @@ namespace Cards.CardList
         public override List<AbstractAction> BuildActions() => Actions(
             new AttackAction(1, "basic", null, 5),
             new AttackIfNotMovedAction(0, "basic", null, 4)
+            );
+    }
+    [CardDefinition("Remote Access")]
+    [StartingDeck(StartingDecks.basic, 1)]
+    public sealed class RemoteAccess : CardDefinition
+    {
+        public override string DisplayName => "Remote Access";
+        public override Rarity Rarity => Rarity.Common;
+        public override CardSet CardSet => CardSet.Base;
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 2);
+        public override bool CanShowInShop => false;
+        public override List<AbstractAction> BuildActions() => Actions(
+            new AttackAction(1, "basic", null, 4),
+            new AttackIfNotAdjacentAction(0, "basic", null, 4)
             );
     }
     // Uncommon
@@ -131,7 +145,7 @@ namespace Cards.CardList
     [CardDefinition("Surrounded")]
     public sealed class Surrounded : CardDefinition
     {
-        public override string DisplayName => "Surrounded";
+        public override string DisplayName => "Overload";
         public override Rarity Rarity => Rarity.Rare;
         public override CardSet CardSet => CardSet.Base;
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
@@ -162,7 +176,7 @@ namespace Cards.CardList
     [CardDefinition("Force")]
     public sealed class Force : CardDefinition
     {
-        public override string DisplayName => "Force";
+        public override string DisplayName => "Backspace";
         public override Rarity Rarity => Rarity.Common;
         public override CardSet CardSet => CardSet.Base;
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
@@ -176,7 +190,7 @@ namespace Cards.CardList
     [CardDefinition("Warp")]
     public sealed class Warp : CardDefinition
     {
-        public override string DisplayName => "Warp";
+        public override string DisplayName => "Hot Swap";
         public override Rarity Rarity => Rarity.Rare;
         public override CardSet CardSet => CardSet.Base;
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.RandomEnemy);
@@ -220,7 +234,7 @@ namespace Cards.CardList
     [CardDefinition("Close Encounter")]
     public sealed class CloseEncounter : CardDefinition
     {
-        public override string DisplayName => "Close Encounter";
+        public override string DisplayName => "Load Balancer";
         public override Rarity Rarity => Rarity.Common;
         public override CardSet CardSet => CardSet.Base;
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.Self);
@@ -234,7 +248,7 @@ namespace Cards.CardList
     [CardDefinition("Fall Back")]
     public sealed class FallBack : CardDefinition
     {
-        public override string DisplayName => "Fall Back";
+        public override string DisplayName => "Auto-Save";
         public override Rarity Rarity => Rarity.Uncommon;
         public override CardSet CardSet => CardSet.Base;
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.Self);
@@ -250,7 +264,7 @@ namespace Cards.CardList
     [CardDefinition("Dropped")]
     public sealed class Dropped : CardDefinition
     {
-        public override string DisplayName => "Dropped";
+        public override string DisplayName => "Core Dump";
         public override Rarity Rarity => Rarity.Uncommon;
         public override CardSet CardSet => CardSet.Base;
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
@@ -264,7 +278,7 @@ namespace Cards.CardList
     [CardDefinition("Quick Footed")]
     public sealed class QuickFooted : CardDefinition
     {
-        public override string DisplayName => "Quick Footed";
+        public override string DisplayName => "Uptime";
         public override Rarity Rarity => Rarity.Rare;
         public override CardSet CardSet => CardSet.Base;
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
@@ -280,7 +294,7 @@ namespace Cards.CardList
     [CardDefinition("Quick Draw")]
     public sealed class QuickDraw : CardDefinition
     {
-        public override string DisplayName => "Quick Draw";
+        public override string DisplayName => "Download";
         public override Rarity Rarity => Rarity.Uncommon;
         public override CardSet CardSet => CardSet.Base;
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.Self);

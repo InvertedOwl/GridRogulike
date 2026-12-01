@@ -249,7 +249,8 @@ MonoBehaviour:
   - {r: 0.0627451, g: 0.11372549, b: 0.16078432, a: 0}
   currentColors: []
   flipAnimDuration: 0.2
-  radialRingPause: 0.1
+  radialRingPause: 0.2
+  radialSpeedDoublingDistance: 3
   colorChangeDelay: 0.1
   radialCenterOffset: {x: 0, y: -2}
   tileOrthogonalSeparation: 0.001
@@ -9017,11 +9018,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 512740024}
   m_CullTransparentMesh: 1
---- !u!1 &513678769 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 6400999742242697523, guid: 9e2b3517ac7c44dc4a957249f71febb9, type: 3}
-  m_PrefabInstance: {fileID: 419540767}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &518671722
 GameObject:
   m_ObjectHideFlags: 0
@@ -9204,7 +9200,7 @@ Camera:
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 2
-  m_BackGroundColor: {r: 0.013216449, g: 0.10610128, b: 0.254717, a: 0}
+  m_BackGroundColor: {r: 0, g: 0.036518548, b: 0.09433961, a: 0}
   m_projectionMatrixMode: 1
   m_GateFitMode: 2
   m_FOVAxisMode: 0
@@ -15589,11 +15585,6 @@ Transform:
   - {fileID: 2074222285}
   m_Father: {fileID: 1100302270}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &959368587 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 6400999742242697523, guid: 9e2b3517ac7c44dc4a957249f71febb9, type: 3}
-  m_PrefabInstance: {fileID: 224481362}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &961683111
 GameObject:
   m_ObjectHideFlags: 0
@@ -26009,10 +26000,6 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4590529392587460921, guid: 57609e1eb4ad74ebba2bca406dcec7ad, type: 3}
-      propertyPath: m_SizeDelta.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 4590529392587460921, guid: 57609e1eb4ad74ebba2bca406dcec7ad, type: 3}
       propertyPath: m_AnchoredPosition.y
       value: 19.107002
       objectReference: {fileID: 0}
@@ -29631,6 +29618,7 @@ MonoBehaviour:
   cameraFollowRig: {fileID: 0}
   cameraFollowSpeed: 5
   cameraResetDuration: 0.5
+  zoomCamera: {fileID: 0}
   YourTurn: {fileID: 2018274465}
   EnemyTurn: {fileID: 1140111968}
   MovePhase: {fileID: 1366772763}
@@ -30623,21 +30611,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 38070dcfcf43454996f165a2aeea5c68, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  window: {fileID: 1784090627}
-  choices:
-  - draw
-  - draw
-  - draw
-  _newTile: {fileID: 0}
-  _grid: {fileID: 0}
-  _chosenIndex: 0
-  _windowVisible: 0
-  tiles:
-  - {fileID: 1917113368}
-  - {fileID: 513678769}
-  - {fileID: 959368587}
-  boardZ: 1
-  previewDepthOffset: 0.96
 --- !u!1001 &1408132611
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -35268,11 +35241,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Util.EaseRotation
   durationSeconds: 1
---- !u!1 &1917113368 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 6400999742242697523, guid: 9e2b3517ac7c44dc4a957249f71febb9, type: 3}
-  m_PrefabInstance: {fileID: 353132172}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1926831589
 GameObject:
   m_ObjectHideFlags: 0
@@ -36916,10 +36884,6 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4590529392587460921, guid: 57609e1eb4ad74ebba2bca406dcec7ad, type: 3}
-      propertyPath: m_SizeDelta.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 4590529392587460921, guid: 57609e1eb4ad74ebba2bca406dcec7ad, type: 3}
       propertyPath: m_AnchoredPosition.y
       value: 19.107002
       objectReference: {fileID: 0}
@@ -37800,10 +37764,6 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4590529392587460921, guid: 57609e1eb4ad74ebba2bca406dcec7ad, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 4590529392587460921, guid: 57609e1eb4ad74ebba2bca406dcec7ad, type: 3}
-      propertyPath: m_SizeDelta.y
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4590529392587460921, guid: 57609e1eb4ad74ebba2bca406dcec7ad, type: 3}

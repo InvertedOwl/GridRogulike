@@ -15,9 +15,9 @@ namespace Cards.CardEvents
 {
     public static class CardEventPipeline
     {
-        // Temporarily off. When true, attacks from higher ground deal 125% damage and attacks from
-        // lower ground deal 75% (see HeightDifferenceModifier). Set back to true to restore it.
-        private static readonly bool HeightDamageModifierEnabled = false;
+        // When true, attacks from higher ground deal 125% damage and attacks from lower ground
+        // deal 75% (see HeightDifferenceModifier). Set to false to turn it off.
+        private static readonly bool HeightDamageModifierEnabled = true;
 
         public static List<AbstractCardEvent> Apply(
             List<AbstractCardEvent> eventQueue,

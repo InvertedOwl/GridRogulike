@@ -16,6 +16,8 @@ public class ZoomCamera : MonoBehaviour
     private float _currentMoveDistance;
     private float _targetMoveDistance;
     private Vector3 _currentWorldOffset;
+    // Local position at zoom 0. Zoom moves along the line from here toward the camera anchor.
+    private Vector3 _zoomBaseLocalPosition;
     private readonly List<RaycastResult> _uiRaycastResults = new();
 
     public Transform ZoomTransform
@@ -26,6 +28,11 @@ public class ZoomCamera : MonoBehaviour
             return zoomTransform;
         }
     }
+
+    // 0 at the default zoom (or zoomed in), rising smoothly to 1 when zoomed all the way out.
+    public float ZoomOutAmount => minMoveDistance < 0f
+        ? Mathf.Clamp01(_currentMoveDistance / minMoveDistance)
+        : 0f;
 
     public Vector3 CurrentWorldOffset
     {
@@ -39,6 +46,8 @@ public class ZoomCamera : MonoBehaviour
     private void Awake()
     {
         ResolveReferences();
+        if (zoomTransform != null)
+            _zoomBaseLocalPosition = zoomTransform.localPosition;
     }
 
     private void Update()
@@ -121,46 +130,45 @@ public class ZoomCamera : MonoBehaviour
         _currentMoveDistance = nextMoveDistance;
     }
 
+    // Moves in the parent's local space by nudging, not by setting the position, so ScreenShake's
+    // offset on the same transform is left alone.
     private void ApplyZoomDelta(float delta)
     {
         if (Mathf.Approximately(delta, 0f))
             return;
 
-        Vector3 offsetDelta = GetZoomDirection() * delta;
-        zoomTransform.position += offsetDelta;
-        _currentWorldOffset += offsetDelta;
+        Vector3 localDelta = GetZoomDirectionLocal() * delta;
+        zoomTransform.localPosition += localDelta;
+        _currentWorldOffset += zoomTransform.parent != null
+            ? zoomTransform.parent.TransformVector(localDelta)
+            : localDelta;
     }
 
-    private Vector3 GetZoomDirection()
+    // A fixed line: from the zoom-0 position toward the camera anchor (where the follow keeps its
+    // focus). Aiming at the moving focus itself made each step slightly sideways while the camera
+    // rig caught up, and those sideways bits added up into a slow drift.
+    private Vector3 GetZoomDirectionLocal()
     {
-        if (zoomTransform == null || !TryGetZoomTargetWorldPosition(out Vector3 targetPosition))
-            return Vector3.forward;
+        Vector3 forward = zoomTransform.localRotation * Vector3.forward;
+        if (!TryGetZoomAnchorWorldPosition(out Vector3 anchorWorld))
+            return forward;
 
-        Vector3 direction = targetPosition - zoomTransform.position;
-        return direction.sqrMagnitude > 0.001f ? direction.normalized : Vector3.forward;
+        Vector3 anchorLocal = zoomTransform.parent != null
+            ? zoomTransform.parent.InverseTransformPoint(anchorWorld)
+            : anchorWorld;
+        Vector3 direction = anchorLocal - _zoomBaseLocalPosition;
+        return direction.sqrMagnitude > 0.001f ? direction.normalized : forward;
     }
 
-    private bool TryGetZoomTargetWorldPosition(out Vector3 targetPosition)
+    private bool TryGetZoomAnchorWorldPosition(out Vector3 anchorPosition)
     {
-        targetPosition = Vector3.zero;
+        anchorPosition = Vector3.zero;
 
         PlayingState playingState = GameStateManager.Instance != null
             ? GameStateManager.Instance.GetCurrent<PlayingState>()
             : null;
 
-        if (playingState != null && playingState.player != null)
-        {
-            targetPosition = playingState.GetCameraFocusWorldPosition();
-            return true;
-        }
-
-        if (Entities.Player.Instance != null)
-        {
-            targetPosition = Entities.Player.Instance.transform.position;
-            return true;
-        }
-
-        return false;
+        return playingState != null && playingState.TryGetCameraAnchorWorldPosition(out anchorPosition);
     }
 
     private float GetEaseT()
