@@ -30,6 +30,9 @@ namespace Types.Passives
 
             };
         
+        // Every passive name, for editor pickers.
+        public static IEnumerable<string> Names => defs.Keys;
+
         public static PassiveEntry GetPassiveEntry(string name)
         {
             return defs[name]();
