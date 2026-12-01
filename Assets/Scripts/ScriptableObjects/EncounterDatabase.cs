@@ -23,11 +23,9 @@ namespace ScriptableObjects
                             e.EncounterType == enemyType)
                 .ToList();
 
+            // MapState warns about this with the node's details, so stay quiet here.
             if (validEncounters.Count == 0)
-            {
-                Debug.LogError($"No encounter found for difficulty {difficulty} or encounter type {enemyType}");
                 return null;
-            }
 
             if (usedEncounters != null)
             {

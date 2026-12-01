@@ -267,7 +267,7 @@ namespace GridRoguelike.EditorTools
 
                 if (ofType.Count == 0)
                     EditorGUILayout.HelpBox("No " + type + " encounters, so " + type +
-                                            " map nodes will have no fight.", MessageType.Warning);
+                                            " map nodes will be skipped.", MessageType.Warning);
                 else if (shown.Count == 0)
                     EditorGUILayout.LabelField("None", _hintStyle);
 

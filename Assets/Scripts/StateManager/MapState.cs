@@ -334,9 +334,10 @@ namespace StateManager
             }
             else
             {
-                Debug.LogError($"No {enemyType} encounter can be picked at difficulty {encounterDifficulty}, so this " +
-                               $"{enemyType} map node has no fight. Add a {enemyType} encounter whose difficulty range " +
-                               "covers it (Tools > Encounter Builder).");
+                // Not fatal: a node with no encounter is skipped when the player enters it.
+                Debug.LogWarning($"No {enemyType} encounter can be picked at difficulty {encounterDifficulty}, so this " +
+                                 $"{enemyType} map node will be skipped. Add a {enemyType} encounter whose difficulty range " +
+                                 "covers it (Tools > Encounter Builder).");
             }
 
             return null;
