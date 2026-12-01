@@ -1771,17 +1771,28 @@ namespace GridRoguelike.EditorTools
         private void OnMouseDown(MouseDownEvent evt)
         {
             if (active)
+            {
+                evt.StopImmediatePropagation();
+                return;
+            }
+
+            if (evt.button != (int)MouseButton.LeftMouse || target is not GraphView graphView)
                 return;
 
-            if (!CanStartManipulation(evt))
+            // The click usually lands on a label or container inside the node, not on the node itself.
+            GraphElement clickedElement = FindClickedElement(evt.target as VisualElement, out bool onControl);
+
+            // Empty canvas, ports and edges are left to the other manipulators.
+            if (clickedElement == null || !clickedElement.IsMovable())
                 return;
 
-            if (evt.target is not GraphElement clickedElement)
+            // A click inside a node never starts a selection rectangle. Fields, buttons and foldouts in
+            // the node handle their own clicks, and shift or ctrl clicks only change the selection.
+            if (onControl || !CanStartManipulation(evt))
+            {
+                evt.StopImmediatePropagation();
                 return;
-
-            GraphView graphView = target as GraphView;
-            if (graphView == null)
-                return;
+            }
 
             draggedElements.Clear();
 
@@ -1799,7 +1810,10 @@ namespace GridRoguelike.EditorTools
             }
 
             if (draggedElements.Count == 0)
+            {
+                evt.StopImmediatePropagation();
                 return;
+            }
 
             startingPositions.Clear();
             foreach (GraphElement element in draggedElements)
@@ -1810,6 +1824,23 @@ namespace GridRoguelike.EditorTools
 
             target.CaptureMouse();
             evt.StopImmediatePropagation();
+        }
+
+        // The node (or other graph element) the picked element belongs to, and whether the pick went
+        // through a field, button or other control on the way up to it.
+        private static GraphElement FindClickedElement(VisualElement picked, out bool onControl)
+        {
+            onControl = false;
+            for (VisualElement element = picked; element != null; element = element.parent)
+            {
+                if (element is GraphElement graphElement)
+                    return graphElement;
+
+                if (element.focusable || element is Button)
+                    onControl = true;
+            }
+
+            return null;
         }
 
         private void OnMouseMove(MouseMoveEvent evt)
