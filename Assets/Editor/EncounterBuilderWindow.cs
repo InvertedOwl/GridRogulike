@@ -354,25 +354,44 @@ namespace GridRoguelike.EditorTools
             DrawTileGrid(ordered.Count, EnemyTileSize, (rect, i) => DrawEnemyTile(rect, ordered[i]));
         }
 
+        // Enemies in the encounter light up in their type color with an outline and a count; the
+        // rest are grayed out, so you can see what's in the encounter at a glance.
         private void DrawEnemyTile(Rect rect, EnemyInfo enemy)
         {
             Event current = Event.current;
             bool hovered = rect.Contains(current.mousePosition);
             Color typeColor = DataInspectorKit.EnemyTypeColor(enemy.Type);
+            int inRoster = _roster.Count(name => name == enemy.Name);
+            bool included = inRoster > 0;
 
             if (current.type == EventType.Repaint)
             {
-                EditorGUI.DrawRect(rect, new Color(typeColor.r, typeColor.g, typeColor.b, hovered ? 0.35f : 0.18f));
-                EditorGUI.DrawRect(new Rect(rect.x, rect.y, rect.width, 3f), typeColor);
+                if (included)
+                {
+                    EditorGUI.DrawRect(rect, new Color(typeColor.r, typeColor.g, typeColor.b, hovered ? 0.55f : 0.42f));
+                    DrawOutline(rect, typeColor, 2f);
+                }
+                else
+                {
+                    EditorGUI.DrawRect(rect, new Color(0.5f, 0.5f, 0.5f, hovered ? 0.2f : 0.1f));
+                    EditorGUI.DrawRect(new Rect(rect.x, rect.y, rect.width, 3f), Muted(typeColor));
+                }
             }
 
-            DrawEnemyFace(new Rect(rect.x + (rect.width - 44f) / 2f, rect.y + 9f, 44f, 44f), enemy.Name, enemy.Icon, typeColor);
+            // Gray out everything but the tile background when the enemy isn't in the encounter.
+            Color previousColor = GUI.color;
+            if (!included)
+                GUI.color = new Color(1f, 1f, 1f, hovered ? 0.8f : 0.5f);
+
+            DrawEnemyFace(new Rect(rect.x + (rect.width - 44f) / 2f, rect.y + 9f, 44f, 44f), enemy.Name, enemy.Icon,
+                included ? typeColor : Muted(typeColor));
             GUI.Label(new Rect(rect.x + 2f, rect.y + 56f, rect.width - 4f, 16f), enemy.Name, _tileNameStyle);
             if (enemy.Type != EnemyType.Normal)
                 GUI.Label(new Rect(rect.x + 2f, rect.y + 69f, rect.width - 4f, 12f), enemy.Type.ToString(), EditorStyles.centeredGreyMiniLabel);
 
-            int inRoster = _roster.Count(name => name == enemy.Name);
-            if (inRoster > 0)
+            GUI.color = previousColor;
+
+            if (included)
                 GUI.Label(new Rect(rect.xMax - 26f, rect.y + 5f, 22f, 16f), "×" + inRoster, _badgeStyle);
 
             if (current.type == EventType.MouseDown && hovered)
@@ -413,6 +432,13 @@ namespace GridRoguelike.EditorTools
             if (Event.current.type == EventType.Repaint)
                 EditorGUI.DrawRect(rect, typeColor);
             GUI.Label(rect, Initials(name), _initialsStyle);
+        }
+
+        // The type color pulled most of the way to gray.
+        private static Color Muted(Color color)
+        {
+            float gray = color.grayscale;
+            return Color.Lerp(color, new Color(gray, gray, gray), 0.7f);
         }
 
         private static string Initials(string name)
