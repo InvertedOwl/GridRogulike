@@ -6,6 +6,7 @@ using Grid;
 using ScriptableObjects;
 using Types.Passives;
 using UnityEditor;
+using UnityEditor.IMGUI.Controls;
 using UnityEngine;
 
 namespace GridRoguelike.EditorTools
@@ -56,7 +57,20 @@ namespace GridRoguelike.EditorTools
         [SerializeField] private List<BoardMap> _maps = new List<BoardMap>();
         [SerializeField] private bool _dirty;
 
+        // Encounters you've moved away from (Back) and backed out of (Forward), like a browser.
+        // NewEncounter in either list means the new-encounter draft.
+        [SerializeField] private List<int> _back = new List<int>();
+        [SerializeField] private List<int> _forward = new List<int>();
+        [SerializeField] private bool _showList = true;
+        [SerializeField] private string _listSearch = "";
+
+        private const float ListWidth = 250f;
+        private const int MaxHistory = 50;
+
         private Vector2 _scroll;
+        private Vector2 _listScroll;
+        private SearchField _listSearchField;
+        private int _lastDirtyCount = -1;
         private List<(string message, MessageType type)> _checks;
         private List<EnemyInfo> _enemies = new List<EnemyInfo>();
         private List<BoardMap> _allMaps = new List<BoardMap>();
@@ -84,18 +98,12 @@ namespace GridRoguelike.EditorTools
             window.LoadCatalog();
 
             if (database != null && database != window._database && window.ConfirmDiscard())
-                window._database = database;
+                window.SwitchDatabase(database);
             window.EnsureDatabase();
 
-            if (encounterIndex == NewEncounter)
-            {
-                if (window._editingIndex != NewEncounter && window.ConfirmDiscard())
-                    window.StartNew();
-            }
-            else if (window.ConfirmDiscard())
-            {
-                window.LoadEncounter(encounterIndex);
-            }
+            // Asking for a new encounter while already drafting one keeps the draft.
+            if (encounterIndex != NewEncounter || window._editingIndex != NewEncounter)
+                window.NavigateTo(encounterIndex);
 
             window.Show();
             window.Focus();
@@ -104,8 +112,143 @@ namespace GridRoguelike.EditorTools
         private void OnEnable()
         {
             wantsMouseMove = true;
+            _listSearchField = new SearchField();
             LoadCatalog();
             EnsureDatabase();
+            Undo.undoRedoPerformed += Repaint;
+        }
+
+        private void OnDisable()
+        {
+            Undo.undoRedoPerformed -= Repaint;
+        }
+
+        // Keeps the encounter list current while you edit the database in the inspector.
+        private void OnInspectorUpdate()
+        {
+            if (_database == null)
+                return;
+
+            int dirtyCount = EditorUtility.GetDirtyCount(_database);
+            if (dirtyCount != _lastDirtyCount)
+            {
+                _lastDirtyCount = dirtyCount;
+                Repaint();
+            }
+        }
+
+        private void SwitchDatabase(EncounterDatabase database)
+        {
+            _database = database;
+            _back.Clear();
+            _forward.Clear();
+            StartNew();
+        }
+
+        // ---------- Moving between encounters ----------
+
+        // Opens another encounter (or the new-encounter draft), remembering this one for Back.
+        // Returns false if nothing changed, including when you chose to keep unsaved changes.
+        private bool NavigateTo(int index)
+        {
+            if (index == _editingIndex && index != NewEncounter)
+                return false;
+            if (!ConfirmDiscard())
+                return false;
+
+            Remember(_back, _editingIndex);
+            _forward.Clear();
+            Show(index);
+            return true;
+        }
+
+        private bool GoBack()
+        {
+            if (_back.Count == 0 || !ConfirmDiscard())
+                return false;
+
+            int target = _back[_back.Count - 1];
+            _back.RemoveAt(_back.Count - 1);
+            Remember(_forward, _editingIndex);
+            Show(target);
+            return true;
+        }
+
+        private bool GoForward()
+        {
+            if (_forward.Count == 0 || !ConfirmDiscard())
+                return false;
+
+            int target = _forward[_forward.Count - 1];
+            _forward.RemoveAt(_forward.Count - 1);
+            Remember(_back, _editingIndex);
+            Show(target);
+            return true;
+        }
+
+        // Moves to the next or previous encounter in the list's order.
+        private bool Step(int direction)
+        {
+            SerializedProperty encounters = GetEncounters(out _);
+            if (encounters == null)
+                return false;
+
+            List<int> order = ListedEncounters(encounters);
+            if (order.Count == 0)
+                return false;
+
+            int position = order.IndexOf(_editingIndex);
+            int next = position < 0
+                ? (direction > 0 ? 0 : order.Count - 1)
+                : Mathf.Clamp(position + direction, 0, order.Count - 1);
+            return NavigateTo(order[next]);
+        }
+
+        private void Show(int index)
+        {
+            if (index == NewEncounter)
+                StartNew();
+            else
+                LoadEncounter(index);
+        }
+
+        private static void Remember(List<int> history, int index)
+        {
+            if (history.Count > 0 && history[history.Count - 1] == index)
+                return;
+
+            history.Add(index);
+            if (history.Count > MaxHistory)
+                history.RemoveAt(0);
+        }
+
+        private static string Describe(int index)
+        {
+            return index == NewEncounter ? "the new encounter" : "#" + (index + 1);
+        }
+
+        private void HandleKeyboard()
+        {
+            Event current = Event.current;
+            // Leave arrow keys alone while a text or number field is being edited.
+            if (current.type != EventType.KeyDown || GUIUtility.keyboardControl != 0 || _database == null)
+                return;
+
+            bool changed;
+            if (current.alt && current.keyCode == KeyCode.LeftArrow)
+                changed = GoBack();
+            else if (current.alt && current.keyCode == KeyCode.RightArrow)
+                changed = GoForward();
+            else if (!current.alt && current.keyCode == KeyCode.UpArrow)
+                changed = Step(-1);
+            else if (!current.alt && current.keyCode == KeyCode.DownArrow)
+                changed = Step(1);
+            else
+                return;
+
+            current.Use();
+            if (changed)
+                RestartGUI();
         }
 
         private void OnFocus()
@@ -251,6 +394,7 @@ namespace GridRoguelike.EditorTools
         private void OnGUI()
         {
             EnsureStyles();
+            HandleKeyboard();
             if (Event.current.type == EventType.MouseMove)
                 Repaint();
 
@@ -258,6 +402,15 @@ namespace GridRoguelike.EditorTools
             if (_database == null)
                 return;
 
+            EditorGUILayout.BeginHorizontal();
+            if (_showList)
+            {
+                DrawEncounterList();
+                Rect divider = GUILayoutUtility.GetRect(1f, 1f, GUILayout.Width(1f), GUILayout.ExpandHeight(true));
+                EditorGUI.DrawRect(divider, new Color(0f, 0f, 0f, 0.35f));
+            }
+
+            EditorGUILayout.BeginVertical();
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
             DrawSection("Enemies", "click to add · right-click to remove one");
             DrawPalette();
@@ -271,6 +424,8 @@ namespace GridRoguelike.EditorTools
             EditorGUILayout.EndScrollView();
 
             DrawFooter();
+            EditorGUILayout.EndVertical();
+            EditorGUILayout.EndHorizontal();
         }
 
         private void DrawHeader()
@@ -278,8 +433,33 @@ namespace GridRoguelike.EditorTools
             SerializedProperty encounters = GetEncounters(out _);
 
             EditorGUILayout.BeginHorizontal(EditorStyles.toolbar);
-            if (encounters != null)
+            _showList = GUILayout.Toggle(_showList, new GUIContent("Encounters", "Show or hide the list of encounters."),
+                EditorStyles.toolbarButton, GUILayout.ExpandWidth(false));
+
+            using (new EditorGUI.DisabledScope(_back.Count == 0))
             {
+                string tooltip = _back.Count > 0 ? "Back to " + Describe(_back[_back.Count - 1]) + " (Alt+Left)" : "Back (Alt+Left)";
+                if (GUILayout.Button(DataInspectorKit.Icon("ArrowNavigationLeft", "<", tooltip), EditorStyles.toolbarButton,
+                        GUILayout.Width(26f)) && GoBack())
+                {
+                    RestartGUI();
+                }
+            }
+
+            using (new EditorGUI.DisabledScope(_forward.Count == 0))
+            {
+                string tooltip = _forward.Count > 0 ? "Forward to " + Describe(_forward[_forward.Count - 1]) + " (Alt+Right)" : "Forward (Alt+Right)";
+                if (GUILayout.Button(DataInspectorKit.Icon("ArrowNavigationRight", ">", tooltip), EditorStyles.toolbarButton,
+                        GUILayout.Width(26f)) && GoForward())
+                {
+                    RestartGUI();
+                }
+            }
+
+            GUILayout.Space(6f);
+            if (encounters != null && !_showList)
+            {
+                // With the list hidden, a dropdown picks encounters instead.
                 List<string> labels = new List<string> { "New encounter" };
                 for (int i = 0; i < encounters.arraySize; i++)
                 {
@@ -291,24 +471,22 @@ namespace GridRoguelike.EditorTools
                 }
 
                 int selected = Mathf.Clamp(_editingIndex + 1, 0, labels.Count - 1);
-                int picked = EditorGUILayout.Popup(selected, labels.ToArray(), EditorStyles.toolbarPopup, GUILayout.MinWidth(200f));
-                if (picked != selected && ConfirmDiscard())
-                {
-                    if (picked == 0)
-                        StartNew();
-                    else
-                        LoadEncounter(picked - 1);
+                int picked = EditorGUILayout.Popup(selected, labels.ToArray(), EditorStyles.toolbarPopup, GUILayout.MinWidth(160f));
+                if (picked != selected && NavigateTo(picked - 1))
                     RestartGUI();
-                }
+            }
+            else
+            {
+                GUILayout.Label(_editingIndex == NewEncounter ? "New encounter" : "Editing #" + (_editingIndex + 1),
+                    EditorStyles.miniBoldLabel);
             }
 
             GUILayout.FlexibleSpace();
             if (_dirty)
                 GUILayout.Label("Unsaved", EditorStyles.miniLabel);
             if (GUILayout.Button(new GUIContent("New", "Start a new encounter, keeping these settings and boards."),
-                    EditorStyles.toolbarButton) && ConfirmDiscard())
+                    EditorStyles.toolbarButton) && NavigateTo(NewEncounter))
             {
-                StartNew();
                 RestartGUI();
             }
 
@@ -321,14 +499,166 @@ namespace GridRoguelike.EditorTools
                     "Database", _database, typeof(EncounterDatabase), false);
                 if (EditorGUI.EndChangeCheck() && ConfirmDiscard())
                 {
-                    _database = database;
-                    StartNew();
+                    SwitchDatabase(database);
+                    RestartGUI();
                 }
 
                 if (_database == null)
                     EditorGUILayout.HelpBox("No encounter database found. Make one with Create > Game > Encounters Database.",
                         MessageType.Warning);
             }
+        }
+
+        // ---------- Encounter list ----------
+
+        // Every encounter, grouped by type like the inspector. Click one to edit it; the one you're
+        // editing is highlighted. Up and Down step through it when no field has focus.
+        private void DrawEncounterList()
+        {
+            SerializedProperty encounters = GetEncounters(out _);
+
+            EditorGUILayout.BeginVertical(GUILayout.Width(ListWidth));
+
+            EditorGUILayout.BeginHorizontal(EditorStyles.toolbar);
+            _listSearch = _listSearchField.OnToolbarGUI(_listSearch);
+            EditorGUILayout.EndHorizontal();
+
+            _listScroll = EditorGUILayout.BeginScrollView(_listScroll);
+
+            Rect newRow = GUILayoutUtility.GetRect(10f, 26f, GUILayout.ExpandWidth(true));
+            DrawListRow(newRow, _editingIndex == NewEncounter,
+                "<b>+ New encounter</b>" + (_editingIndex == NewEncounter && _dirty ? "  " + DataInspectorKit.Gray("unsaved") : ""),
+                null, null, false, NewEncounter);
+
+            if (encounters != null)
+            {
+                List<int> listed = ListedEncounters(encounters);
+                bool searching = !string.IsNullOrWhiteSpace(_listSearch);
+
+                foreach (EnemyType type in EnemyTypes)
+                {
+                    List<int> ofType = listed.Where(index => EncounterTypeAt(encounters, index) == type).ToList();
+                    int total = Enumerable.Range(0, encounters.arraySize).Count(index => EncounterTypeAt(encounters, index) == type);
+                    if (searching && ofType.Count == 0)
+                        continue;
+
+                    EditorGUILayout.Space(4);
+                    DataInspectorKit.DrawGroupHeader(type.ToString(), DataInspectorKit.EnemyTypeColor(type),
+                        searching ? ofType.Count + " of " + total : total.ToString());
+
+                    if (total == 0)
+                        GUILayout.Label("None, so " + type + " nodes are skipped", DataInspectorKit.Hint);
+
+                    foreach (int index in ofType)
+                        DrawEncounterRow(encounters, index);
+                }
+
+                if (searching && listed.Count == 0)
+                    GUILayout.Label("No encounters match", DataInspectorKit.Hint);
+            }
+
+            EditorGUILayout.Space(6);
+            GUILayout.Label("Up/Down: next encounter · Alt+Left/Right: back/forward", DataInspectorKit.Hint);
+            EditorGUILayout.EndScrollView();
+            EditorGUILayout.EndVertical();
+        }
+
+        private void DrawEncounterRow(SerializedProperty encounters, int index)
+        {
+            SerializedProperty encounter = encounters.GetArrayElementAtIndex(index);
+            EnemyType type = EncounterTypeAt(encounters, index);
+            List<string> enemies = DataInspectorKit.ReadStrings(encounter.FindPropertyRelative("enemies"));
+            float min = encounter.FindPropertyRelative("DifficultyMin").floatValue;
+            float max = encounter.FindPropertyRelative("DifficultyMax").floatValue;
+            int maps = encounter.FindPropertyRelative("maps").arraySize;
+            bool selected = index == _editingIndex;
+
+            string title = "<b>" + (index + 1) + ".</b>  " + (enemies.Count == 0 ? "<i>No enemies</i>" : DataInspectorKit.CountNames(enemies)) +
+                           (selected && _dirty ? "  " + DataInspectorKit.Gray("unsaved") : "");
+            string details = "difficulty " + min.ToString("0.##") + "–" + max.ToString("0.##") + " · " +
+                             encounter.FindPropertyRelative("TurnsLeft").intValue + " turns · " +
+                             (maps == 0 ? "default board" : maps == 1 ? "1 map" : maps + " maps");
+
+            Rect rect = GUILayoutUtility.GetRect(10f, 38f, GUILayout.ExpandWidth(true));
+            DrawListRow(rect, selected, title, details, DataInspectorKit.EnemyTypeColor(type),
+                enemies.Count == 0 || min > max, index);
+        }
+
+        private void DrawListRow(Rect rect, bool selected, string title, string details, Color? strip, bool hasProblem, int index)
+        {
+            Event current = Event.current;
+            bool hovered = rect.Contains(current.mousePosition);
+
+            if (current.type == EventType.Repaint)
+            {
+                if (selected)
+                    EditorGUI.DrawRect(rect, new Color(SelectedColor.r, SelectedColor.g, SelectedColor.b, 0.3f));
+                else if (hovered)
+                    EditorGUI.DrawRect(rect, new Color(0.5f, 0.5f, 0.5f, 0.12f));
+
+                if (strip.HasValue)
+                    EditorGUI.DrawRect(new Rect(rect.x, rect.y + 2f, 3f, rect.height - 4f), strip.Value);
+            }
+
+            float right = rect.xMax - 4f;
+            if (hasProblem)
+            {
+                right -= 18f;
+                GUI.Label(new Rect(right, rect.y + (rect.height - 16f) / 2f, 16f, 16f),
+                    DataInspectorKit.Warning(new[] { "Has no enemies, or its difficulty min is above its max." }), GUIStyle.none);
+            }
+
+            if (details == null)
+            {
+                GUI.Label(new Rect(rect.x + 8f, rect.y, right - rect.x - 8f, rect.height), title, DataInspectorKit.RichLabel);
+            }
+            else
+            {
+                GUI.Label(new Rect(rect.x + 8f, rect.y + 2f, right - rect.x - 8f, 18f), title, DataInspectorKit.RichLabel);
+                GUI.Label(new Rect(rect.x + 8f, rect.y + 19f, right - rect.x - 8f, 16f), details, DataInspectorKit.Hint);
+            }
+
+            if (current.type == EventType.MouseDown && current.button == 0 && hovered)
+            {
+                current.Use();
+                if (NavigateTo(index))
+                    RestartGUI();
+            }
+        }
+
+        // The encounters the list shows, in its order: grouped by type, then by number.
+        private List<int> ListedEncounters(SerializedProperty encounters)
+        {
+            List<int> listed = new List<int>();
+            string[] terms = (_listSearch ?? "").Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+
+            foreach (EnemyType type in EnemyTypes)
+            {
+                for (int i = 0; i < encounters.arraySize; i++)
+                {
+                    if (EncounterTypeAt(encounters, i) != type)
+                        continue;
+
+                    SerializedProperty encounter = encounters.GetArrayElementAtIndex(i);
+                    List<string> haystack = DataInspectorKit.ReadStrings(encounter.FindPropertyRelative("enemies"));
+                    haystack.AddRange(DataInspectorKit.ReadStrings(encounter.FindPropertyRelative("environmentPassives")));
+                    haystack.Add(type.ToString());
+                    haystack.Add("#" + (i + 1));
+
+                    if (terms.All(term => haystack.Any(text =>
+                            !string.IsNullOrEmpty(text) && text.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)))
+                    {
+                        listed.Add(i);
+                    }
+                }
+            }
+
+            return listed;
+        }
+
+        private static EnemyType EncounterTypeAt(SerializedProperty encounters, int index)
+        {
+            return (EnemyType)encounters.GetArrayElementAtIndex(index).FindPropertyRelative("EncounterType").intValue;
         }
 
         private void DrawSection(string title, string detail)
@@ -889,6 +1219,14 @@ namespace GridRoguelike.EditorTools
             serializedDatabase.ApplyModifiedProperties();
 
             bool wasNew = index != _editingIndex;
+
+            // "Save as new" from an existing encounter moves you to the copy, so Back returns to the original.
+            if (wasNew && _editingIndex != NewEncounter)
+            {
+                Remember(_back, _editingIndex);
+                _forward.Clear();
+            }
+
             _editingIndex = index;
             _dirty = false;
             ShowNotification(new GUIContent(wasNew ? "Added encounter #" + (index + 1) : "Saved encounter #" + (index + 1)));
@@ -914,7 +1252,7 @@ namespace GridRoguelike.EditorTools
         {
             // Layout needs the column count before it hands out rects, so work it out from the
             // window's width minus the scrollbar and margins.
-            float available = position.width - 28f;
+            float available = position.width - 28f - (_showList ? ListWidth + 1f : 0f);
             int columns = Mathf.Max(1, Mathf.FloorToInt((available + TileSpacing) / (tileSize.x + TileSpacing)));
 
             for (int start = 0; start < count; start += columns)
