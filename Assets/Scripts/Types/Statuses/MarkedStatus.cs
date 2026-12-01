@@ -51,6 +51,31 @@ namespace Types.Statuses
             Remove();
         }
 
+        // The entity's Mark if it is currently Marked, otherwise null.
+        public static MarkedStatus GetActiveMark(AbstractEntity entity)
+        {
+            if (entity?.statusManager == null)
+                return null;
+
+            foreach (AbstractStatus status in entity.statusManager.statusList)
+            {
+                if (status is MarkedStatus mark && mark.Amount > 0)
+                    return mark;
+            }
+
+            return null;
+        }
+
+        // Removes the Mark without an attack using it up (see ConsumeAllMarksCardEvent).
+        public void Consume()
+        {
+            if (Amount <= 0)
+                return;
+
+            _usedThisCard = false;
+            Remove();
+        }
+
         private void Remove()
         {
             Amount = 0;
