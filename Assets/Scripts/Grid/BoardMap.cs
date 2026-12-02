@@ -111,6 +111,8 @@ namespace Grid
     {
         public const string DefaultTileId = "basic";
         public const int MaxHeight = 2;
+        public const int DefaultEnemyMinDistance = 2;
+        public const int DefaultEnemyMaxDistance = 3;
 
         // Every tile on the board. A position with no entry is a hole.
         public List<BoardMapTile> tiles = new List<BoardMapTile>();
@@ -128,6 +130,11 @@ namespace Grid
         // When off, enemies are shuffled across the spawns.
         public bool enemySpawnsInOrder;
 
+        // Enemies without a spawn tile start this many steps from the player (walking around holes
+        // and walls). Used for every enemy when the map has no enemy spawns.
+        public int enemyMinDistance = DefaultEnemyMinDistance;
+        public int enemyMaxDistance = DefaultEnemyMaxDistance;
+
         public BoardColorScheme colors = new BoardColorScheme();
 
         public BoardMapTile GetTile(Vector2Int position)
@@ -144,6 +151,8 @@ namespace Grid
                 playerSpawns = new List<Vector2Int>(playerSpawns),
                 enemySpawns = new List<Vector2Int>(enemySpawns),
                 enemySpawnsInOrder = enemySpawnsInOrder,
+                enemyMinDistance = enemyMinDistance,
+                enemyMaxDistance = enemyMaxDistance,
                 colors = colors?.Copy() ?? new BoardColorScheme()
             };
         }

@@ -871,9 +871,9 @@ namespace StateManager
 
             foreach (string enemyEntry in encounterData.enemies)
             {
-                if (enemiesData.Get(enemyEntry).HasValue)
+                EnemiesData.EnemyEntry enemy = enemiesData.Get(enemyEntry);
+                if (enemy != null)
                 {
-                    EnemiesData.EnemyEntry enemy = enemiesData.Get(enemyEntry).Value;
                     if (enemy.enemyType == EnemyType.Normal)
                         numNormalEnemy += 1;
                     if (enemy.enemyType == EnemyType.Hard)
@@ -913,60 +913,109 @@ namespace StateManager
             _enemyPlanningPositions.Clear();
         }
 
-        // A spawn painted on the board's map wins. Otherwise pick any tile that leaves room
-        // for every enemy to start at least two tiles away.
+        // A spawn painted on the board's map wins. Otherwise pick any tile that leaves room for every
+        // enemy to start the map's enemy distance away. If no tile does, pick from the roomiest ones.
         private Vector2Int ChoosePlayerSpawn(List<Vector2Int> boardPositions)
         {
             if (_board != null && _board.PlayerSpawns.Count > 0)
                 return _board.PlayerSpawns[random.Next(_board.PlayerSpawns.Count)];
 
+            int enemyCount = encounterData.enemies.Count;
             List<Vector2Int> validPlayerPositions = new();
+            int mostRoom = -1;
 
             foreach (Vector2Int candidate in boardPositions)
             {
                 Dictionary<Vector2Int, int> distances = _grid.CalculateDistanceMap(candidate, new List<Vector2Int>());
-                int safeEnemyPositionCount = boardPositions.Count(position =>
-                    position != candidate &&
-                    distances.TryGetValue(position, out int distance) &&
-                    distance >= 2);
+                int room = Mathf.Min(enemyCount, PaintedEnemySpots(candidate)
+                    .Union(EnemySpotsInRange(boardPositions, candidate, distances))
+                    .Count());
 
-                if (safeEnemyPositionCount >= encounterData.enemies.Count)
-                    validPlayerPositions.Add(candidate);
+                if (room < mostRoom)
+                    continue;
+
+                if (room > mostRoom)
+                {
+                    validPlayerPositions.Clear();
+                    mostRoom = room;
+                }
+
+                validPlayerPositions.Add(candidate);
             }
 
             if (validPlayerPositions.Count == 0)
+                throw new Exception("The board has no tiles to start the player on.");
+
+            if (mostRoom < enemyCount)
             {
-                throw new Exception("No player spawn position can keep every encounter enemy at least two tiles away.");
+                Debug.LogWarning($"No tile on this board has {enemyCount} tiles {EnemyMinDistance}-{EnemyMaxDistance} " +
+                                 "steps away, so some enemies start outside the map's enemy distance.");
             }
 
             return validPlayerPositions[random.Next(validPlayerPositions.Count)];
         }
 
-        // Enemy spawns painted on the map come first (in painted order, or shuffled), then the
-        // default spots 2-3 tiles from the player fill in if the map has fewer spawns than enemies.
+        // Enemy spawns painted on the map come first (in painted order, or shuffled). Then, for any
+        // enemies left over, tiles the map's enemy distance from the player. If the board runs out of
+        // those, the rest start as close to that distance as it allows.
         private List<Vector2Int> ChooseEnemySpawns(List<Vector2Int> boardPositions, Vector2Int playerPosition)
         {
             Dictionary<Vector2Int, int> playerDistances =
                 _grid.CalculateDistanceMap(playerPosition, new List<Vector2Int>());
-            List<Vector2Int> defaultSpots = boardPositions
-                .Where(position => position != playerPosition &&
-                                   playerDistances.TryGetValue(position, out int distance) &&
-                                   distance <= 3 && distance > 1)
+            List<Vector2Int> defaultSpots = EnemySpotsInRange(boardPositions, playerPosition, playerDistances)
                 .OrderBy(_ => random.Next())
                 .ToList();
 
-            if (_board == null || _board.EnemySpawns.Count == 0)
-                return defaultSpots;
+            List<Vector2Int> spots = PaintedEnemySpots(playerPosition).ToList();
+            if (_board != null && !_board.EnemySpawnsInOrder)
+                spots = spots.OrderBy(_ => random.Next()).ToList();
 
-            List<Vector2Int> paintedSpots = _board.EnemySpawns
-                .Where(position => position != playerPosition)
-                .ToList();
+            spots.AddRange(defaultSpots.Where(position => !spots.Contains(position)));
 
-            if (!_board.EnemySpawnsInOrder)
-                paintedSpots = paintedSpots.OrderBy(_ => random.Next()).ToList();
+            if (spots.Count < encounterData.enemies.Count)
+            {
+                spots.AddRange(boardPositions
+                    .Where(position => position != playerPosition &&
+                                       !spots.Contains(position) &&
+                                       playerDistances.TryGetValue(position, out int distance) && distance > 0)
+                    .OrderBy(position => StepsOutsideEnemyDistance(playerDistances[position]))
+                    .ThenBy(_ => random.Next())
+                    .ToList());
+            }
 
-            paintedSpots.AddRange(defaultSpots.Where(position => !paintedSpots.Contains(position)));
-            return paintedSpots;
+            return spots;
+        }
+
+        private int EnemyMinDistance => _board?.EnemyMinDistance ?? BoardMapData.DefaultEnemyMinDistance;
+
+        private int EnemyMaxDistance => _board?.EnemyMaxDistance ?? BoardMapData.DefaultEnemyMaxDistance;
+
+        private IEnumerable<Vector2Int> PaintedEnemySpots(Vector2Int playerPosition)
+        {
+            if (_board == null)
+                return Enumerable.Empty<Vector2Int>();
+
+            return _board.EnemySpawns.Where(position => position != playerPosition);
+        }
+
+        private IEnumerable<Vector2Int> EnemySpotsInRange(
+            List<Vector2Int> boardPositions,
+            Vector2Int playerPosition,
+            Dictionary<Vector2Int, int> playerDistances)
+        {
+            return boardPositions.Where(position =>
+                position != playerPosition &&
+                playerDistances.TryGetValue(position, out int distance) &&
+                distance >= EnemyMinDistance &&
+                distance <= EnemyMaxDistance);
+        }
+
+        private int StepsOutsideEnemyDistance(int distance)
+        {
+            if (distance < EnemyMinDistance)
+                return EnemyMinDistance - distance;
+
+            return Mathf.Max(0, distance - EnemyMaxDistance);
         }
 
         private bool TryGetRandomEmptyHex(RandomState randomState, out Vector2Int pos)
@@ -1010,7 +1059,13 @@ namespace StateManager
                 string enemy = encounterData.enemies[i];
                 Vector2Int position = positions[i];
                 Debug.Log("enemy: " + enemy);
-                EnemiesData.EnemyEntry enemyEntry = enemiesData.Get(enemy).Value;
+                EnemiesData.EnemyEntry enemyEntry = enemiesData.Get(enemy);
+                if (enemyEntry == null)
+                {
+                    Debug.LogError($"Encounter references unknown enemy '{enemy}'.");
+                    continue;
+                }
+
                 AbstractEntity abstractEntity = SpawnEntity(enemyEntry, position, false);
                 if (abstractEntity != null)
                     encounter.Add(abstractEntity);
@@ -1024,14 +1079,9 @@ namespace StateManager
             Vector2Int position,
             bool placeOnBoardImmediately)
         {
-            GameObject enemyObject = Instantiate(enemyEntry.enemyPrefab, GoList.GetValue("board_container").transform);
-            AbstractEntity abstractEntity = enemyObject.GetComponent<AbstractEntity>();
+            AbstractEntity abstractEntity = enemiesData.Spawn(enemyEntry, GoList.GetValue("board_container").transform);
             if (abstractEntity == null)
-            {
-                Debug.LogError($"Spawned entity prefab '{enemyEntry.enemyName}' does not have an AbstractEntity.");
-                Destroy(enemyObject);
                 return null;
-            }
 
             abstractEntity.positionRowCol = position;
             abstractEntity.Health = abstractEntity.initialHealth;
@@ -1075,7 +1125,10 @@ namespace StateManager
 
         private void ApplyEnemyHealthScaling(AbstractEntity entity, float multiplier)
         {
-            if (entity is not NonPlayerEntity || Mathf.Approximately(multiplier, 1f))
+            // Neutrals keep their health: they used to be a separate entity class that never scaled.
+            if (entity is not NonPlayerEntity ||
+                entity.entityType != EntityType.Enemy ||
+                Mathf.Approximately(multiplier, 1f))
                 return;
 
             entity.initialHealth = ScaleEnemyFloat(entity.initialHealth, multiplier);
@@ -1915,8 +1968,8 @@ namespace StateManager
                 return false;
             }
 
-            EnemiesData.EnemyEntry? enemyEntry = enemiesData.Get(entityName);
-            if (!enemyEntry.HasValue)
+            EnemiesData.EnemyEntry enemyEntry = enemiesData.Get(entityName);
+            if (enemyEntry == null)
             {
                 Debug.LogError($"Passive references unknown entity '{entityName}'.");
                 return false;
@@ -1928,7 +1981,7 @@ namespace StateManager
                 return false;
             }
 
-            spawnedEntity = SpawnEntity(enemyEntry.Value, position, true);
+            spawnedEntity = SpawnEntity(enemyEntry, position, true);
             if (spawnedEntity != null)
                 entities.Add(spawnedEntity);
 

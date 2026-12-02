@@ -402,15 +402,12 @@ namespace Entities
                 return;
             }
 
+            // Poison's effect plays from StatusApplicationFx, which every caller runs right after this.
             if (abstractStatus is DizzyStatus)
             {
                 FXManager.Instance.TryPlay("StunExplosion", transform.position);
             }
-            if (abstractStatus is PoisonStatus)
-            {
-                FXManager.Instance.TryPlay("PosionExplosion", transform.position);
-            }
-            
+
             int amountAdded = abstractStatus.Amount;
             AbstractStatus existing = statusManager.statusList.FirstOrDefault(s => s.GetType() == abstractStatus.GetType());
             if (existing != null)
@@ -779,9 +776,11 @@ namespace Entities
 
             plannedAction = new List<AbstractAction>();
             HandleNextTurnActions(plannedAction);
+            // Only the player still has sprite eyes; enemies' faces are part of their Spine character.
             if (GoList.HasValue("DeadEyes"))
             {
-                eyesFollowMouse.gameObject.SetActive(false);
+                if (eyesFollowMouse != null)
+                    eyesFollowMouse.gameObject.SetActive(false);
                 GoList.GetValue("DeadEyes").SetActive(true);
             }
         }

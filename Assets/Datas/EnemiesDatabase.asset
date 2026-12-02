@@ -12,20 +12,110 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9f455a60e9b34871b5f3bcb76a9bb0f5, type: 3}
   m_Name: EnemiesDatabase
   m_EditorClassIdentifier: Assembly-CSharp::ScriptableObjects.EnemiesData
+  baseEnemyPrefab: {fileID: 4113508276920156208, guid: f03ef24d768fb954e9852e79c45fe4e2, type: 3}
   enemies:
   - enemyName: Spy
-    enemyPrefab: {fileID: 3518368252074035926, guid: 0c72f0a4c3b0e4c44b1d9018d814b059, type: 3}
     enemyType: 0
+    side: 0
     enemyIconPrefab: {fileID: 0}
+    maxHealth: 22
+    brain: {fileID: 11400000, guid: 63b23b316ac2c774bbdc7473872ea2f9, type: 2}
+    moveBudget: 3
+    skeleton: {fileID: 11400000, guid: d04a448df87e4bb498a9978d9fb0e451, type: 2}
+    sprite: {fileID: 0}
+    characterOffset: {x: 0, y: 0.0968728, z: 0.13}
+    characterScale: 0.8440918
+    turnOrderIcon: {fileID: 21300000, guid: f5d1f5b2731078d44b06fd515ebc0bd7, type: 3}
+    healthBarHeight: -0.9
+    statusIconsHeight: 1.5350001
+    intentHeight: 1.465
   - enemyName: Sector
-    enemyPrefab: {fileID: 3518368252074035926, guid: a6736deb3fc0bae42a57d844e364bf88, type: 3}
     enemyType: 0
+    side: 0
     enemyIconPrefab: {fileID: 0}
+    maxHealth: 26
+    brain: {fileID: 11400000, guid: 5ed79507416e0ed41a55140cb755487d, type: 2}
+    moveBudget: 5
+    skeleton: {fileID: 11400000, guid: 1aef03007b5d3b147aa922e63fadbc33, type: 2}
+    sprite: {fileID: 0}
+    characterOffset: {x: 0, y: 0.0317699, z: 0.13}
+    characterScale: 0.8024195
+    turnOrderIcon: {fileID: 21300000, guid: 05276d63814eb304da039bf0ce305ed9, type: 3}
+    healthBarHeight: -0.962
+    statusIconsHeight: 1.662
+    intentHeight: 1.43
   - enemyName: Flyer
-    enemyPrefab: {fileID: 3518368252074035926, guid: 7bc75e90b440afc4aa5c3100d2a841c6, type: 3}
     enemyType: 0
+    side: 0
     enemyIconPrefab: {fileID: 0}
+    maxHealth: 19
+    brain: {fileID: 11400000, guid: 57799d452cc82c249bb77699ce8883a3, type: 2}
+    moveBudget: 3
+    skeleton: {fileID: 11400000, guid: fb9318e740c0f9948af33a734402991b, type: 2}
+    sprite: {fileID: 0}
+    characterOffset: {x: 0, y: 0.2084243, z: 0.13}
+    characterScale: 0.757882
+    turnOrderIcon: {fileID: 21300000, guid: 3dcb29684044b8c4db120eb79cd18275, type: 3}
+    healthBarHeight: -1.07
+    statusIconsHeight: 1.774
+    intentHeight: 1.332
   - enemyName: Snake
-    enemyPrefab: {fileID: 3518368252074035926, guid: 8e10e9b657c1c8a40ae39a7864895016, type: 3}
     enemyType: 0
+    side: 0
     enemyIconPrefab: {fileID: 0}
+    maxHealth: 22
+    brain: {fileID: 11400000, guid: 361332e5b5597444db4fc46c6929ed42, type: 2}
+    moveBudget: 4
+    skeleton: {fileID: 11400000, guid: 132b7ce038ec8134fa9ed3a79d26bb6d, type: 2}
+    sprite: {fileID: 0}
+    characterOffset: {x: 0, y: 0.0863175, z: 0.14}
+    characterScale: 0.767631
+    turnOrderIcon: {fileID: 21300000, guid: 05276d63814eb304da039bf0ce305ed9, type: 3}
+    healthBarHeight: -0.962
+    statusIconsHeight: 1.698
+    intentHeight: 1.43
+  - enemyName: Brute
+    enemyType: 1
+    side: 0
+    enemyIconPrefab: {fileID: 0}
+    maxHealth: 40
+    brain: {fileID: 11400000, guid: 15b4451feaf09a34a91a4dae0f171cec, type: 2}
+    moveBudget: 3
+    skeleton: {fileID: 11400000, guid: 41ff37eca747a6f4bb5e5221336121cb, type: 2}
+    sprite: {fileID: 0}
+    characterOffset: {x: 0.009, y: 0.153944, z: 0.13}
+    characterScale: 0.8124905
+    turnOrderIcon: {fileID: 21300000, guid: a46cf1a31cae59341b00ee3aefa071cc, type: 3}
+    healthBarHeight: -0.84
+    statusIconsHeight: 1.064
+    intentHeight: 1.549
+  - enemyName: Ball
+    enemyType: 0
+    side: 0
+    enemyIconPrefab: {fileID: 0}
+    maxHealth: 50
+    brain: {fileID: 0}
+    moveBudget: 3
+    skeleton: {fileID: 11400000, guid: 82e4f4e5cfaa1424296a47eeb920f7e7, type: 2}
+    sprite: {fileID: 0}
+    characterOffset: {x: 0, y: 0.0171885, z: 0.13}
+    characterScale: 0.7531639
+    turnOrderIcon: {fileID: 21300000, guid: f5d1f5b2731078d44b06fd515ebc0bd7, type: 3}
+    healthBarHeight: -0.9
+    statusIconsHeight: 1.5350001
+    intentHeight: 1.501
+  - enemyName: Neutral1
+    enemyType: 0
+    side: 1
+    enemyIconPrefab: {fileID: 0}
+    maxHealth: 10
+    brain: {fileID: 0}
+    moveBudget: 3
+    skeleton: {fileID: 0}
+    sprite: {fileID: -2460070352395405645, guid: 408cff638f628a244beaf759555334b5, type: 3}
+    characterOffset: {x: 0, y: 0.601, z: -0.123}
+    characterScale: 0.619472
+    turnOrderIcon: {fileID: 0}
+    healthBarHeight: -1.117
+    statusIconsHeight: 1.064
+    intentHeight: 1.919

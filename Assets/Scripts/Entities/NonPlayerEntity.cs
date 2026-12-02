@@ -35,8 +35,13 @@ namespace Entities
 
         public override void Damage(int damage, bool triggerDamageReceivedStatuses = true)
         {
-            BattleStats.DamageDoneThisBattle += damage;
-            BattleStats.DamageDoneThisTurn += damage;
+            // Hitting a neutral never counted as damage dealt (they used to be a separate entity class).
+            if (entityType == EntityType.Enemy)
+            {
+                BattleStats.DamageDoneThisBattle += damage;
+                BattleStats.DamageDoneThisTurn += damage;
+            }
+
             base.Damage(damage, triggerDamageReceivedStatuses);
         }
 
@@ -152,6 +157,19 @@ namespace Entities
             LayoutRebuilder.ForceRebuildLayoutImmediate(plannedActionSprite.GetComponent<RectTransform>());
             _intentVisible = true;
             ApplyIntentHoverState(IsMouseHoveringThisEntity(), force: true);
+        }
+
+        /// <summary>
+        /// Puts the intent bubble straight where it rests when the enemy isn't hovered, without easing.
+        /// The enemy inspector's preview uses this to show the bubble the way you usually see it.
+        /// </summary>
+        public void SnapIntentToRest()
+        {
+            if (plannedActionSprite == null)
+                return;
+
+            plannedActionSprite.transform.localPosition = IntentDefaultLocalPosition;
+            plannedActionSprite.transform.localScale = IntentDefaultLocalScale;
         }
 
         private void HideIntentIndicator()

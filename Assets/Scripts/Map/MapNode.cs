@@ -72,12 +72,12 @@ namespace Map
                 {
                     Debug.Log("Loading " + enemyEntry);
 
-                    if (!enemiesData.Get(enemyEntry).HasValue)
+                    EnemiesData.EnemyEntry enemy = enemiesData.Get(enemyEntry);
+                    if (enemy == null)
                     {
                         Debug.Log("For some fucking reason this is null");
                         continue;
                     }
-                    EnemiesData.EnemyEntry enemy = enemiesData.Get(enemyEntry).Value;
 
                     
                     if (enemy.enemyType == EnemyType.Normal)

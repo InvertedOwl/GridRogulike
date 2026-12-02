@@ -13,6 +13,6 @@ MonoBehaviour:
   m_Name: ApplyStatusToSelfRule
   m_EditorClassIdentifier: Assembly-CSharp::Entities.Enemies.ApplyStatusToSelfRule
   statusType: 0
-  statusAmount: 2
+  statusAmount: 1
   baseCost: 1
   color: basic

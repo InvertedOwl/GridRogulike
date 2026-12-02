@@ -81,7 +81,7 @@ MonoBehaviour:
   - guid: bf47382d-5ed9-4237-9e8e-84c233579f3f
     title: HasLineOfSightCondition
     type: 2
-    editorPosition: {x: -480, y: -30}
+    editorPosition: {x: -480, y: -45}
     rule: {fileID: 0}
     condition: {fileID: 11400000, guid: 0e1cbad95d6595c488ddd20f99442434, type: 2}
     prePlanOption: 

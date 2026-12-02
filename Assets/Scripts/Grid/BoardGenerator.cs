@@ -15,6 +15,10 @@ namespace Grid
         public readonly List<Vector2Int> EnemySpawns = new List<Vector2Int>();
         public bool EnemySpawnsInOrder;
 
+        // How many steps from the player enemies without a spawn tile start.
+        public int EnemyMinDistance = BoardMapData.DefaultEnemyMinDistance;
+        public int EnemyMaxDistance = BoardMapData.DefaultEnemyMaxDistance;
+
         // The map's colors, or null when it doesn't use custom colors.
         public BoardColorScheme Colors;
     }
@@ -71,6 +75,8 @@ namespace Grid
                 board.EnemySpawns.AddRange(map.enemySpawns.Where(board.Tiles.ContainsKey).Distinct());
 
             board.EnemySpawnsInOrder = map.enemySpawnsInOrder;
+            board.EnemyMinDistance = Mathf.Max(1, map.enemyMinDistance);
+            board.EnemyMaxDistance = Mathf.Max(board.EnemyMinDistance, map.enemyMaxDistance);
             board.Colors = map.colors != null && map.colors.enabled ? map.colors : null;
             return board;
         }

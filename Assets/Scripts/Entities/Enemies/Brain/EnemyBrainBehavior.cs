@@ -20,6 +20,16 @@ namespace Entities.Enemies
 
         public string CurrentPrePlanOption { get; private set; } = string.Empty;
 
+        public EnemyBrainData BrainData => brainData;
+        public int MoveBudget => moveBudget;
+
+        // Called by EnemyRig when an enemy spawns, with the brain from its Enemies Database entry.
+        public void Configure(EnemyBrainData brain, int budget)
+        {
+            brainData = brain;
+            moveBudget = budget;
+        }
+
         private void Awake()
         {
             if (self == null)

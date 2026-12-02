@@ -1,27 +1,59 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Entities.Enemies;
 using ScriptableObjects;
+using Spine.Unity;
 using UnityEditor;
 using UnityEngine;
 
 namespace GridRoguelike.EditorTools
 {
-    // Enemies grouped by type, each folding down to its name, prefab and how many encounters use it.
-    // Renaming an enemy also renames it in every encounter, since encounters refer to enemies by name.
+    // Enemies grouped by type, with neutrals on their own, each row showing the character itself.
+    // Unfolding one shows a live preview of the enemy exactly as the game builds it from the base prefab,
+    // with its health bar, status icons and intent bubble, each of which can be dragged up or down by its
+    // line, above every field that makes the enemy. Renaming an enemy also renames it in every encounter, since encounters refer to
+    // enemies by name.
     [CustomEditor(typeof(EnemiesData))]
     public class EnemiesDataEditor : Editor
     {
         private static readonly EnemyType[] EnemyTypes = (EnemyType[])Enum.GetValues(typeof(EnemyType));
+        private static readonly string[] GroupNames = EnemyTypes.Select(type => type.ToString()).Append("Neutral").ToArray();
+        private static readonly int NeutralGroup = EnemyTypes.Length;
+        private static readonly Color NeutralColor = new Color(0.62f, 0.62f, 0.62f);
+        private static readonly Color EmptyThumbnailColor = new Color(0f, 0f, 0f, 0.2f);
+
+        private const float RowHeight = 40f;
+        private const float ThumbnailSize = 36f;
+        private const int ThumbnailPixels = 72;
+        private const float PreviewHeight = 230f;
+        private const string AnimatePref = "GridRoguelike.EnemiesDataEditor.Animate";
+        private const string GuidesPref = "GridRoguelike.EnemiesDataEditor.Guides";
 
         private DataListView _view;
         private List<SerializedObject> _encounterDatabases = new List<SerializedObject>();
         private readonly Dictionary<string, int> _encountersUsing = new Dictionary<string, int>();
         private Dictionary<string, int> _nameCounts = new Dictionary<string, int>();
 
+        // One live preview per unfolded enemy, keyed by its property path; dropped once it's folded.
+        private readonly Dictionary<string, EnemyPreview> _livePreviews = new Dictionary<string, EnemyPreview>();
+        private readonly HashSet<string> _livePreviewsDrawn = new HashSet<string>();
+        private bool _drewLivePreview;
+        private bool _animate;
+        private bool _showGuides;
+
+        // Row pictures are rendered once per character and kept until the inspector closes.
+        private EnemyPreview _thumbnailRenderer;
+        private readonly Dictionary<string, Texture2D> _thumbnails = new Dictionary<string, Texture2D>();
+
+        private EnemyRig BasePrefab => serializedObject.FindProperty("baseEnemyPrefab").objectReferenceValue as EnemyRig;
+
         private void OnEnable()
         {
+            _animate = EditorPrefs.GetBool(AnimatePref, true);
+            _showGuides = EditorPrefs.GetBool(GuidesPref, true);
+
             _encounterDatabases = AssetDatabase.FindAssets("t:" + nameof(EncounterDatabase))
                 .Select(guid => AssetDatabase.LoadAssetAtPath<EncounterDatabase>(AssetDatabase.GUIDToAssetPath(guid)))
                 .Where(database => database != null)
@@ -32,31 +64,49 @@ namespace GridRoguelike.EditorTools
             {
                 ItemName = "enemy",
                 ItemNamePlural = "enemies",
-                GroupNames = EnemyTypes.Select(type => type.ToString()).ToArray(),
-                GetGroup = element => Array.IndexOf(EnemyTypes, GetEnemyType(element)),
-                GetGroupColor = group => DataInspectorKit.EnemyTypeColor(EnemyTypes[group]),
-                GetStripColor = element => DataInspectorKit.EnemyTypeColor(GetEnemyType(element)),
+                RowHeight = RowHeight,
+                GroupNames = GroupNames,
+                GetGroup = GroupOf,
+                GetGroupColor = GroupColor,
+                GetStripColor = element => GroupColor(GroupOf(element)),
                 GetSortKey = element => DataInspectorKit.ReadString(element, "enemyName"),
                 GetSearchText = element => new[]
                 {
                     DataInspectorKit.ReadString(element, "enemyName"),
-                    GetEnemyType(element).ToString(),
-                    element.FindPropertyRelative("enemyPrefab").objectReferenceValue?.name
+                    GroupNames[GroupOf(element)],
+                    element.FindPropertyRelative("brain").objectReferenceValue?.name,
+                    element.FindPropertyRelative("skeleton").objectReferenceValue?.name
                 },
                 DrawRow = DrawSummary,
                 DrawBody = DrawBody,
                 GetProblems = GetProblems,
-                ResetNewItem = element =>
-                {
-                    element.FindPropertyRelative("enemyName").stringValue = "";
-                    element.FindPropertyRelative("enemyPrefab").objectReferenceValue = null;
-                    element.FindPropertyRelative("enemyType").intValue = (int)EnemyType.Normal;
-                    element.FindPropertyRelative("enemyIconPrefab").objectReferenceValue = null;
-                },
-                DropHint = "Drop enemy prefabs here to add them",
-                AcceptsDrop = dropped => dropped is GameObject gameObject && PrefabUtility.IsPartOfPrefabAsset(gameObject),
-                OnDrop = AddDroppedPrefabs
+                ResetNewItem = element => element.boxedValue = new EnemiesData.EnemyEntry(),
+                DropHint = "Drop Spine skeletons or sprites here to add enemies",
+                AcceptsDrop = dropped => dropped is SkeletonDataAsset || dropped is Sprite || dropped is Texture2D,
+                OnDrop = AddDropped
             };
+        }
+
+        private void OnDisable()
+        {
+            foreach (EnemyPreview preview in _livePreviews.Values)
+                preview.Dispose();
+            _livePreviews.Clear();
+
+            _thumbnailRenderer?.Dispose();
+            _thumbnailRenderer = null;
+
+            foreach (Texture2D thumbnail in _thumbnails.Values)
+            {
+                if (thumbnail != null)
+                    DestroyImmediate(thumbnail);
+            }
+            _thumbnails.Clear();
+        }
+
+        public override bool RequiresConstantRepaint()
+        {
+            return _animate && _drewLivePreview && !EditorApplication.isPlayingOrWillChangePlaymode;
         }
 
         public override void OnInspectorGUI()
@@ -64,6 +114,15 @@ namespace GridRoguelike.EditorTools
             serializedObject.Update();
             _nameCounts = DataInspectorKit.CountValues(serializedObject.FindProperty("enemies"), "enemyName");
             CountEncounterUsage();
+            _drewLivePreview = false;
+
+            SerializedProperty basePrefab = serializedObject.FindProperty("baseEnemyPrefab");
+            EditorGUILayout.PropertyField(basePrefab, new GUIContent("Base enemy prefab", basePrefab.tooltip));
+            if (basePrefab.objectReferenceValue == null)
+            {
+                EditorGUILayout.HelpBox("No base enemy prefab, so no enemy can spawn. Use Assets/Prefabs/Entities/Enemy.prefab.",
+                    MessageType.Error);
+            }
 
             if (GUILayout.Button(new GUIContent("Build an encounter with these enemies",
                     "Opens the Encounter Builder: click enemies to make an encounter, pick boards, and save it."),
@@ -76,31 +135,201 @@ namespace GridRoguelike.EditorTools
             EditorGUILayout.Space(4);
             _view.OnGUI();
             serializedObject.ApplyModifiedProperties();
+
+            if (Event.current.type == EventType.Repaint)
+                DropFoldedPreviews();
         }
+
+        // ---------- Rows ----------
 
         private void DrawSummary(Rect rect, SerializedProperty element)
         {
-            float x = rect.x;
-            Sprite icon = element.FindPropertyRelative("enemyIconPrefab").objectReferenceValue as Sprite;
-            if (icon != null)
-            {
-                DataInspectorKit.DrawSprite(new Rect(x, rect.y + (rect.height - 18f) / 2f, 18f, 18f), icon);
-                x += 22f;
-            }
+            Rect pictureRect = new Rect(rect.x, rect.y + (rect.height - ThumbnailSize) / 2f, ThumbnailSize, ThumbnailSize);
+            DrawPicture(pictureRect, element);
+
+            float x = pictureRect.xMax + 8f;
+            Rect textRect = new Rect(x, rect.y + 3f, rect.xMax - x, rect.height - 6f);
 
             string name = DataInspectorKit.ReadString(element, "enemyName");
-            UnityEngine.Object prefab = element.FindPropertyRelative("enemyPrefab").objectReferenceValue;
-            int used = !string.IsNullOrEmpty(name) && _encountersUsing.TryGetValue(name, out int count) ? count : 0;
-
-            string details = (prefab != null ? prefab.name : "no prefab") + "  ·  " +
-                             (used == 0 ? "not in any encounter" : used == 1 ? "in 1 encounter" : "in " + used + " encounters");
             string title = string.IsNullOrEmpty(name) ? "<i>Unnamed</i>" : name;
-
-            GUI.Label(new Rect(x, rect.y, rect.xMax - x, rect.height),
-                "<b>" + title + "</b>   " + DataInspectorKit.Gray(details), DataInspectorKit.RichLabel);
+            GUI.Label(new Rect(textRect.x, textRect.y, textRect.width, textRect.height / 2f),
+                "<b>" + title + "</b>", DataInspectorKit.RichLabel);
+            GUI.Label(new Rect(textRect.x, textRect.y + textRect.height / 2f, textRect.width, textRect.height / 2f),
+                DataInspectorKit.Gray(Details(element, name)), DataInspectorKit.RichLabel);
         }
 
+        private string Details(SerializedProperty element, string name)
+        {
+            List<string> parts = new List<string>
+            {
+                element.FindPropertyRelative("maxHealth").intValue + " HP"
+            };
+
+            if (IsNeutral(element))
+            {
+                parts.Insert(0, "Neutral");
+            }
+            else
+            {
+                UnityEngine.Object brain = element.FindPropertyRelative("brain").objectReferenceValue;
+                parts.Add(brain != null ? brain.name : "no brain");
+            }
+
+            int used = !string.IsNullOrEmpty(name) && _encountersUsing.TryGetValue(name, out int count) ? count : 0;
+            parts.Add(used == 0 ? "not in any encounter" : used == 1 ? "in 1 encounter" : "in " + used + " encounters");
+            return string.Join("  ·  ", parts);
+        }
+
+        // The rendered character if it has one, else its menu icon, else an empty slot.
+        private void DrawPicture(Rect rect, SerializedProperty element)
+        {
+            if (Event.current.type != EventType.Repaint)
+                return;
+
+            Texture2D thumbnail = GetThumbnail(element);
+            if (thumbnail != null)
+            {
+                GUI.DrawTexture(rect, thumbnail, ScaleMode.ScaleToFit);
+                return;
+            }
+
+            if (element.FindPropertyRelative("enemyIconPrefab").objectReferenceValue is Sprite icon)
+                DataInspectorKit.DrawSprite(rect, icon);
+            else
+                EditorGUI.DrawRect(rect, EmptyThumbnailColor);
+        }
+
+        private Texture2D GetThumbnail(SerializedProperty element)
+        {
+            UnityEngine.Object look = element.FindPropertyRelative("skeleton").objectReferenceValue;
+            if (look == null)
+                look = element.FindPropertyRelative("sprite").objectReferenceValue;
+            if (look == null || !AssetDatabase.TryGetGUIDAndLocalFileIdentifier(look, out string guid, out long localId))
+                return null;
+
+            string key = guid + "/" + localId;
+            if (_thumbnails.TryGetValue(key, out Texture2D thumbnail))
+                return thumbnail;
+
+            EnemyRig prefab = BasePrefab;
+            if (prefab == null || EditorApplication.isPlayingOrWillChangePlaymode)
+                return null;
+
+            _thumbnailRenderer ??= new EnemyPreview(withUi: false);
+            thumbnail = _thumbnailRenderer.RenderThumbnail(prefab, (EnemiesData.EnemyEntry)element.boxedValue, ThumbnailPixels);
+            _thumbnails[key] = thumbnail;
+            return thumbnail;
+        }
+
+        // ---------- Unfolded enemy ----------
+
         private void DrawBody(SerializedProperty element)
+        {
+            DrawPreview(element);
+
+            EditorGUILayout.Space(4);
+            DrawSection("Who it is");
+            DrawNameField(element);
+            Field(element, "enemyType", "Type");
+            Field(element, "side", "Side");
+            Field(element, "enemyIconPrefab", "Menu icon");
+
+            DrawSection("Stats");
+            Field(element, "maxHealth", "Max health");
+            bool neutral = IsNeutral(element);
+            using (new EditorGUI.DisabledScope(neutral))
+            {
+                DrawBrainField(element);
+                using (new EditorGUI.DisabledScope(element.FindPropertyRelative("brain").objectReferenceValue == null))
+                    Field(element, "moveBudget", "Move budget");
+            }
+            if (neutral)
+                EditorGUILayout.LabelField(" ", "Neutrals never take a turn, so they don't use a brain.", EditorStyles.miniLabel);
+
+            DrawSection("Look");
+            Field(element, "skeleton", "Spine character");
+            bool animated = element.FindPropertyRelative("skeleton").objectReferenceValue != null;
+            using (new EditorGUI.DisabledScope(animated))
+                Field(element, "sprite", "Sprite");
+            if (animated)
+                EditorGUILayout.LabelField(" ", "The sprite is only used when there's no Spine character.", EditorStyles.miniLabel);
+            Field(element, "characterOffset", "Offset");
+            Field(element, "characterScale", "Scale");
+            Field(element, "turnOrderIcon", "Turn order face");
+
+            DrawSection("Where its UI sits");
+            Field(element, "healthBarHeight", "Health bar height");
+            Field(element, "statusIconsHeight", "Status icons height");
+            Field(element, "intentHeight", "Intent bubble height");
+        }
+
+        private void DrawPreview(SerializedProperty element)
+        {
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.FlexibleSpace();
+                EditorGUI.BeginChangeCheck();
+                _animate = GUILayout.Toggle(_animate, new GUIContent("Animate", "Play the character's idle animation."),
+                    EditorStyles.miniButtonLeft, GUILayout.Width(64f));
+                _showGuides = GUILayout.Toggle(_showGuides,
+                    new GUIContent("Guides", "Show lines through the health bar, status icons and intent bubble. Drag a line to move that part."),
+                    EditorStyles.miniButtonRight, GUILayout.Width(64f));
+                if (EditorGUI.EndChangeCheck())
+                {
+                    EditorPrefs.SetBool(AnimatePref, _animate);
+                    EditorPrefs.SetBool(GuidesPref, _showGuides);
+                }
+            }
+
+            Rect rect = GUILayoutUtility.GetRect(10f, PreviewHeight, GUILayout.ExpandWidth(true));
+            EnemyRig prefab = BasePrefab;
+            if (prefab == null)
+            {
+                EditorGUI.HelpBox(rect, "Set the base enemy prefab to see this enemy.", MessageType.Info);
+                return;
+            }
+
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                EditorGUI.HelpBox(rect, "The preview is paused while the game is running.", MessageType.Info);
+                return;
+            }
+
+            string key = element.propertyPath;
+            if (!_livePreviews.TryGetValue(key, out EnemyPreview preview))
+                _livePreviews[key] = preview = new EnemyPreview(withUi: true);
+            _livePreviewsDrawn.Add(key);
+            _drewLivePreview = true;
+
+            // Dragging a line in the preview writes the new height straight into the entry.
+            if (preview.DrawLive(rect, prefab, element, _animate, _showGuides))
+                Repaint();
+        }
+
+        private void DropFoldedPreviews()
+        {
+            foreach (string key in _livePreviews.Keys.Where(key => !_livePreviewsDrawn.Contains(key)).ToList())
+            {
+                _livePreviews[key].Dispose();
+                _livePreviews.Remove(key);
+            }
+
+            _livePreviewsDrawn.Clear();
+        }
+
+        private static void DrawSection(string title)
+        {
+            EditorGUILayout.Space(6);
+            EditorGUILayout.LabelField(title, EditorStyles.boldLabel);
+        }
+
+        private static void Field(SerializedProperty element, string field, string label)
+        {
+            SerializedProperty property = element.FindPropertyRelative(field);
+            EditorGUILayout.PropertyField(property, new GUIContent(label, property.tooltip));
+        }
+
+        private void DrawNameField(SerializedProperty element)
         {
             SerializedProperty nameProperty = element.FindPropertyRelative("enemyName");
             string oldName = nameProperty.stringValue;
@@ -115,20 +344,25 @@ namespace GridRoguelike.EditorTools
                 nameProperty.stringValue = newName;
                 RenameInEncounters(oldName, newName);
             }
+        }
 
-            EditorGUILayout.PropertyField(element.FindPropertyRelative("enemyType"), new GUIContent("Type"));
-            EditorGUILayout.PropertyField(element.FindPropertyRelative("enemyPrefab"), new GUIContent("Prefab"));
-            EditorGUILayout.PropertyField(element.FindPropertyRelative("enemyIconPrefab"), new GUIContent("Icon"));
-
-            EnemyBrainData brain = EnemyBrainCatalog.FindBrainOn(
-                element.FindPropertyRelative("enemyPrefab").objectReferenceValue as GameObject);
-            if (brain != null &&
-                GUILayout.Button(new GUIContent("Edit brain: " + brain.name, "Open this enemy's brain in the Enemy Brain Graph.")))
+        private static void DrawBrainField(SerializedProperty element)
+        {
+            SerializedProperty brainProperty = element.FindPropertyRelative("brain");
+            using (new EditorGUILayout.HorizontalScope())
             {
-                EnemyBrainGraphWindow.OpenBrain(brain);
-                GUIUtility.ExitGUI();
+                EditorGUILayout.PropertyField(brainProperty, new GUIContent("Brain", brainProperty.tooltip));
+                if (brainProperty.objectReferenceValue is EnemyBrainData brain &&
+                    GUILayout.Button(new GUIContent("Edit", "Open this brain in the Enemy Brain Graph."),
+                        EditorStyles.miniButton, GUILayout.Width(40f)))
+                {
+                    EnemyBrainGraphWindow.OpenBrain(brain);
+                    GUIUtility.ExitGUI();
+                }
             }
         }
+
+        // ---------- Problems and drops ----------
 
         private List<string> GetProblems(SerializedProperty element)
         {
@@ -140,33 +374,71 @@ namespace GridRoguelike.EditorTools
             else if (_nameCounts.TryGetValue(name, out int count) && count > 1)
                 problems.Add("Another enemy is also called \"" + name + "\". The game uses the last one.");
 
-            if (element.FindPropertyRelative("enemyPrefab").objectReferenceValue == null)
-                problems.Add("Has no prefab, so it can't spawn.");
+            if (element.FindPropertyRelative("skeleton").objectReferenceValue == null &&
+                element.FindPropertyRelative("sprite").objectReferenceValue == null)
+                problems.Add("Has no Spine character or sprite, so it's invisible.");
+
+            if (element.FindPropertyRelative("maxHealth").intValue <= 0)
+                problems.Add("Has no health, so it dies as soon as it spawns.");
 
             return problems;
         }
 
-        private void AddDroppedPrefabs(SerializedProperty array, List<UnityEngine.Object> dropped)
+        // A dropped Spine skeleton or sprite becomes a new enemy named after it.
+        private static void AddDropped(SerializedProperty array, List<UnityEngine.Object> dropped)
         {
-            HashSet<UnityEngine.Object> existing = new HashSet<UnityEngine.Object>();
-            for (int i = 0; i < array.arraySize; i++)
-                existing.Add(array.GetArrayElementAtIndex(i).FindPropertyRelative("enemyPrefab").objectReferenceValue);
-
-            foreach (GameObject prefab in dropped.OfType<GameObject>())
+            foreach (UnityEngine.Object item in dropped)
             {
-                if (existing.Contains(prefab))
+                SkeletonDataAsset skeleton = item as SkeletonDataAsset;
+                Sprite sprite = item as Sprite;
+                if (item is Texture2D texture)
+                    sprite = AssetDatabase.LoadAssetAtPath<Sprite>(AssetDatabase.GetAssetPath(texture));
+                if (skeleton == null && sprite == null)
                     continue;
 
                 array.InsertArrayElementAtIndex(array.arraySize);
                 SerializedProperty element = array.GetArrayElementAtIndex(array.arraySize - 1);
-                element.FindPropertyRelative("enemyName").stringValue = prefab.name;
-                element.FindPropertyRelative("enemyPrefab").objectReferenceValue = prefab;
-                element.FindPropertyRelative("enemyType").intValue = (int)EnemyType.Normal;
-                element.FindPropertyRelative("enemyIconPrefab").objectReferenceValue = null;
+                element.boxedValue = new EnemiesData.EnemyEntry
+                {
+                    enemyName = NameFor(item),
+                    skeleton = skeleton,
+                    sprite = skeleton == null ? sprite : null
+                };
                 element.isExpanded = true;
-                existing.Add(prefab);
             }
         }
+
+        // Spine exports are all called skeleton_SkeletonData, so name those after their folder.
+        private static string NameFor(UnityEngine.Object item)
+        {
+            if (item is not SkeletonDataAsset)
+                return item.name;
+
+            string folder = Path.GetDirectoryName(AssetDatabase.GetAssetPath(item));
+            return string.IsNullOrEmpty(folder) ? item.name : Path.GetFileName(folder);
+        }
+
+        // ---------- Grouping ----------
+
+        private static bool IsNeutral(SerializedProperty element)
+        {
+            return element.FindPropertyRelative("side").intValue == (int)EnemiesData.Side.Neutral;
+        }
+
+        private static int GroupOf(SerializedProperty element)
+        {
+            if (IsNeutral(element))
+                return NeutralGroup;
+
+            return Math.Max(0, Array.IndexOf(EnemyTypes, (EnemyType)element.FindPropertyRelative("enemyType").intValue));
+        }
+
+        private static Color GroupColor(int group)
+        {
+            return group == NeutralGroup ? NeutralColor : DataInspectorKit.EnemyTypeColor(EnemyTypes[group]);
+        }
+
+        // ---------- Encounters ----------
 
         // Counts each encounter once per enemy it contains, however many copies of that enemy it has.
         private void CountEncounterUsage()
@@ -235,11 +507,6 @@ namespace GridRoguelike.EditorTools
             if (renamed > 0)
                 Debug.Log("Renamed enemy \"" + oldName + "\" to \"" + newName + "\" in " + renamed +
                           " encounter slot" + (renamed == 1 ? "" : "s") + ".");
-        }
-
-        private static EnemyType GetEnemyType(SerializedProperty element)
-        {
-            return (EnemyType)element.FindPropertyRelative("enemyType").intValue;
         }
     }
 }

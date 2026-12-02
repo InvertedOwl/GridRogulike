@@ -117,7 +117,7 @@ MonoBehaviour:
   - guid: b0f9713d-e29b-4b28-8626-e5c7237a9e9f
     title: ApplyStatusToSelfRule
     type: 1
-    editorPosition: {x: 975, y: -45}
+    editorPosition: {x: 975, y: -120}
     rule: {fileID: 11400000, guid: 375156f04ce58e84c9454d9b98707375, type: 2}
     condition: {fileID: 0}
     prePlanOption: 

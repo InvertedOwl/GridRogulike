@@ -160,6 +160,66 @@ namespace EditorTests
         }
 
         [Test]
+        public void Generate_PassesEnemyDistance()
+        {
+            BoardMapData map = new BoardMapData
+            {
+                tiles = new List<BoardMapTile> { Floor(0, 0, 0) },
+                enemyMinDistance = 4,
+                enemyMaxDistance = 6
+            };
+
+            GeneratedBoard board = BoardGenerator.Generate(map, 4, "basic", 1, 0.3f);
+
+            Assert.That(board.EnemyMinDistance, Is.EqualTo(4));
+            Assert.That(board.EnemyMaxDistance, Is.EqualTo(6));
+        }
+
+        [Test]
+        public void Generate_KeepsEnemyDistanceUsable()
+        {
+            BoardMapData map = new BoardMapData
+            {
+                tiles = new List<BoardMapTile> { Floor(0, 0, 0) },
+                enemyMinDistance = 0,
+                enemyMaxDistance = -2
+            };
+
+            GeneratedBoard board = BoardGenerator.Generate(map, 4, "basic", 1, 0.3f);
+
+            Assert.That(board.EnemyMinDistance, Is.EqualTo(1));
+            Assert.That(board.EnemyMaxDistance, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Generate_WithoutMap_UsesDefaultEnemyDistance()
+        {
+            GeneratedBoard board = BoardGenerator.Generate(null, 3, "basic", 1, 0.3f);
+
+            Assert.That(board.EnemyMinDistance, Is.EqualTo(BoardMapData.DefaultEnemyMinDistance));
+            Assert.That(board.EnemyMaxDistance, Is.EqualTo(BoardMapData.DefaultEnemyMaxDistance));
+        }
+
+        [Test]
+        public void Copy_KeepsEnemyDistance()
+        {
+            BoardMapData copy = new BoardMapData { enemyMinDistance = 3, enemyMaxDistance = 5 }.Copy();
+
+            Assert.That(copy.enemyMinDistance, Is.EqualTo(3));
+            Assert.That(copy.enemyMaxDistance, Is.EqualTo(5));
+        }
+
+        // Fights saved before maps had an enemy distance keep the old 2-3 tiles when loaded.
+        [Test]
+        public void EnemyDistance_MissingFromSave_UsesDefault()
+        {
+            BoardMapData loaded = JsonConvert.DeserializeObject<BoardMapData>("{\"tiles\":[]}");
+
+            Assert.That(loaded.enemyMinDistance, Is.EqualTo(BoardMapData.DefaultEnemyMinDistance));
+            Assert.That(loaded.enemyMaxDistance, Is.EqualTo(BoardMapData.DefaultEnemyMaxDistance));
+        }
+
+        [Test]
         public void Copy_CopiesColorsSeparately()
         {
             BoardMapData original = new BoardMapData();

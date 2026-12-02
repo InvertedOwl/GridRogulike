@@ -6,7 +6,6 @@ using UnityEngine.Audio;
 #if UNITY_EDITOR
 using UnityEditor;
 using UnityEditor.IMGUI.Controls;
-using UnityEditor.SceneManagement;
 #endif
 
 public sealed class FXKeyAttribute : PropertyAttribute
@@ -28,9 +27,9 @@ public class FXManager : MonoBehaviour
 
     public static FXManager Instance { get; private set; }
 
-    [SerializeField] private string prefabFolder = "Assets/Epic Toon FX/Prefabs";
-    [SerializeField] private bool useRelativeFolderKeys;
-    [SerializeField, Min(0f)] private float defaultLifetime = 2f;
+    // Only the effects the game plays, so the Run scene doesn't load the whole FX pack with it.
+    [Tooltip("The effects this can play, by key. Pick effects with an FX key field and they're added there.")]
+    [SerializeField] private FXLibrary library;
     [SerializeField] private int sortingOrder = 200;
     [SerializeField] private Vector3 spawnScale = new Vector3(0.5f, 0.5f, 0.5f);
     [SerializeField, Range(0f, 1f)] private float soundVolume = 1f;
@@ -38,14 +37,13 @@ public class FXManager : MonoBehaviour
     [SerializeField] private Vector2 soundPitchRange = new Vector2(0.9f, 1.1f);
     [SerializeField] private AudioMixerGroup sfxOutputGroup;
     [SerializeField] private string sfxOutputGroupName = "SFX";
-    [SerializeField] private List<FXEntry> effects = new List<FXEntry>();
 
     private readonly Dictionary<string, FXEntry> _lookup =
         new Dictionary<string, FXEntry>(StringComparer.OrdinalIgnoreCase);
     private AudioMixerGroup _resolvedSfxOutputGroup;
     private bool _hasTriedResolveSfxOutputGroup;
 
-    public IReadOnlyList<FXEntry> Effects => effects;
+    public IReadOnlyList<FXEntry> Effects => library != null ? library.Effects : Array.Empty<FXEntry>();
 
     private void Awake()
     {
@@ -135,6 +133,7 @@ public class FXManager : MonoBehaviour
 
     public GameObject PlayAtIndex(int index, Vector3 position)
     {
+        IReadOnlyList<FXEntry> effects = Effects;
         if (index < 0 || index >= effects.Count)
         {
             Debug.LogWarning($"FXManager effect index {index} is out of range.", this);
@@ -241,10 +240,7 @@ public class FXManager : MonoBehaviour
     {
         _lookup.Clear();
 
-        if (effects == null)
-            return;
-
-        foreach (FXEntry entry in effects)
+        foreach (FXEntry entry in Effects)
         {
             if (entry == null || string.IsNullOrWhiteSpace(entry.key) || entry.prefab == null)
                 continue;
@@ -255,120 +251,17 @@ public class FXManager : MonoBehaviour
             }
         }
     }
-
-#if UNITY_EDITOR
-    [ContextMenu("Populate FX Entries From Prefab Folder")]
-    private void PopulateFxEntriesFromPrefabFolder()
-    {
-        if (string.IsNullOrWhiteSpace(prefabFolder))
-        {
-            Debug.LogWarning("FXManager needs a prefab folder before it can populate entries.", this);
-            return;
-        }
-
-        string[] prefabGuids = AssetDatabase.FindAssets("t:Prefab", new[] { prefabFolder });
-        Array.Sort(prefabGuids, CompareAssetPaths);
-
-        effects.Clear();
-        HashSet<string> usedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (string guid in prefabGuids)
-        {
-            string path = AssetDatabase.GUIDToAssetPath(guid);
-            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-            if (prefab == null)
-                continue;
-
-            effects.Add(new FXEntry
-            {
-                key = GetUniqueKey(path, usedKeys),
-                prefab = prefab,
-                lifetime = defaultLifetime,
-                usePrefabRotation = true
-            });
-        }
-
-        RebuildLookup();
-        EditorUtility.SetDirty(this);
-
-        if (!Application.isPlaying && gameObject.scene.IsValid())
-        {
-            EditorSceneManager.MarkSceneDirty(gameObject.scene);
-        }
-
-        Debug.Log($"FXManager populated {effects.Count} entries from '{prefabFolder}'.", this);
-    }
-
-    private static int CompareAssetPaths(string a, string b)
-    {
-        return string.Compare(
-            AssetDatabase.GUIDToAssetPath(a),
-            AssetDatabase.GUIDToAssetPath(b),
-            StringComparison.OrdinalIgnoreCase);
-    }
-
-    private string GetUniqueKey(string assetPath, HashSet<string> usedKeys)
-    {
-        string key = useRelativeFolderKeys
-            ? BuildRelativeKey(assetPath)
-            : BuildFilenameKey(assetPath);
-
-        if (usedKeys.Add(key))
-            return key;
-
-        string relativeKey = BuildRelativeKey(assetPath);
-        if (usedKeys.Add(relativeKey))
-            return relativeKey;
-
-        int suffix = 2;
-        string candidate;
-        do
-        {
-            candidate = $"{key}_{suffix}";
-            suffix++;
-        }
-        while (!usedKeys.Add(candidate));
-
-        return candidate;
-    }
-
-    private static string BuildFilenameKey(string assetPath)
-    {
-        string normalized = assetPath.Replace("\\", "/");
-        int lastSlash = normalized.LastIndexOf("/", StringComparison.Ordinal);
-        string filename = lastSlash >= 0 ? normalized.Substring(lastSlash + 1) : normalized;
-        return RemovePrefabExtension(filename);
-    }
-
-    private string BuildRelativeKey(string assetPath)
-    {
-        string normalizedPath = assetPath.Replace("\\", "/");
-        string normalizedFolder = prefabFolder.Replace("\\", "/").TrimEnd('/') + "/";
-
-        if (normalizedPath.StartsWith(normalizedFolder, StringComparison.OrdinalIgnoreCase))
-        {
-            normalizedPath = normalizedPath.Substring(normalizedFolder.Length);
-        }
-
-        return RemovePrefabExtension(normalizedPath);
-    }
-
-    private static string RemovePrefabExtension(string path)
-    {
-        const string prefabExtension = ".prefab";
-        return path.EndsWith(prefabExtension, StringComparison.OrdinalIgnoreCase)
-            ? path.Substring(0, path.Length - prefabExtension.Length)
-            : path;
-    }
-#endif
 }
 
 #if UNITY_EDITOR
+// Picks an effect key: one the FX Library already has, or any prefab in its prefab folder. Picking one
+// that isn't in the library yet adds it there, so the game can play it.
 [CustomPropertyDrawer(typeof(FXKeyAttribute))]
 public sealed class FXKeyDrawer : PropertyDrawer
 {
     private const string NoneLabel = "None";
-    private const string DefaultFxPrefabFolder = "Assets/Epic Toon FX/Prefabs";
+
+    private static FXLibrary _library;
 
     public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
     {
@@ -381,61 +274,49 @@ public sealed class FXKeyDrawer : PropertyDrawer
         EditorGUI.BeginProperty(position, label, property);
         Rect buttonRect = EditorGUI.PrefixLabel(position, label);
         string currentKey = property.stringValue;
-        string buttonLabel = string.IsNullOrWhiteSpace(currentKey) ? NoneLabel : currentKey;
+        FXLibrary library = FindLibrary();
 
-        if (EditorGUI.DropdownButton(buttonRect, new GUIContent(buttonLabel), FocusType.Keyboard))
+        GUIContent button = new GUIContent(string.IsNullOrWhiteSpace(currentKey) ? NoneLabel : currentKey);
+        if (!string.IsNullOrWhiteSpace(currentKey) && library != null && !library.Contains(currentKey))
+        {
+            button.text = currentKey + " (not in the FX Library)";
+            button.tooltip = "The game can't play this until it's in the FX Library. Pick it again to add it.";
+        }
+
+        if (EditorGUI.DropdownButton(buttonRect, button, FocusType.Keyboard))
         {
             UnityEngine.Object[] targets = property.serializedObject.targetObjects;
             string propertyPath = property.propertyPath;
             FXKeyDropdown dropdown = new FXKeyDropdown(
                 new AdvancedDropdownState(),
-                GetAvailableKeys(currentKey),
-                selectedKey => ApplySelection(targets, propertyPath, selectedKey));
+                library,
+                choice => ApplySelection(targets, propertyPath, library, choice));
             dropdown.Show(buttonRect);
         }
 
         EditorGUI.EndProperty();
     }
 
-    private static List<string> GetAvailableKeys(string currentKey)
+    private static FXLibrary FindLibrary()
     {
-        HashSet<string> keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (_library != null)
+            return _library;
 
-        foreach (FXManager manager in Resources.FindObjectsOfTypeAll<FXManager>())
+        foreach (string guid in AssetDatabase.FindAssets("t:" + nameof(FXLibrary)))
         {
-            if (manager == null)
-                continue;
-
-            foreach (FXManager.FXEntry entry in manager.Effects)
-            {
-                if (entry != null && !string.IsNullOrWhiteSpace(entry.key))
-                    keys.Add(entry.key);
-            }
+            _library = AssetDatabase.LoadAssetAtPath<FXLibrary>(AssetDatabase.GUIDToAssetPath(guid));
+            if (_library != null)
+                break;
         }
 
-        // Rules are often edited without the gameplay scene open. The manager's default setup
-        // uses prefab filenames as keys, so keep the picker useful in that workflow too.
-        if (keys.Count == 0 && AssetDatabase.IsValidFolder(DefaultFxPrefabFolder))
-        {
-            foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { DefaultFxPrefabFolder }))
-            {
-                string path = AssetDatabase.GUIDToAssetPath(guid);
-                string key = System.IO.Path.GetFileNameWithoutExtension(path);
-                if (!string.IsNullOrWhiteSpace(key))
-                    keys.Add(key);
-            }
-        }
-
-        if (!string.IsNullOrWhiteSpace(currentKey))
-            keys.Add(currentKey);
-
-        List<string> sortedKeys = new List<string>(keys);
-        sortedKeys.Sort(StringComparer.OrdinalIgnoreCase);
-        return sortedKeys;
+        return _library;
     }
 
-    private static void ApplySelection(UnityEngine.Object[] targets, string propertyPath, string selectedKey)
+    private static void ApplySelection(UnityEngine.Object[] targets, string propertyPath, FXLibrary library, FXChoice choice)
     {
+        if (library != null && choice.PrefabPath != null)
+            library.Add(choice.Key, AssetDatabase.LoadAssetAtPath<GameObject>(choice.PrefabPath));
+
         foreach (UnityEngine.Object target in targets)
         {
             if (target == null)
@@ -447,54 +328,111 @@ public sealed class FXKeyDrawer : PropertyDrawer
                 continue;
 
             Undo.RecordObject(target, $"Select {targetProperty.displayName}");
-            targetProperty.stringValue = selectedKey;
+            targetProperty.stringValue = choice.Key;
             serializedTarget.ApplyModifiedProperties();
             EditorUtility.SetDirty(target);
         }
     }
 
+    private sealed class FXChoice
+    {
+        public string Key;
+        public string PrefabPath; // set when picking it means adding it to the library
+    }
+
     private sealed class FXKeyDropdown : AdvancedDropdown
     {
-        private readonly List<string> keys;
-        private readonly Action<string> onSelected;
+        private readonly FXLibrary library;
+        private readonly Action<FXChoice> onSelected;
 
-        public FXKeyDropdown(
-            AdvancedDropdownState state,
-            List<string> keys,
-            Action<string> onSelected) : base(state)
+        public FXKeyDropdown(AdvancedDropdownState state, FXLibrary library, Action<FXChoice> onSelected) : base(state)
         {
-            this.keys = keys;
+            this.library = library;
             this.onSelected = onSelected;
+            minimumSize = new Vector2(280f, 360f);
         }
 
         protected override AdvancedDropdownItem BuildRoot()
         {
-            AdvancedDropdownItem root = new AdvancedDropdownItem("Attack VFX");
-            root.AddChild(new FXKeyDropdownItem(NoneLabel, string.Empty));
+            AdvancedDropdownItem root = new AdvancedDropdownItem("Effects");
+            root.AddChild(new FXKeyDropdownItem(NoneLabel, new FXChoice { Key = string.Empty }));
 
-            foreach (string key in keys)
+            if (library == null)
             {
-                FXKeyDropdownItem item = new FXKeyDropdownItem(key, key);
-                root.AddChild(item);
+                root.AddChild(new AdvancedDropdownItem("No FX Library asset found") { enabled = false });
+                return root;
             }
 
+            // What the game already plays.
+            List<string> keys = new List<string>();
+            foreach (FXManager.FXEntry entry in library.Effects)
+            {
+                if (entry != null && !string.IsNullOrWhiteSpace(entry.key) && !keys.Contains(entry.key))
+                    keys.Add(entry.key);
+            }
+
+            keys.Sort(StringComparer.OrdinalIgnoreCase);
+            root.AddSeparator();
+            foreach (string key in keys)
+                root.AddChild(new FXKeyDropdownItem(key, new FXChoice { Key = key }));
+
+            // Everything in the pack, in its folders. Picking one adds it to the library.
+            string folder = library.PrefabFolder?.Replace("\\", "/").TrimEnd('/');
+            if (string.IsNullOrEmpty(folder) || !AssetDatabase.IsValidFolder(folder))
+                return root;
+
+            AdvancedDropdownItem pack = new AdvancedDropdownItem("All effects (adds the one you pick)");
+            Dictionary<string, AdvancedDropdownItem> folders = new Dictionary<string, AdvancedDropdownItem>();
+            List<string> paths = new List<string>();
+            foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { folder }))
+                paths.Add(AssetDatabase.GUIDToAssetPath(guid));
+            paths.Sort(StringComparer.OrdinalIgnoreCase);
+
+            foreach (string path in paths)
+            {
+                string[] parts = path.Substring(folder.Length + 1).Split('/');
+                AdvancedDropdownItem parent = pack;
+                string folderKey = "";
+                for (int i = 0; i < parts.Length - 1; i++)
+                {
+                    folderKey += parts[i] + "/";
+                    if (!folders.TryGetValue(folderKey, out AdvancedDropdownItem child))
+                    {
+                        child = new AdvancedDropdownItem(parts[i]);
+                        parent.AddChild(child);
+                        folders[folderKey] = child;
+                    }
+
+                    parent = child;
+                }
+
+                string key = System.IO.Path.GetFileNameWithoutExtension(path);
+                parent.AddChild(new FXKeyDropdownItem(key, new FXChoice
+                {
+                    Key = key,
+                    PrefabPath = library.Contains(key) ? null : path
+                }));
+            }
+
+            root.AddSeparator();
+            root.AddChild(pack);
             return root;
         }
 
         protected override void ItemSelected(AdvancedDropdownItem item)
         {
             if (item is FXKeyDropdownItem fxItem)
-                onSelected?.Invoke(fxItem.Key);
+                onSelected?.Invoke(fxItem.Choice);
         }
     }
 
     private sealed class FXKeyDropdownItem : AdvancedDropdownItem
     {
-        public string Key { get; }
+        public FXChoice Choice { get; }
 
-        public FXKeyDropdownItem(string name, string key) : base(name)
+        public FXKeyDropdownItem(string name, FXChoice choice) : base(name)
         {
-            Key = key;
+            Choice = choice;
         }
     }
 }

@@ -53,6 +53,11 @@ namespace GridRoguelike.EditorTools
         private static int _tileTypeIndex;
 
         private int _newBoardRadius = DefaultRadius;
+
+        // For each floor tile, how many floor tiles are 0, 1, 2... steps away from it. Only rebuilt
+        // when the floors change, since the inspector repaints constantly.
+        private Dictionary<Vector2Int, int[]> _stepCounts;
+        private int _stepCountsKey;
         private Vector2Int? _lastPainted;
         private int _paintUndoGroup;
         private GUIStyle _labelStyle;
@@ -95,13 +100,72 @@ namespace GridRoguelike.EditorTools
                 new GUIContent("Enemy spawns in order", "Enemy N in the encounter starts on enemy spawn N. Off shuffles enemies across the spawns."),
                 data.enemySpawnsInOrder);
 
+            int enemyMinDistance = data.enemyMinDistance;
+            int enemyMaxDistance = data.enemyMaxDistance;
+            if (data.enemySpawns.Count == 0)
+                EnemyDistanceSlider(data, ref enemyMinDistance, ref enemyMaxDistance);
+
             if (EditorGUI.EndChangeCheck())
             {
                 Undo.RecordObject(map, "Change Board Map Settings");
                 data.useNoiseHeights = useNoiseHeights;
                 data.enemySpawnsInOrder = enemySpawnsInOrder;
+                data.enemyMinDistance = enemyMinDistance;
+                data.enemyMaxDistance = enemyMaxDistance;
                 EditorUtility.SetDirty(map);
             }
+        }
+
+        // A range slider with the closest and farthest distance typed at either end.
+        private void EnemyDistanceSlider(BoardMapData data, ref int min, ref int max)
+        {
+            int farthest = StepCounts(data).Values.Select(counts => counts.Length - 1).DefaultIfEmpty(0).Max();
+            int limit = Mathf.Max(farthest, max, BoardMapData.DefaultEnemyMaxDistance);
+
+            Rect row = EditorGUILayout.GetControlRect();
+            Rect field = EditorGUI.PrefixLabel(row, new GUIContent(
+                "Enemy distance",
+                "How many tiles away from the player enemies start, counted by walking around holes and walls. " +
+                "Paint enemy spawns to place them exactly instead."));
+
+            const float numberWidth = 32f;
+            const float gap = 4f;
+            Rect minRect = new Rect(field.x, field.y, numberWidth, field.height);
+            Rect maxRect = new Rect(field.xMax - numberWidth, field.y, numberWidth, field.height);
+            Rect sliderRect = Rect.MinMaxRect(minRect.xMax + gap, field.y, maxRect.x - gap, field.yMax);
+
+            int indent = EditorGUI.indentLevel;
+            EditorGUI.indentLevel = 0;
+
+            float minValue = min;
+            float maxValue = max;
+            EditorGUI.MinMaxSlider(sliderRect, ref minValue, ref maxValue, 1f, limit);
+            int newMin = EditorGUI.IntField(minRect, Mathf.RoundToInt(minValue));
+            int newMax = EditorGUI.IntField(maxRect, Mathf.RoundToInt(maxValue));
+
+            EditorGUI.indentLevel = indent;
+
+            newMin = Mathf.Max(1, newMin);
+            newMax = Mathf.Max(1, newMax);
+            if (newMin > newMax)
+            {
+                // Typing past the other end drags it along.
+                if (newMax != max)
+                    newMin = newMax;
+                else
+                    newMax = newMin;
+            }
+
+            min = newMin;
+            max = newMax;
+        }
+
+        // "2-3 tiles", or "2 tiles" when both ends match.
+        internal static string EnemyDistanceText(BoardMapData data)
+        {
+            int min = Mathf.Max(1, data.enemyMinDistance);
+            int max = Mathf.Max(min, data.enemyMaxDistance);
+            return (min == max ? min.ToString() : $"{min}-{max}") + (max == 1 ? " tile" : " tiles");
         }
 
         private void DrawColors(BoardMap map, BoardMapData data)
@@ -495,7 +559,7 @@ namespace GridRoguelike.EditorTools
             EditorGUILayout.LabelField(text, EditorStyles.miniLabel);
         }
 
-        private static void DrawValidation(BoardMapData data)
+        private void DrawValidation(BoardMapData data)
         {
             HashSet<Vector2Int> floors = new HashSet<Vector2Int>(data.tiles
                 .Where(tile => tile != null && tile.kind == BoardMapTileKind.Floor)
@@ -518,7 +582,7 @@ namespace GridRoguelike.EditorTools
                 EditorGUILayout.HelpBox("No player spawn: the player starts on a random tile.", MessageType.Info);
 
             if (data.enemySpawns.Count == 0)
-                EditorGUILayout.HelpBox("No enemy spawns: enemies start 2-3 tiles from the player.", MessageType.Info);
+                DrawEnemyDistanceNote(data, floors);
 
             List<Vector2Int> starts = data.playerSpawns.Where(floors.Contains).ToList();
             if (starts.Count == 0)
@@ -550,6 +614,87 @@ namespace GridRoguelike.EditorTools
                         MessageType.Warning);
                 }
             }
+        }
+
+        // How many enemies fit at the map's enemy distance: from the worst painted player spawn, or
+        // from the best tile when the player can start anywhere (the game picks a tile they all fit).
+        private void DrawEnemyDistanceNote(BoardMapData data, HashSet<Vector2Int> floors)
+        {
+            Dictionary<Vector2Int, int[]> stepCounts = StepCounts(data);
+            int min = Mathf.Max(1, data.enemyMinDistance);
+            int max = Mathf.Max(min, data.enemyMaxDistance);
+            string distance = EnemyDistanceText(data);
+
+            int CountInRange(int[] counts)
+            {
+                int total = 0;
+                for (int steps = min; steps <= max && steps < counts.Length; steps++)
+                    total += counts[steps];
+                return total;
+            }
+
+            List<Vector2Int> playerStarts = data.playerSpawns.Where(floors.Contains).ToList();
+            int room = playerStarts.Count > 0
+                ? playerStarts.Min(start => CountInRange(stepCounts[start]))
+                : stepCounts.Values.Select(CountInRange).DefaultIfEmpty(0).Max();
+
+            if (room == 0)
+            {
+                string from = playerStarts.Count == 0 ? "any tile" : playerStarts.Count == 1 ? "the player spawn" : "a player spawn";
+                EditorGUILayout.HelpBox(
+                    $"No enemy spawns, and nothing is {distance} from {from}. Enemies will start as close to that as the board allows.",
+                    MessageType.Warning);
+                return;
+            }
+
+            EditorGUILayout.HelpBox(
+                $"No enemy spawns: enemies start {distance} from the player. There's room for {room} " +
+                (room == 1 ? "enemy" : "enemies") + " that far away" +
+                (playerStarts.Count > 1 ? " from every player spawn." : "."),
+                MessageType.Info);
+        }
+
+        private Dictionary<Vector2Int, int[]> StepCounts(BoardMapData data)
+        {
+            HashSet<Vector2Int> floors = new HashSet<Vector2Int>(data.tiles
+                .Where(tile => tile != null && tile.kind == BoardMapTileKind.Floor)
+                .Select(tile => tile.position));
+
+            int key = floors.Count;
+            foreach (Vector2Int position in floors)
+                key += position.GetHashCode() * 486187739;
+
+            if (_stepCounts != null && key == _stepCountsKey)
+                return _stepCounts;
+
+            _stepCounts = new Dictionary<Vector2Int, int[]>();
+            foreach (Vector2Int start in floors)
+            {
+                Dictionary<Vector2Int, int> steps = new Dictionary<Vector2Int, int> { [start] = 0 };
+                Queue<Vector2Int> queue = new Queue<Vector2Int>();
+                queue.Enqueue(start);
+
+                while (queue.Count > 0)
+                {
+                    Vector2Int current = queue.Dequeue();
+                    foreach (Vector2Int neighbor in HexGridManager.AdjacentHexes(current))
+                    {
+                        if (floors.Contains(neighbor) && !steps.ContainsKey(neighbor))
+                        {
+                            steps[neighbor] = steps[current] + 1;
+                            queue.Enqueue(neighbor);
+                        }
+                    }
+                }
+
+                int[] counts = new int[steps.Values.Max() + 1];
+                foreach (int step in steps.Values)
+                    counts[step]++;
+                _stepCounts[start] = counts;
+            }
+
+            _stepCountsKey = key;
+            return _stepCounts;
         }
 
         private static HashSet<Vector2Int> FloodFill(Vector2Int start, HashSet<Vector2Int> floors)

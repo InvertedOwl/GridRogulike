@@ -153,7 +153,7 @@ namespace GridRoguelike.EditorTools
             }
         }
 
-        // Enemy names whose prefab runs each brain, from the enemies database.
+        // Enemy names that run each brain, from the enemies database.
         public static Dictionary<EnemyBrainData, List<string>> FindBrainUsers()
         {
             Dictionary<EnemyBrainData, List<string>> users = new Dictionary<EnemyBrainData, List<string>>();
@@ -167,11 +167,7 @@ namespace GridRoguelike.EditorTools
                 {
                     SerializedProperty entry = entries.GetArrayElementAtIndex(i);
                     string name = entry.FindPropertyRelative("enemyName").stringValue;
-                    if (entry.FindPropertyRelative("enemyPrefab").objectReferenceValue is not GameObject prefab)
-                        continue;
-
-                    EnemyBrainData brain = FindBrainOn(prefab);
-                    if (brain == null)
+                    if (entry.FindPropertyRelative("brain")?.objectReferenceValue is not EnemyBrainData brain)
                         continue;
 
                     if (!users.TryGetValue(brain, out List<string> names))
@@ -182,20 +178,6 @@ namespace GridRoguelike.EditorTools
             }
 
             return users;
-        }
-
-        public static EnemyBrainData FindBrainOn(GameObject prefab)
-        {
-            if (prefab == null)
-                return null;
-
-            foreach (EnemyBrainBehavior behavior in prefab.GetComponentsInChildren<EnemyBrainBehavior>(true))
-            {
-                if (new SerializedObject(behavior).FindProperty("brainData")?.objectReferenceValue is EnemyBrainData brain)
-                    return brain;
-            }
-
-            return null;
         }
 
         public static string FolderOf(UnityEngine.Object asset)

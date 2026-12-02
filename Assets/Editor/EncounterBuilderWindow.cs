@@ -986,7 +986,7 @@ namespace GridRoguelike.EditorTools
         {
             int spawns = data?.enemySpawns?.Count ?? 0;
             if (spawns == 0)
-                return "enemies start near player";
+                return "enemies start " + BoardMapEditor.EnemyDistanceText(data) + " away";
 
             string note = spawns + (spawns == 1 ? " spawn" : " spawns") + (data.enemySpawnsInOrder ? ", in order" : "");
             int extra = _roster.Count - spawns;

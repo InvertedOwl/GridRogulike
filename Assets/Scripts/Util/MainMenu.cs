@@ -1,6 +1,5 @@
 using Serializer;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 public class MainMenu : MonoBehaviour
 {
@@ -12,6 +11,9 @@ public class MainMenu : MonoBehaviour
     public void Start()
     {
         UpdateMainMenu();
+
+        // Load everything a run needs while the player is on the menu, so Start doesn't sit loading.
+        RunPreloader.Begin();
     }
 
     public void AbandonRun()
@@ -54,10 +56,7 @@ public class MainMenu : MonoBehaviour
     {
         StaticResetManager.ResetRunStatics();
         // TEMP just send to run
-        fadeScale.SetScale(new Vector3(1, 1, 1), () =>
-        {
-            SceneManager.LoadScene("Scenes/Run");
-        });
+        fadeScale.SetScale(new Vector3(1, 1, 1), RunPreloader.Enter);
     }
 
     public void QuitGame()
