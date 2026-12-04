@@ -15,6 +15,17 @@ namespace Entities.Enemies
             return EnemyBrainTargeting.TrySelectTarget(context, selector, out target);
         }
 
+        // For rules that act on a tile: mark the selector field [AllowTileTargets] to offer the tile selectors.
+        protected bool TrySelectTargetTile(
+            EnemyTurnContext context,
+            EnemyBrainTargetSelector selector,
+            int range,
+            System.Func<Vector2Int, bool> canUseTile,
+            out Vector2Int tile)
+        {
+            return EnemyBrainTargeting.TrySelectTargetTile(context, selector, range, canUseTile, out tile);
+        }
+
         protected bool IsOnlyLivingEnemy(EnemyTurnContext context)
         {
             return EnemyBrainTargeting.CountLivingEnemies(context) <= 1;

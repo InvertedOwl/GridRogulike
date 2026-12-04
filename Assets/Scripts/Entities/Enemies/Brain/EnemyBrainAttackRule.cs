@@ -17,6 +17,8 @@ namespace Entities.Enemies
         [Tooltip("The FXManager effect played on each tile hit by this attack. Choose None to disable the hit VFX.")]
         private string hitVfx = AttackCardEvent.DefaultAttackHitFxKey;
 
+        protected bool AlwaysPlan => alwaysPlan;
+
         protected bool TrySelectAttackTarget(
             EnemyTurnContext context,
             EnemyBrainTargetSelector selector,
@@ -118,6 +120,26 @@ namespace Entities.Enemies
             );
         }
 
+        protected bool TryAddAreaAttack(
+            EnemyTurnContext context,
+            List<Vector2Int> tiles,
+            int damage,
+            int baseCost,
+            string color)
+        {
+            if (context == null || tiles == null || tiles.Count == 0)
+                return false;
+
+            return context.AddAction(
+                new AreaAttackAction(
+                    baseCost,
+                    color,
+                    context.Self,
+                    tiles,
+                    damage,
+                    hitVfx));
+        }
+
         protected bool TryAddAttackIfValid(
             EnemyTurnContext context,
             string direction,
@@ -153,8 +175,13 @@ namespace Entities.Enemies
             if (context == null || context.State == null || string.IsNullOrEmpty(direction) || distance <= 0)
                 return false;
 
-            Vector2Int targetPosition = HexGridManager.MoveHex(context.SimulatedPosition, direction, distance);
-            if (!context.IsBoardPosition(targetPosition))
+            return CanPlanAttackAt(context, HexGridManager.MoveHex(context.SimulatedPosition, direction, distance));
+        }
+
+        // A tile the enemy may attack: on the board and not holding one of its allies.
+        protected bool CanPlanAttackAt(EnemyTurnContext context, Vector2Int targetPosition)
+        {
+            if (context == null || context.State == null || !context.IsBoardPosition(targetPosition))
                 return false;
 
             context.State.EntitiesOnHex(targetPosition, out List<AbstractEntity> entitiesOnHex);

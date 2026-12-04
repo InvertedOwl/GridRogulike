@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Grid;
 using UnityEngine;
 
@@ -12,11 +14,96 @@ namespace Entities.Enemies
         ClosestAlly,
         LowestHealthAlly,
         ClosestNeutral,
-        RandomOpponent
+        RandomOpponent,
+
+        // Tile selectors pick a board tile instead of an entity. Only fields marked
+        // [AllowTileTargets] offer them; rules that need an entity find nothing with them.
+        RandomEmptyTileInRange,
+        RandomEmptyTileOnBoard
+    }
+
+    // Marks a target selector field whose rule can act on a tile, so the tile selectors are offered.
+    [AttributeUsage(AttributeTargets.Field)]
+    public sealed class AllowTileTargetsAttribute : Attribute
+    {
     }
 
     public static class EnemyBrainTargeting
     {
+        public static bool IsTileSelector(EnemyBrainTargetSelector selector)
+        {
+            return selector == EnemyBrainTargetSelector.RandomEmptyTileInRange ||
+                   selector == EnemyBrainTargetSelector.RandomEmptyTileOnBoard;
+        }
+
+        /// <summary>
+        /// Picks a board tile. Entity selectors give the tile the entity will stand on; the tile selectors
+        /// pick at random among empty tiles (no entity, no battle tile), within <paramref name="range"/>
+        /// steps of the enemy for <see cref="EnemyBrainTargetSelector.RandomEmptyTileInRange"/>.
+        /// <paramref name="canUseTile"/> narrows the choice to tiles the rule can act on.
+        /// </summary>
+        public static bool TrySelectTargetTile(
+            EnemyTurnContext context,
+            EnemyBrainTargetSelector selector,
+            int range,
+            Func<Vector2Int, bool> canUseTile,
+            out Vector2Int tile)
+        {
+            tile = default;
+            if (context == null || context.Self == null || context.State == null)
+                return false;
+
+            if (!IsTileSelector(selector))
+            {
+                if (!TrySelectTarget(context, selector, out AbstractEntity target))
+                    return false;
+
+                tile = context.GetEntityPosition(target);
+                return canUseTile == null || canUseTile(tile);
+            }
+
+            int maxDistance = selector == EnemyBrainTargetSelector.RandomEmptyTileInRange
+                ? Mathf.Max(1, range)
+                : -1;
+            List<Vector2Int> candidates = GetEmptyTiles(context, maxDistance)
+                .Where(candidate => canUseTile == null || canUseTile(candidate))
+                .ToList();
+
+            if (candidates.Count == 0)
+                return false;
+
+            tile = candidates[context.PlanningRandom.Next(0, candidates.Count)];
+            return true;
+        }
+
+        // Empty board tiles, all of them or those at most maxDistance steps from the enemy (walls block
+        // the way, height doesn't add to it). Sorted so the same board always gives the same order.
+        private static IEnumerable<Vector2Int> GetEmptyTiles(EnemyTurnContext context, int maxDistance)
+        {
+            if (HexGridManager.Instance == null)
+                return Enumerable.Empty<Vector2Int>();
+
+            IEnumerable<Vector2Int> tiles = maxDistance >= 0
+                ? HexGridManager.Instance
+                    .CalculateDistanceMap(context.SimulatedPosition, new List<Vector2Int>())
+                    .Where(entry => entry.Value >= 1 && entry.Value <= maxDistance)
+                    .Select(entry => entry.Key)
+                : HexGridManager.Instance.GetAllGridPositions();
+
+            return tiles
+                .Where(tile => IsEmptyTile(context, tile))
+                .OrderBy(tile => tile.x)
+                .ThenBy(tile => tile.y);
+        }
+
+        private static bool IsEmptyTile(EnemyTurnContext context, Vector2Int tile)
+        {
+            return context.IsBoardPosition(tile) &&
+                   tile != context.SimulatedPosition &&
+                   !context.IsOccupied(tile) &&
+                   !context.State.HasBattleTile(tile);
+        }
+
         public static bool TrySelectTarget(
             EnemyTurnContext context,
             EnemyBrainTargetSelector selector,

@@ -691,4 +691,69 @@ namespace GridRoguelike.EditorTools
             return Rect.MinMaxRect(xMin, yTop, xMax, yBottom);
         }
     }
+
+    // Still pictures of enemy characters, rendered once per Spine character or sprite and kept until
+    // disposed. Framing fits the character, so changing an entry's offset or scale doesn't change its picture.
+    internal sealed class EnemyThumbnails : IDisposable
+    {
+        private readonly int _pixels;
+        private readonly Dictionary<string, Texture2D> _cache = new Dictionary<string, Texture2D>();
+        private EnemyPreview _renderer;
+
+        public EnemyThumbnails(int pixels)
+        {
+            _pixels = pixels;
+        }
+
+        // The entry's character, or null when it has no look, there's no base prefab, or the game is running.
+        public Texture2D Get(EnemyRig prefab, EnemiesData.EnemyEntry entry)
+        {
+            if (entry == null)
+                return null;
+
+            UnityEngine.Object look = entry.skeleton != null ? (UnityEngine.Object)entry.skeleton : entry.sprite;
+            return Get(prefab, look, () => entry);
+        }
+
+        // Same, for an entry in a SerializedObject. Only reads the whole entry when it needs rendering.
+        public Texture2D Get(EnemyRig prefab, SerializedProperty element)
+        {
+            UnityEngine.Object look = element.FindPropertyRelative("skeleton").objectReferenceValue;
+            if (look == null)
+                look = element.FindPropertyRelative("sprite").objectReferenceValue;
+            return Get(prefab, look, () => (EnemiesData.EnemyEntry)element.boxedValue);
+        }
+
+        private Texture2D Get(EnemyRig prefab, UnityEngine.Object look, Func<EnemiesData.EnemyEntry> entry)
+        {
+            if (look == null || !AssetDatabase.TryGetGUIDAndLocalFileIdentifier(look, out string guid, out long localId))
+                return null;
+
+            string key = guid + "/" + localId;
+            if (_cache.TryGetValue(key, out Texture2D thumbnail))
+                return thumbnail;
+
+            if (prefab == null || EditorApplication.isPlayingOrWillChangePlaymode)
+                return null;
+
+            _renderer ??= new EnemyPreview(withUi: false);
+            thumbnail = _renderer.RenderThumbnail(prefab, entry(), _pixels);
+            _cache[key] = thumbnail;
+            return thumbnail;
+        }
+
+        public void Dispose()
+        {
+            _renderer?.Dispose();
+            _renderer = null;
+
+            foreach (Texture2D thumbnail in _cache.Values)
+            {
+                if (thumbnail != null)
+                    UnityEngine.Object.DestroyImmediate(thumbnail);
+            }
+
+            _cache.Clear();
+        }
+    }
 }

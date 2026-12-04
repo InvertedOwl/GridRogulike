@@ -7,6 +7,9 @@ public class ArrowKeysRotate : MonoBehaviour
 
     private void Update()
     {
+        if (DevTools.DevConsole.BlocksGameKeys)
+            return;
+
         if (Input.GetKeyDown(KeyCode.LeftArrow))
         {
             HoverStateInvalidator.ReleaseAll();

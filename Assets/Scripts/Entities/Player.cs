@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Cards.CardEvents;
+using DevTools;
 using Grid;
 using Serializer;
 using StateManager;
@@ -22,10 +23,10 @@ namespace Entities
         public void Awake ()
         {
             Instance = this;
-            if (DebugStats.Enabled)
+            if (DeveloperMode.Enabled)
             {
-                initialHealth = DebugStats.StartingPlayerHealth;
-                _health = DebugStats.StartingPlayerHealth;
+                initialHealth = DeveloperMode.StartingPlayerHealth;
+                _health = DeveloperMode.StartingPlayerHealth;
             }
         }
         
@@ -44,9 +45,9 @@ namespace Entities
 
             // Gain movement at start of turn
             int stepsToGain = 2;
-            if (DebugStats.Enabled)
+            if (DeveloperMode.Enabled)
             {
-                stepsToGain = 1000;
+                stepsToGain = DeveloperMode.StepsPerTurn;
             }
             foreach (AbstractCardEvent cardEvent in ModifyEvents(new List<AbstractCardEvent> { new GainStepsCardEvent(stepsToGain) }, false))
             {

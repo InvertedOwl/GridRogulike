@@ -1,0 +1,144 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29d69805d2524895bdb1fb09da535ddb, type: 3}
+  m_Name: BlockBrain
+  m_EditorClassIdentifier: Assembly-CSharp::Entities.Enemies.EnemyBrainData
+  startNodeGuid: 68094ab9-32c8-41ec-a210-e229a904399b
+  prePlanStartNodeGuid: dd2838ac-fc51-4b3e-9e38-4c10a8f8b964
+  nodes:
+  - guid: dd2838ac-fc51-4b3e-9e38-4c10a8f8b964
+    title: Pre Plan
+    type: 3
+    editorPosition: {x: 150, y: 0}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 68094ab9-32c8-41ec-a210-e229a904399b
+    title: Plan
+    type: 0
+    editorPosition: {x: 150, y: 300}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 2888fb22-c684-4dcd-bff6-48bfd3977e7c
+    title: CycleCondition
+    type: 2
+    editorPosition: {x: 345, y: 0}
+    rule: {fileID: 0}
+    condition: {fileID: 11400000, guid: 5b02a3d3449112f4092e3b2cf1991310, type: 2}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 0c41c7b3-799a-431e-a5bf-f2161500e71f
+    title: Preplan
+    type: 4
+    editorPosition: {x: 600, y: -75}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: Move
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 16c3beba-ed52-4546-802c-fc0096b66440
+    title: Preplan
+    type: 4
+    editorPosition: {x: 600, y: 45}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: Attack
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 6c2cc973-e1ac-40f6-a564-ba5cb590627c
+    title: Preplan
+    type: 4
+    editorPosition: {x: 600, y: 165}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: Impede
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 1564e048-7412-45be-b1b2-baff7e424463
+    title: MoveToPreferredDistanceRule
+    type: 1
+    editorPosition: {x: 600, y: 465}
+    rule: {fileID: 11400000, guid: 50ea0942f0872dc4593f889e9bc37894, type: 2}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 1bfe7fda-e90d-415d-8408-c762130067e0
+    title: TargetDistanceCondition
+    type: 2
+    editorPosition: {x: 345, y: 270}
+    rule: {fileID: 0}
+    condition: {fileID: 11400000, guid: 6147bfa86c0555a44963dc8226c38524, type: 2}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 6a99d596-fead-4a97-91f6-90f2b0c24452
+    title: MoveAlongCurrentDistanceRule
+    type: 1
+    editorPosition: {x: 600, y: 285}
+    rule: {fileID: 11400000, guid: 37f14aad6413d8f4babb329bacc8bf85, type: 2}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 4030b534-e213-48b2-b1a6-3c394f265d53
+    title: RadiusAttackRule
+    type: 1
+    editorPosition: {x: 345, y: 570}
+    rule: {fileID: 11400000, guid: fe978a2b7e9d6a846bfde783db2efd48, type: 2}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: ed09aee5-bf3d-4005-aa2e-51a1b7671ec4
+    title: PlaceBattleTileRule 1
+    type: 1
+    editorPosition: {x: 345, y: 885}
+    rule: {fileID: 11400000, guid: 4fad4f9dc8a2d664190b076c2bb7c768, type: 2}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  connections:
+  - fromNodeGuid: dd2838ac-fc51-4b3e-9e38-4c10a8f8b964
+    toNodeGuid: 2888fb22-c684-4dcd-bff6-48bfd3977e7c
+    outputName: Out
+  - fromNodeGuid: 2888fb22-c684-4dcd-bff6-48bfd3977e7c
+    toNodeGuid: 0c41c7b3-799a-431e-a5bf-f2161500e71f
+    outputName: 1
+  - fromNodeGuid: 2888fb22-c684-4dcd-bff6-48bfd3977e7c
+    toNodeGuid: 16c3beba-ed52-4546-802c-fc0096b66440
+    outputName: 2
+  - fromNodeGuid: 2888fb22-c684-4dcd-bff6-48bfd3977e7c
+    toNodeGuid: 6c2cc973-e1ac-40f6-a564-ba5cb590627c
+    outputName: 3
+  - fromNodeGuid: 68094ab9-32c8-41ec-a210-e229a904399b
+    toNodeGuid: 1bfe7fda-e90d-415d-8408-c762130067e0
+    outputName: Move
+  - fromNodeGuid: 1bfe7fda-e90d-415d-8408-c762130067e0
+    toNodeGuid: 1564e048-7412-45be-b1b2-baff7e424463
+    outputName: False
+  - fromNodeGuid: 1bfe7fda-e90d-415d-8408-c762130067e0
+    toNodeGuid: 6a99d596-fead-4a97-91f6-90f2b0c24452
+    outputName: True
+  - fromNodeGuid: 68094ab9-32c8-41ec-a210-e229a904399b
+    toNodeGuid: 4030b534-e213-48b2-b1a6-3c394f265d53
+    outputName: Attack
+  - fromNodeGuid: 68094ab9-32c8-41ec-a210-e229a904399b
+    toNodeGuid: ed09aee5-bf3d-4005-aa2e-51a1b7671ec4
+    outputName: Impede

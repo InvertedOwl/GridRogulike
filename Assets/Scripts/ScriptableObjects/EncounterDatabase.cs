@@ -10,6 +10,9 @@ namespace ScriptableObjects
     {
         [SerializeField] private List<EncounterData> encounters = new List<EncounterData>();
 
+        // In the order the Encounter Builder numbers them (#1 is the first).
+        public IReadOnlyList<EncounterData> Encounters => encounters;
+
         public EncounterData GetRandomEncounter(
             float difficulty,
             EnemyType enemyType,

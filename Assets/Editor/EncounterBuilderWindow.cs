@@ -12,25 +12,43 @@ using UnityEngine;
 namespace GridRoguelike.EditorTools
 {
     // Build encounters by clicking enemies instead of filling in lists. Enemy tiles come from the
-    // enemies database; the encounter's type follows its toughest enemy unless you pick one; and
-    // each board shows where this encounter's enemies would start on it. Saves straight into the
-    // encounter database, either as a new encounter or over the one you loaded.
+    // enemies database and show each character as the game draws it. The encounter's enemies line up
+    // in spawn order and can be dragged to reorder. The encounter's type follows its toughest enemy
+    // unless you pick one, and each board shows where this encounter's enemies would start on it.
+    // Saves straight into the encounter database, either as a new encounter or over the one you loaded.
     public class EncounterBuilderWindow : EditorWindow
     {
-        private struct EnemyInfo
+        private sealed class EnemyInfo
         {
             public string Name;
             public EnemyType Type;
+            public bool Neutral;
+            public int MaxHealth;
+            public int MoveBudget;
+            public EnemyBrainData Brain;
+            public List<EnemyBrainRule> Rules;
             public Sprite Icon;
+            public EnemiesData.EnemyEntry Entry;
+            public EnemyRig Prefab;
+            public EnemiesData Database;
+
+            // Enemies with a brain take a turn; neutrals and brainless enemies just stand there.
+            public bool Acts => !Neutral && Brain != null;
         }
 
         private const int NewEncounter = -1;
         private static readonly EnemyType[] EnemyTypes = (EnemyType[])Enum.GetValues(typeof(EnemyType));
+        private static readonly string[] PaletteGroups = EnemyTypes.Select(type => type.ToString()).Append("Neutral").ToArray();
+        private static readonly int NeutralGroup = EnemyTypes.Length;
 
-        private static readonly Vector2 EnemyTileSize = new Vector2(76f, 84f);
-        private static readonly Vector2 RosterTileSize = new Vector2(76f, 104f);
+        private static readonly Vector2 EnemyTileSize = new Vector2(84f, 114f);
+        private static readonly Vector2 RosterTileSize = new Vector2(84f, 114f);
         private static readonly Vector2 BoardTileSize = new Vector2(156f, 170f);
         private const float TileSpacing = 6f;
+        private const float PortraitInset = 5f;
+        private const int ThumbnailPixels = 160;
+
+        private static readonly int RosterDragHint = "EncounterBuilderRosterDrag".GetHashCode();
 
         private static readonly Color FloorColor = new Color(0.45f, 0.53f, 0.6f);
         private static readonly Color[] HeightColors =
@@ -63,6 +81,7 @@ namespace GridRoguelike.EditorTools
         [SerializeField] private List<int> _forward = new List<int>();
         [SerializeField] private bool _showList = true;
         [SerializeField] private string _listSearch = "";
+        [SerializeField] private string _enemySearch = "";
 
         private const float ListWidth = 250f;
         private const int MaxHistory = 50;
@@ -70,18 +89,34 @@ namespace GridRoguelike.EditorTools
         private Vector2 _scroll;
         private Vector2 _listScroll;
         private SearchField _listSearchField;
+        private SearchField _enemySearchField;
         private int _lastDirtyCount = -1;
+        private int _lastEnemiesDirtyCount = -1;
         private List<(string message, MessageType type)> _checks;
+        private List<EnemiesData> _enemyDatabases = new List<EnemiesData>();
         private List<EnemyInfo> _enemies = new List<EnemyInfo>();
+        private Dictionary<string, EnemyInfo> _enemyLookup = new Dictionary<string, EnemyInfo>();
         private List<BoardMap> _allMaps = new List<BoardMap>();
         private List<string> _allPassives = new List<string>();
         private int _databaseCount;
 
+        private EnemyThumbnails _thumbnails;
+
+        // Dragging a roster tile to reorder the encounter. A script reload restores a window's
+        // private fields too, so these are kept out of that: a reload always ends a drag.
+        private readonly List<Rect> _rosterRects = new List<Rect>();
+        [NonSerialized] private int _pressedRoster = -1;
+        [NonSerialized] private Vector2 _pressPosition;
+        [NonSerialized] private bool _draggingRoster;
+
+        // Same for the styles, so a reload builds every style again, including ones added since.
+        [NonSerialized] private bool _stylesBuilt;
         private GUIStyle _tileNameStyle;
         private GUIStyle _initialsStyle;
         private GUIStyle _badgeStyle;
         private GUIStyle _sectionStyle;
         private GUIStyle _spawnLabelStyle;
+        private GUIStyle _tileButtonStyle;
 
         [MenuItem("Tools/Encounter Builder")]
         public static void OpenFromMenu()
@@ -113,6 +148,8 @@ namespace GridRoguelike.EditorTools
         {
             wantsMouseMove = true;
             _listSearchField = new SearchField();
+            _enemySearchField = new SearchField();
+            _thumbnails = new EnemyThumbnails(ThumbnailPixels);
             LoadCatalog();
             EnsureDatabase();
             Undo.undoRedoPerformed += Repaint;
@@ -121,11 +158,24 @@ namespace GridRoguelike.EditorTools
         private void OnDisable()
         {
             Undo.undoRedoPerformed -= Repaint;
+
+            _thumbnails?.Dispose();
+            _thumbnails = null;
         }
 
-        // Keeps the encounter list current while you edit the database in the inspector.
+        // Keeps the encounter list current while you edit the database in the inspector, and the
+        // enemies current while you edit them in theirs.
         private void OnInspectorUpdate()
         {
+            int enemiesDirtyCount = _enemyDatabases.Where(database => database != null)
+                .Sum(database => EditorUtility.GetDirtyCount(database));
+            if (enemiesDirtyCount != _lastEnemiesDirtyCount)
+            {
+                _lastEnemiesDirtyCount = enemiesDirtyCount;
+                ReadEnemies();
+                Repaint();
+            }
+
             if (_database == null)
                 return;
 
@@ -261,30 +311,11 @@ namespace GridRoguelike.EditorTools
 
         private void LoadCatalog()
         {
-            _enemies = new List<EnemyInfo>();
-            HashSet<string> seen = new HashSet<string>();
-            foreach (string guid in AssetDatabase.FindAssets("t:" + nameof(EnemiesData)))
-            {
-                EnemiesData database = AssetDatabase.LoadAssetAtPath<EnemiesData>(AssetDatabase.GUIDToAssetPath(guid));
-                SerializedProperty entries = database != null ? new SerializedObject(database).FindProperty("enemies") : null;
-                if (entries == null)
-                    continue;
-
-                for (int i = 0; i < entries.arraySize; i++)
-                {
-                    SerializedProperty entry = entries.GetArrayElementAtIndex(i);
-                    string name = entry.FindPropertyRelative("enemyName").stringValue;
-                    if (string.IsNullOrEmpty(name) || !seen.Add(name))
-                        continue;
-
-                    _enemies.Add(new EnemyInfo
-                    {
-                        Name = name,
-                        Type = (EnemyType)entry.FindPropertyRelative("enemyType").intValue,
-                        Icon = entry.FindPropertyRelative("enemyIconPrefab").objectReferenceValue as Sprite
-                    });
-                }
-            }
+            _enemyDatabases = AssetDatabase.FindAssets("t:" + nameof(EnemiesData))
+                .Select(guid => AssetDatabase.LoadAssetAtPath<EnemiesData>(AssetDatabase.GUIDToAssetPath(guid)))
+                .Where(database => database != null)
+                .ToList();
+            ReadEnemies();
 
             _allMaps = AssetDatabase.FindAssets("t:" + nameof(BoardMap))
                 .Select(guid => AssetDatabase.LoadAssetAtPath<BoardMap>(AssetDatabase.GUIDToAssetPath(guid)))
@@ -293,6 +324,46 @@ namespace GridRoguelike.EditorTools
                 .ToList();
 
             _allPassives = PassiveData.Names.OrderBy(name => name).ToList();
+        }
+
+        // Every named enemy in the enemies databases. Where two share a name, the first one found wins.
+        private void ReadEnemies()
+        {
+            _enemies = new List<EnemyInfo>();
+            _enemyLookup = new Dictionary<string, EnemyInfo>();
+            foreach (EnemiesData database in _enemyDatabases)
+            {
+                SerializedProperty entries = database != null ? new SerializedObject(database).FindProperty("enemies") : null;
+                if (entries == null)
+                    continue;
+
+                for (int i = 0; i < entries.arraySize; i++)
+                {
+                    if (entries.GetArrayElementAtIndex(i).boxedValue is not EnemiesData.EnemyEntry entry ||
+                        string.IsNullOrEmpty(entry.enemyName) || _enemyLookup.ContainsKey(entry.enemyName))
+                    {
+                        continue;
+                    }
+
+                    EnemyInfo info = new EnemyInfo
+                    {
+                        Name = entry.enemyName,
+                        Type = entry.enemyType,
+                        Neutral = entry.side == EnemiesData.Side.Neutral,
+                        MaxHealth = entry.maxHealth,
+                        MoveBudget = entry.moveBudget,
+                        Brain = entry.brain,
+                        Rules = EnemyBrainCatalog.RulesIn(entry.brain),
+                        Icon = entry.enemyIconPrefab,
+                        Entry = entry,
+                        Prefab = database.BaseEnemyPrefab,
+                        Database = database
+                    };
+
+                    _enemies.Add(info);
+                    _enemyLookup[info.Name] = info;
+                }
+            }
         }
 
         private void EnsureDatabase()
@@ -370,23 +441,17 @@ namespace GridRoguelike.EditorTools
             EnemyType toughest = EnemyType.Normal;
             foreach (string name in _roster)
             {
-                EnemyInfo? info = FindEnemy(name);
-                if (info.HasValue && info.Value.Type > toughest)
-                    toughest = info.Value.Type;
+                EnemyInfo info = FindEnemy(name);
+                if (info != null && info.Type > toughest)
+                    toughest = info.Type;
             }
 
             return toughest;
         }
 
-        private EnemyInfo? FindEnemy(string name)
+        private EnemyInfo FindEnemy(string name)
         {
-            foreach (EnemyInfo enemy in _enemies)
-            {
-                if (enemy.Name == name)
-                    return enemy;
-            }
-
-            return null;
+            return name != null && _enemyLookup.TryGetValue(name, out EnemyInfo enemy) ? enemy : null;
         }
 
         // ---------- GUI ----------
@@ -413,8 +478,8 @@ namespace GridRoguelike.EditorTools
             EditorGUILayout.BeginVertical();
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
             DrawSection("Enemies", "click to add · right-click to remove one");
-            DrawPalette();
-            DrawSection("Encounter", _roster.Count == 0 ? "empty" : _roster.Count + (_roster.Count == 1 ? " enemy" : " enemies"));
+            DrawEnemies();
+            DrawSection("Encounter", RosterHeadline());
             DrawRoster();
             DrawSection("Settings", null);
             DrawSettings();
@@ -672,7 +737,14 @@ namespace GridRoguelike.EditorTools
 
         // ---------- Enemy palette ----------
 
-        private void DrawPalette()
+        // The main area's width, minus the scrollbar and margins.
+        private float ContentWidth => position.width - 28f - (_showList ? ListWidth + 1f : 0f);
+
+        // The search applied to the enemy tiles, picked up once per layout pass so typing can't
+        // change how many tiles there are between the layout pass and the events that follow it.
+        private string _appliedEnemySearch = "";
+
+        private void DrawEnemies()
         {
             if (_enemies.Count == 0)
             {
@@ -680,17 +752,75 @@ namespace GridRoguelike.EditorTools
                 return;
             }
 
-            List<EnemyInfo> ordered = _enemies.OrderBy(enemy => enemy.Type).ThenBy(enemy => enemy.Name).ToList();
-            DrawTileGrid(ordered.Count, EnemyTileSize, (rect, i) => DrawEnemyTile(rect, ordered[i]));
+            DrawPalette(ContentWidth);
         }
 
-        // Enemies in the encounter light up in their type color with an outline and a count; the
-        // rest are grayed out, so you can see what's in the encounter at a glance.
+        // Enemies grouped like the enemies database: by type, with neutrals on their own.
+        private void DrawPalette(float width)
+        {
+            Rect searchRect = EditorGUILayout.GetControlRect(false, EditorGUIUtility.singleLineHeight);
+            string search = _enemySearchField.OnGUI(searchRect, _enemySearch);
+            if (search != _enemySearch)
+            {
+                _enemySearch = search;
+                Repaint();
+            }
+
+            if (Event.current.type == EventType.Layout)
+                _appliedEnemySearch = _enemySearch;
+
+            List<EnemyInfo> shown = _enemies.Where(enemy => MatchesEnemySearch(enemy, _appliedEnemySearch)).ToList();
+            if (shown.Count == 0)
+            {
+                EditorGUILayout.LabelField("No enemies match \"" + _appliedEnemySearch + "\"", DataInspectorKit.Hint);
+                return;
+            }
+
+            for (int group = 0; group < PaletteGroups.Length; group++)
+            {
+                int groupIndex = group;
+                List<EnemyInfo> inGroup = shown
+                    .Where(enemy => GroupOf(enemy) == groupIndex)
+                    .OrderBy(enemy => enemy.Name, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                if (inGroup.Count == 0)
+                    continue;
+
+                int inEncounter = _roster.Count(name => FindEnemy(name) is EnemyInfo enemy && GroupOf(enemy) == groupIndex);
+                EditorGUILayout.Space(2);
+                DataInspectorKit.DrawGroupHeader(PaletteGroups[group], GroupColor(group),
+                    inGroup.Count + (inEncounter > 0 ? "  ·  " + inEncounter + " in encounter" : ""));
+                EditorGUILayout.Space(4);
+                DrawTileGrid(inGroup.Count, EnemyTileSize, width, (rect, i) => DrawEnemyTile(rect, inGroup[i]));
+            }
+        }
+
+        private static bool MatchesEnemySearch(EnemyInfo enemy, string search)
+        {
+            string[] terms = (search ?? "").Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+            if (terms.Length == 0)
+                return true;
+
+            List<string> haystack = new List<string>
+            {
+                enemy.Name,
+                PaletteGroups[GroupOf(enemy)],
+                enemy.Brain != null ? enemy.Brain.name : null
+            };
+            haystack.AddRange(enemy.Rules.Select(EnemyBrainCatalog.RuleLabel));
+
+            return terms.All(term => haystack.Any(text =>
+                !string.IsNullOrEmpty(text) && text.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0));
+        }
+
+        // Enemies in the encounter light up in their color with an outline and a count; the rest are
+        // dimmed, so you can see what's in the encounter at a glance.
         private void DrawEnemyTile(Rect rect, EnemyInfo enemy)
         {
             Event current = Event.current;
-            bool hovered = rect.Contains(current.mousePosition);
-            Color typeColor = DataInspectorKit.EnemyTypeColor(enemy.Type);
+            bool hovered = GUIUtility.hotControl == 0 && rect.Contains(current.mousePosition);
+
+            Color color = EnemyColor(enemy);
             int inRoster = _roster.Count(name => name == enemy.Name);
             bool included = inRoster > 0;
 
@@ -698,31 +828,27 @@ namespace GridRoguelike.EditorTools
             {
                 if (included)
                 {
-                    EditorGUI.DrawRect(rect, new Color(typeColor.r, typeColor.g, typeColor.b, hovered ? 0.55f : 0.42f));
-                    DrawOutline(rect, typeColor, 2f);
+                    EditorGUI.DrawRect(rect, new Color(color.r, color.g, color.b, hovered ? 0.5f : 0.36f));
+                    DrawOutline(rect, color, 2f);
                 }
                 else
                 {
                     EditorGUI.DrawRect(rect, new Color(0.5f, 0.5f, 0.5f, hovered ? 0.2f : 0.1f));
-                    EditorGUI.DrawRect(new Rect(rect.x, rect.y, rect.width, 3f), Muted(typeColor));
+                    EditorGUI.DrawRect(new Rect(rect.x, rect.y, rect.width, 3f), Muted(color));
                 }
             }
 
-            // Gray out everything but the tile background when the enemy isn't in the encounter.
             Color previousColor = GUI.color;
-            if (!included)
-                GUI.color = new Color(1f, 1f, 1f, hovered ? 0.8f : 0.5f);
+            if (!included && !hovered)
+                GUI.color = new Color(1f, 1f, 1f, 0.7f);
 
-            DrawEnemyFace(new Rect(rect.x + (rect.width - 44f) / 2f, rect.y + 9f, 44f, 44f), enemy.Name, enemy.Icon,
-                included ? typeColor : Muted(typeColor));
-            GUI.Label(new Rect(rect.x + 2f, rect.y + 56f, rect.width - 4f, 16f), enemy.Name, _tileNameStyle);
-            if (enemy.Type != EnemyType.Normal)
-                GUI.Label(new Rect(rect.x + 2f, rect.y + 69f, rect.width - 4f, 12f), enemy.Type.ToString(), EditorStyles.centeredGreyMiniLabel);
-
+            Rect portrait = PortraitRect(rect);
+            DrawPortrait(portrait, enemy, enemy.Name, included ? color : Muted(color));
+            DrawTileCaption(rect, portrait, enemy.Name, TileDetail(enemy));
             GUI.color = previousColor;
 
             if (included)
-                GUI.Label(new Rect(rect.xMax - 26f, rect.y + 5f, 22f, 16f), "×" + inRoster, _badgeStyle);
+                DrawBadge(new Rect(portrait.xMax - 25f, portrait.y + 3f, 22f, 16f), "×" + inRoster);
 
             if (current.type == EventType.MouseDown && hovered)
             {
@@ -750,18 +876,72 @@ namespace GridRoguelike.EditorTools
                 GUI.Label(rect, new GUIContent("", "Click to add " + enemy.Name + ". Right-click to remove one."));
         }
 
-        // The enemy's icon if it has one, otherwise its initials on its type color.
-        private void DrawEnemyFace(Rect rect, string name, Sprite icon, Color typeColor)
+        private static Rect PortraitRect(Rect tile)
         {
-            if (icon != null)
+            float size = tile.width - PortraitInset * 2f;
+            return new Rect(tile.x + PortraitInset, tile.y + PortraitInset, size, size);
+        }
+
+        private void DrawTileCaption(Rect tile, Rect portrait, string title, string detail)
+        {
+            GUI.Label(new Rect(tile.x + 2f, portrait.yMax + 1f, tile.width - 4f, 16f), title, _tileNameStyle);
+            GUI.Label(new Rect(tile.x + 2f, portrait.yMax + 16f, tile.width - 4f, 13f), detail, EditorStyles.centeredGreyMiniLabel);
+        }
+
+        private static string TileDetail(EnemyInfo enemy)
+        {
+            string health = enemy.MaxHealth + " HP";
+            if (enemy.Neutral)
+                return health + " · neutral";
+            return enemy.Brain == null ? health + " · no brain" : health + " · move " + enemy.MoveBudget;
+        }
+
+        // A small dark tag over a portrait, for counts and spawn order.
+        private void DrawBadge(Rect rect, string text)
+        {
+            if (Event.current.type == EventType.Repaint)
+                EditorGUI.DrawRect(rect, new Color(0f, 0f, 0f, 0.65f));
+            GUI.Label(rect, text, _badgeStyle);
+        }
+
+        // The character as the game draws it, else its menu icon, else its initials on its color.
+        private void DrawPortrait(Rect rect, EnemyInfo enemy, string name, Color fallbackColor)
+        {
+            if (Event.current.type != EventType.Repaint)
+                return;
+
+            // Rendered on first sight and kept, so a new enemy costs one render.
+            Texture2D thumbnail = enemy != null ? _thumbnails?.Get(enemy.Prefab, enemy.Entry) : null;
+            if (thumbnail != null)
             {
-                DataInspectorKit.DrawSprite(rect, icon);
+                GUI.DrawTexture(rect, thumbnail, ScaleMode.ScaleToFit);
                 return;
             }
 
-            if (Event.current.type == EventType.Repaint)
-                EditorGUI.DrawRect(rect, typeColor);
+            if (enemy?.Icon != null)
+            {
+                DataInspectorKit.DrawSprite(rect, enemy.Icon);
+                return;
+            }
+
+            EditorGUI.DrawRect(rect, fallbackColor);
             GUI.Label(rect, Initials(name), _initialsStyle);
+        }
+
+        private static int GroupOf(EnemyInfo enemy)
+        {
+            return enemy.Neutral ? NeutralGroup : Math.Max(0, Array.IndexOf(EnemyTypes, enemy.Type));
+        }
+
+        private static Color GroupColor(int group)
+        {
+            return group == NeutralGroup ? DataInspectorKit.NeutralColor : DataInspectorKit.EnemyTypeColor(EnemyTypes[group]);
+        }
+
+        // Its type's color, gray for neutrals, or the problem color for a name no database has.
+        private static Color EnemyColor(EnemyInfo enemy)
+        {
+            return enemy == null ? DataInspectorKit.ProblemColor : GroupColor(GroupOf(enemy));
         }
 
         // The type color pulled most of the way to gray.
@@ -783,10 +963,44 @@ namespace GridRoguelike.EditorTools
             return name.Length > 1 ? name.Substring(0, 1).ToUpperInvariant() + name.Substring(1, 1) : name.ToUpperInvariant();
         }
 
+        // Selects the enemy's database with the enemy unfolded, so its live preview and fields are showing.
+        private static void ShowInDatabase(EnemyInfo enemy)
+        {
+            if (enemy?.Database == null)
+                return;
+
+            SerializedProperty entries = new SerializedObject(enemy.Database).FindProperty("enemies");
+            for (int i = 0; entries != null && i < entries.arraySize; i++)
+            {
+                SerializedProperty element = entries.GetArrayElementAtIndex(i);
+                if (element.FindPropertyRelative("enemyName").stringValue != enemy.Name)
+                    continue;
+
+                element.isExpanded = true;
+                break;
+            }
+
+            Selection.activeObject = enemy.Database;
+            EditorGUIUtility.PingObject(enemy.Database);
+        }
+
         // ---------- Roster ----------
 
+        private string RosterHeadline()
+        {
+            if (_roster.Count == 0)
+                return "empty";
+
+            int health = _roster.Sum(name => FindEnemy(name)?.MaxHealth ?? 0);
+            return _roster.Count + (_roster.Count == 1 ? " enemy" : " enemies") + " · " + health + " HP";
+        }
+
+        // The encounter's enemies in spawn order. Drag one to move it, right-click one for more.
         private void DrawRoster()
         {
+            int controlId = GUIUtility.GetControlID(RosterDragHint, FocusType.Passive);
+            _rosterRects.Clear();
+
             if (_roster.Count == 0)
             {
                 EditorGUILayout.HelpBox("Click enemies above to add them. Order matters on boards that place enemies in order.",
@@ -794,10 +1008,15 @@ namespace GridRoguelike.EditorTools
                 return;
             }
 
-            DrawTileGrid(_roster.Count, RosterTileSize, DrawRosterTile);
+            DrawTileGrid(_roster.Count, RosterTileSize, ContentWidth, DrawRosterTile);
+            HandleRosterMouse(controlId);
+            if (_draggingRoster && Event.current.type == EventType.Repaint)
+                DrawRosterDrag(controlId);
 
             EditorGUILayout.BeginHorizontal();
-            GUILayout.Label(DataInspectorKit.CountNames(_roster), EditorStyles.miniLabel);
+            GUILayout.Label(new GUIContent(RosterStats(),
+                    "Health is before map-depth scaling. Neutrals never take a turn, and enemies without a brain do nothing on theirs."),
+                DataInspectorKit.Hint);
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Clear", EditorStyles.miniButton, GUILayout.ExpandWidth(false)))
             {
@@ -809,45 +1028,253 @@ namespace GridRoguelike.EditorTools
             EditorGUILayout.EndHorizontal();
         }
 
+        private string RosterStats()
+        {
+            List<EnemyInfo> known = _roster.Select(FindEnemy).Where(enemy => enemy != null).ToList();
+            int acting = known.Count(enemy => enemy.Acts);
+            int neutral = known.Count(enemy => enemy.Neutral);
+            int idle = known.Count(enemy => !enemy.Neutral && enemy.Brain == null);
+
+            List<string> parts = new List<string> { "drag to reorder", acting + (acting == 1 ? " takes turns" : " take turns") };
+            if (neutral > 0)
+                parts.Add(neutral + " neutral");
+            if (idle > 0)
+                parts.Add(idle + " without a brain");
+            return string.Join(" · ", parts);
+        }
+
         private void DrawRosterTile(Rect rect, int index)
         {
+            _rosterRects.Add(rect);
             string name = _roster[index];
-            EnemyInfo? info = FindEnemy(name);
-            Color typeColor = info.HasValue ? DataInspectorKit.EnemyTypeColor(info.Value.Type) : DataInspectorKit.ProblemColor;
+            EnemyInfo info = FindEnemy(name);
+            Color color = EnemyColor(info);
+            Event current = Event.current;
+            bool hovered = GUIUtility.hotControl == 0 && rect.Contains(current.mousePosition);
 
-            if (Event.current.type == EventType.Repaint)
+            if (current.type == EventType.Repaint)
             {
-                EditorGUI.DrawRect(rect, new Color(0f, 0f, 0f, 0.1f));
-                EditorGUI.DrawRect(new Rect(rect.x, rect.y, rect.width, 3f), typeColor);
+                EditorGUI.DrawRect(rect, new Color(0f, 0f, 0f, hovered ? 0.18f : 0.1f));
+                EditorGUI.DrawRect(new Rect(rect.x, rect.y, rect.width, 3f), color);
             }
 
-            GUI.Label(new Rect(rect.x + 4f, rect.y + 5f, 24f, 14f), (index + 1).ToString(), EditorStyles.miniBoldLabel);
-            DrawEnemyFace(new Rect(rect.x + (rect.width - 40f) / 2f, rect.y + 10f, 40f, 40f), name,
-                info?.Icon, typeColor);
-            GUI.Label(new Rect(rect.x + 2f, rect.y + 52f, rect.width - 4f, 16f),
-                info.HasValue ? name : name + " (missing)", _tileNameStyle);
+            // The tile being dragged stays put, faded, until it's dropped somewhere else.
+            Color previousColor = GUI.color;
+            if (_draggingRoster && index == _pressedRoster)
+                GUI.color = new Color(1f, 1f, 1f, 0.3f);
 
-            // Move earlier, remove, move later.
-            float buttonWidth = (rect.width - 8f) / 3f;
-            float y = rect.yMax - 22f;
-            using (new EditorGUI.DisabledScope(index == 0))
-            {
-                if (GUI.Button(new Rect(rect.x + 4f, y, buttonWidth, 18f), new GUIContent("<", "Move earlier"), EditorStyles.miniButtonLeft))
-                    MoveRosterEntry(index, index - 1);
-            }
+            Rect portrait = PortraitRect(rect);
+            DrawPortrait(portrait, info, name, color);
+            DrawTileCaption(rect, portrait, info != null ? name : name + " (missing)",
+                info != null ? TileDetail(info) : "not in the database");
+            GUI.color = previousColor;
 
-            if (GUI.Button(new Rect(rect.x + 4f + buttonWidth, y, buttonWidth, 18f), new GUIContent("×", "Remove"), EditorStyles.miniButtonMid))
+            DrawBadge(new Rect(portrait.x + 3f, portrait.y + 3f, 20f, 16f), (index + 1).ToString());
+            if (GUI.Button(new Rect(portrait.xMax - 19f, portrait.y + 3f, 16f, 16f),
+                    new GUIContent("×", "Remove from the encounter"), _tileButtonStyle))
             {
                 _roster.RemoveAt(index);
                 MarkDirty();
                 RestartGUI();
             }
+        }
 
-            using (new EditorGUI.DisabledScope(index == _roster.Count - 1))
+        private void HandleRosterMouse(int controlId)
+        {
+            Event current = Event.current;
+            switch (current.GetTypeForControl(controlId))
             {
-                if (GUI.Button(new Rect(rect.x + 4f + buttonWidth * 2f, y, buttonWidth, 18f), new GUIContent(">", "Move later"), EditorStyles.miniButtonRight))
-                    MoveRosterEntry(index, index + 1);
+                case EventType.MouseDown:
+                {
+                    int index = RosterIndexAt(current.mousePosition);
+                    if (index < 0)
+                        return;
+
+                    if (current.button == 1)
+                    {
+                        ShowRosterMenu(index);
+                        current.Use();
+                        return;
+                    }
+
+                    if (current.button != 0)
+                        return;
+
+                    _pressedRoster = index;
+                    _pressPosition = current.mousePosition;
+                    _draggingRoster = false;
+                    GUIUtility.hotControl = controlId;
+                    current.Use();
+                    return;
+                }
+
+                case EventType.MouseDrag:
+                {
+                    if (GUIUtility.hotControl != controlId)
+                        return;
+
+                    if (!_draggingRoster && (current.mousePosition - _pressPosition).sqrMagnitude > 16f)
+                        _draggingRoster = true;
+
+                    current.Use();
+                    Repaint();
+                    return;
+                }
+
+                case EventType.MouseUp:
+                {
+                    if (GUIUtility.hotControl != controlId)
+                        return;
+
+                    int from = _pressedRoster;
+                    bool dragged = _draggingRoster;
+                    EndRosterDrag();
+                    current.Use();
+                    if (from < 0 || from >= _roster.Count)
+                        return;
+
+                    if (!dragged)
+                        return;
+
+                    int insert = RosterDropIndex(current.mousePosition, out _);
+                    int to = insert > from ? insert - 1 : insert;
+                    if (insert >= 0 && to != from)
+                        MoveRosterEntry(from, to);
+                    return;
+                }
+
+                case EventType.KeyDown:
+                {
+                    if (GUIUtility.hotControl != controlId || current.keyCode != KeyCode.Escape)
+                        return;
+
+                    EndRosterDrag();
+                    current.Use();
+                    Repaint();
+                    return;
+                }
             }
+        }
+
+        private void EndRosterDrag()
+        {
+            GUIUtility.hotControl = 0;
+            _pressedRoster = -1;
+            _draggingRoster = false;
+        }
+
+        // A line where the dragged tile would land, and the tile itself under the mouse.
+        private void DrawRosterDrag(int controlId)
+        {
+            Vector2 mouse = Event.current.mousePosition;
+            if (RosterDropIndex(mouse, out Rect marker) >= 0)
+                EditorGUI.DrawRect(marker, SelectedColor);
+
+            if (_pressedRoster >= 0 && _pressedRoster < _roster.Count)
+            {
+                string name = _roster[_pressedRoster];
+                EnemyInfo info = FindEnemy(name);
+                Color previousColor = GUI.color;
+                GUI.color = new Color(1f, 1f, 1f, 0.85f);
+                DrawPortrait(new Rect(mouse.x - 28f, mouse.y - 28f, 56f, 56f), info, name, EnemyColor(info));
+                GUI.color = previousColor;
+            }
+
+            EditorGUIUtility.AddCursorRect(new Rect(mouse.x - 2000f, mouse.y - 2000f, 4000f, 4000f), MouseCursor.MoveArrow, controlId);
+        }
+
+        private int RosterIndexAt(Vector2 mouse)
+        {
+            for (int i = 0; i < _rosterRects.Count; i++)
+            {
+                if (_rosterRects[i].Contains(mouse))
+                    return i;
+            }
+
+            return -1;
+        }
+
+        // Where a dragged tile would land: before the nearest tile if the mouse is on its left half,
+        // after it if on its right half. marker is the line to draw there.
+        private int RosterDropIndex(Vector2 mouse, out Rect marker)
+        {
+            marker = default;
+            int nearest = -1;
+            float best = float.MaxValue;
+            for (int i = 0; i < _rosterRects.Count; i++)
+            {
+                Rect rect = _rosterRects[i];
+                float dx = Mathf.Max(rect.xMin - mouse.x, 0f, mouse.x - rect.xMax);
+                float dy = Mathf.Max(rect.yMin - mouse.y, 0f, mouse.y - rect.yMax);
+                // Rows count for more than columns, so dropping in a row's gap stays in that row.
+                float distance = dx * dx + dy * dy * 4f;
+                if (distance < best)
+                {
+                    best = distance;
+                    nearest = i;
+                }
+            }
+
+            if (nearest < 0)
+                return -1;
+
+            Rect target = _rosterRects[nearest];
+            bool after = mouse.x >= target.center.x;
+            float x = after ? target.xMax + TileSpacing / 2f : target.xMin - TileSpacing / 2f;
+            marker = new Rect(x - 1.5f, target.y, 3f, target.height);
+            return after ? nearest + 1 : nearest;
+        }
+
+        private void ShowRosterMenu(int index)
+        {
+            string name = _roster[index];
+            EnemyInfo info = FindEnemy(name);
+            int last = _roster.Count - 1;
+            GenericMenu menu = new GenericMenu();
+
+            // The menu runs after this GUI pass, so check the encounter hasn't changed under it.
+            void AddItem(string label, bool enabled, Action change)
+            {
+                if (!enabled)
+                {
+                    menu.AddDisabledItem(new GUIContent(label));
+                    return;
+                }
+
+                menu.AddItem(new GUIContent(label), false, () =>
+                {
+                    if (index >= _roster.Count || _roster[index] != name)
+                        return;
+
+                    change();
+                    MarkDirty();
+                    Repaint();
+                });
+            }
+
+            AddItem("Add another " + name, true, () => _roster.Insert(index + 1, name));
+            AddItem("Remove", true, () => _roster.RemoveAt(index));
+            menu.AddSeparator("");
+            AddItem("Move to front", index > 0, () =>
+            {
+                _roster.RemoveAt(index);
+                _roster.Insert(0, name);
+            });
+            AddItem("Move to back", index < last, () =>
+            {
+                _roster.RemoveAt(index);
+                _roster.Add(name);
+            });
+
+            if (info != null)
+            {
+                menu.AddSeparator("");
+                menu.AddItem(new GUIContent("Inspect " + name), false, () => ShowInDatabase(info));
+                if (info.Brain != null)
+                    menu.AddItem(new GUIContent("Edit brain (" + info.Brain.name + ")"), false, () => EnemyBrainGraphWindow.OpenBrain(info.Brain));
+            }
+
+            menu.ShowAsContext();
         }
 
         private void MoveRosterEntry(int from, int to)
@@ -942,7 +1369,7 @@ namespace GridRoguelike.EditorTools
                 return;
             }
 
-            DrawTileGrid(_allMaps.Count, BoardTileSize, (rect, i) => DrawBoardTile(rect, _allMaps[i]));
+            DrawTileGrid(_allMaps.Count, BoardTileSize, ContentWidth, (rect, i) => DrawBoardTile(rect, _allMaps[i]));
         }
 
         private void DrawBoardTile(Rect rect, BoardMap map)
@@ -1047,9 +1474,9 @@ namespace GridRoguelike.EditorTools
             {
                 Vector2 center = ToScreen(data.enemySpawns[i]);
                 string enemy = data.enemySpawnsInOrder && i < _roster.Count ? _roster[i] : null;
-                EnemyInfo? info = enemy != null ? FindEnemy(enemy) : null;
+                EnemyInfo info = enemy != null ? FindEnemy(enemy) : null;
 
-                Handles.color = info.HasValue ? DataInspectorKit.EnemyTypeColor(info.Value.Type) : OpenSpawnColor;
+                Handles.color = info != null ? EnemyColor(info) : OpenSpawnColor;
                 Handles.DrawAAConvexPolygon(HexCorners(center, radius * 0.7f));
 
                 if (enemy != null && radius >= 6f)
@@ -1146,9 +1573,13 @@ namespace GridRoguelike.EditorTools
             if (_difficultyMin > _difficultyMax)
                 checks.Add(("Difficulty min is above max, so this encounter could never be picked.", MessageType.Error));
 
-            List<string> missing = _roster.Where(name => !FindEnemy(name).HasValue).Distinct().ToList();
+            List<string> missing = _roster.Where(name => FindEnemy(name) == null).Distinct().ToList();
             if (missing.Count > 0)
                 checks.Add(("Not in the enemies database: " + string.Join(", ", missing) + ".", MessageType.Warning));
+
+            if (_roster.Count > 0 && missing.Count == 0 && !_roster.Any(name => FindEnemy(name).Acts))
+                checks.Add(("Nothing here takes a turn: neutrals never do, and enemies without a brain do nothing on theirs.",
+                    MessageType.Warning));
 
             int duplicate = FindDuplicate();
             if (duplicate >= 0)
@@ -1247,13 +1678,11 @@ namespace GridRoguelike.EditorTools
 
         // ---------- Helpers ----------
 
-        // Lays out count tiles of a fixed size, wrapping to the window's width.
-        private void DrawTileGrid(int count, Vector2 tileSize, Action<Rect, int> drawTile)
+        // Lays out count tiles of a fixed size, wrapping to fit width. Layout needs the column count
+        // before it hands out rects, so the caller works out the width from the window's.
+        private static void DrawTileGrid(int count, Vector2 tileSize, float width, Action<Rect, int> drawTile)
         {
-            // Layout needs the column count before it hands out rects, so work it out from the
-            // window's width minus the scrollbar and margins.
-            float available = position.width - 28f - (_showList ? ListWidth + 1f : 0f);
-            int columns = Mathf.Max(1, Mathf.FloorToInt((available + TileSpacing) / (tileSize.x + TileSpacing)));
+            int columns = Mathf.Max(1, Mathf.FloorToInt((width + TileSpacing) / (tileSize.x + TileSpacing)));
 
             for (int start = 0; start < count; start += columns)
             {
@@ -1267,8 +1696,10 @@ namespace GridRoguelike.EditorTools
 
         private void EnsureStyles()
         {
-            if (_tileNameStyle != null)
+            if (_stylesBuilt)
                 return;
+
+            _stylesBuilt = true;
 
             _tileNameStyle = new GUIStyle(EditorStyles.miniBoldLabel)
             {
@@ -1283,7 +1714,16 @@ namespace GridRoguelike.EditorTools
             };
             _badgeStyle = new GUIStyle(EditorStyles.miniBoldLabel)
             {
-                alignment = TextAnchor.MiddleRight
+                alignment = TextAnchor.MiddleCenter,
+                padding = new RectOffset(0, 0, 0, 0),
+                normal = { textColor = Color.white }
+            };
+            _tileButtonStyle = new GUIStyle(EditorStyles.miniButton)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                padding = new RectOffset(0, 0, 0, 1),
+                margin = new RectOffset(0, 0, 0, 0),
+                fixedHeight = 0f
             };
             _sectionStyle = new GUIStyle(EditorStyles.boldLabel)
             {

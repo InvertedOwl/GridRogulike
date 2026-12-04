@@ -185,7 +185,7 @@ public class RunInfo : MonoBehaviour
     {
         Instance = this;
         CurrentEnergy = InitialEnergy;
-        Money = DebugStats.Enabled ? DebugStats.StartingMoney : InitialMoney;
+        Money = DevTools.DeveloperMode.Enabled ? DevTools.DeveloperMode.StartingMoney : InitialMoney;
     }
 
     // Increase money by specified amount

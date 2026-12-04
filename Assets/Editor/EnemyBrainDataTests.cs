@@ -389,6 +389,26 @@ namespace GridRoguelike.EditorTools.Tests
         }
 
         [Test]
+        public void AreaAttackActionHitsEveryPlannedTileAtOnce()
+        {
+            const string selectedVfx = "BloodExplosionSpiky";
+            Vector2Int[] tiles = { new Vector2Int(1, 1), new Vector2Int(1, 2), new Vector2Int(3, 0) };
+            AreaAttackAction action = new AreaAttackAction(1, "basic", null, tiles, 8, selectedVfx);
+
+            List<AbstractCardEvent> events = action.Activate(CardPlayContext.ForEntity(null, previewMode: true));
+
+            Assert.That(action, Is.InstanceOf<AttackAction>());
+            Assert.That(events, Has.Count.EqualTo(tiles.Length));
+            Assert.That(events, Is.All.TypeOf<AttackCardEvent>());
+            List<AttackCardEvent> attacks = events.Cast<AttackCardEvent>().ToList();
+            Assert.That(attacks.Select(attack => attack.position), Is.EqualTo(tiles));
+            Assert.That(attacks.All(attack => attack.usePosition), Is.True);
+            Assert.That(attacks.All(attack => !attack.manual), Is.True);
+            Assert.That(attacks.All(attack => attack.amount == 8), Is.True);
+            Assert.That(attacks.All(attack => attack.hitFxKey == selectedVfx), Is.True);
+        }
+
+        [Test]
         public void AttackActionCarriesOptionalHitVfxIntoEvent()
         {
             const string selectedVfx = "EnergyExplosionYellow";

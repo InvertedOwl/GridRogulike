@@ -15,7 +15,7 @@ public class PauseScreen : MonoBehaviour
     
     public void Update()
     {
-        if (!Input.GetKeyDown(KeyCode.Escape))
+        if (DevTools.DevConsole.BlocksGameKeys || !Input.GetKeyDown(KeyCode.Escape))
             return;
 
         if (AreYouSure.Instance != null && AreYouSure.Instance.IsOpen)

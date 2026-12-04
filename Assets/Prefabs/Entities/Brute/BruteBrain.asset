@@ -18,7 +18,7 @@ MonoBehaviour:
   - guid: 4b7515f9-81fb-4054-98cf-ad7448597a87
     title: Pre Plan
     type: 3
-    editorPosition: {x: -135, y: 240}
+    editorPosition: {x: -135, y: -210}
     rule: {fileID: 0}
     condition: {fileID: 0}
     prePlanOption: 
@@ -27,7 +27,7 @@ MonoBehaviour:
   - guid: a039bd88-de43-46a3-9f2d-dcb6b2ac2035
     title: Plan
     type: 0
-    editorPosition: {x: 60, y: 240}
+    editorPosition: {x: 60, y: 165}
     rule: {fileID: 0}
     condition: {fileID: 0}
     prePlanOption: 
@@ -36,7 +36,7 @@ MonoBehaviour:
   - guid: b5740028-b143-47c6-9f9a-d8fcb4dc7b34
     title: DirectLineAttackRule
     type: 1
-    editorPosition: {x: 495, y: 90}
+    editorPosition: {x: 255, y: 90}
     rule: {fileID: 11400000, guid: 0389dfbdc2284944db491aed59f5a3b2, type: 2}
     condition: {fileID: 0}
     prePlanOption: 
@@ -45,26 +45,80 @@ MonoBehaviour:
   - guid: 1ecf8a16-0686-4b6e-ab7c-7458a60e958d
     title: MoveAlongCurrentDistanceRule
     type: 1
-    editorPosition: {x: 750, y: 105}
+    editorPosition: {x: 510, y: 90}
     rule: {fileID: 11400000, guid: 0e5011d8a145e3e498096e7310cc3250, type: 2}
     condition: {fileID: 0}
-    prePlanOption: 
-    comment: 
-    legacyPrePlanIntent: 0
-  - guid: 7c98a238-6be4-4efc-a851-c28139ca32fe
-    title: HasLineOfSightCondition
-    type: 2
-    editorPosition: {x: 240, y: 240}
-    rule: {fileID: 0}
-    condition: {fileID: 11400000, guid: 005472668ef7c1b4387d719ec0fd8e97, type: 2}
     prePlanOption: 
     comment: 
     legacyPrePlanIntent: 0
   - guid: 6795ba12-2e03-4b4d-9799-6f0276670921
     title: MoveToPreferredDistanceRule
     type: 1
-    editorPosition: {x: 495, y: 300}
+    editorPosition: {x: 510, y: 420}
     rule: {fileID: 11400000, guid: 29b724e4c31182f49bdc88c91db8c64a, type: 2}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: d6b507ec-00c0-4384-85ed-ba9334ee9b84
+    title: CycleCondition
+    type: 2
+    editorPosition: {x: 60, y: -210}
+    rule: {fileID: 0}
+    condition: {fileID: 11400000, guid: 279d5bedb1aa0eb439e7d29a9a8e5b95, type: 2}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: d09371b3-b315-4337-bdfc-add395f192e4
+    title: Preplan
+    type: 4
+    editorPosition: {x: 315, y: -360}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: Move
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: a4fdef7a-062e-4a89-9b8a-aaf175b480b1
+    title: Preplan
+    type: 4
+    editorPosition: {x: 315, y: -240}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: Attack
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 47ce37c6-b0f1-422c-a8e6-088682453589
+    title: Preplan
+    type: 4
+    editorPosition: {x: 315, y: -120}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: Status
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: a22bb10d-5707-479b-9dc0-5a111aa5413c
+    title: TargetDistanceCondition
+    type: 2
+    editorPosition: {x: 255, y: 270}
+    rule: {fileID: 0}
+    condition: {fileID: 11400000, guid: d1e1f389d8709594a849efe7e873f56b, type: 2}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 81a51add-f0d8-459b-a7b9-ba5cf0bc3fce
+    title: MoveAlongCurrentDistanceRule 1
+    type: 1
+    editorPosition: {x: 510, y: 255}
+    rule: {fileID: 11400000, guid: a07f49c9a0cb8bc4f9cb3be9f29900a7, type: 2}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 20a01cfe-f953-4ab5-855c-2b70ee80fc15
+    title: AddCardStatusToTargetRule
+    type: 1
+    editorPosition: {x: 255, y: 540}
+    rule: {fileID: 11400000, guid: b005618dd378b4c49afbfd117904d211, type: 2}
     condition: {fileID: 0}
     prePlanOption: 
     comment: 
@@ -73,12 +127,30 @@ MonoBehaviour:
   - fromNodeGuid: b5740028-b143-47c6-9f9a-d8fcb4dc7b34
     toNodeGuid: 1ecf8a16-0686-4b6e-ab7c-7458a60e958d
     outputName: Out
-  - fromNodeGuid: 7c98a238-6be4-4efc-a851-c28139ca32fe
-    toNodeGuid: b5740028-b143-47c6-9f9a-d8fcb4dc7b34
-    outputName: True
+  - fromNodeGuid: 4b7515f9-81fb-4054-98cf-ad7448597a87
+    toNodeGuid: d6b507ec-00c0-4384-85ed-ba9334ee9b84
+    outputName: Out
+  - fromNodeGuid: d6b507ec-00c0-4384-85ed-ba9334ee9b84
+    toNodeGuid: d09371b3-b315-4337-bdfc-add395f192e4
+    outputName: 1
+  - fromNodeGuid: d6b507ec-00c0-4384-85ed-ba9334ee9b84
+    toNodeGuid: a4fdef7a-062e-4a89-9b8a-aaf175b480b1
+    outputName: 2
+  - fromNodeGuid: d6b507ec-00c0-4384-85ed-ba9334ee9b84
+    toNodeGuid: 47ce37c6-b0f1-422c-a8e6-088682453589
+    outputName: 3
   - fromNodeGuid: a039bd88-de43-46a3-9f2d-dcb6b2ac2035
-    toNodeGuid: 7c98a238-6be4-4efc-a851-c28139ca32fe
-    outputName: None
-  - fromNodeGuid: 7c98a238-6be4-4efc-a851-c28139ca32fe
+    toNodeGuid: a22bb10d-5707-479b-9dc0-5a111aa5413c
+    outputName: Move
+  - fromNodeGuid: a22bb10d-5707-479b-9dc0-5a111aa5413c
     toNodeGuid: 6795ba12-2e03-4b4d-9799-6f0276670921
     outputName: False
+  - fromNodeGuid: a22bb10d-5707-479b-9dc0-5a111aa5413c
+    toNodeGuid: 81a51add-f0d8-459b-a7b9-ba5cf0bc3fce
+    outputName: True
+  - fromNodeGuid: a039bd88-de43-46a3-9f2d-dcb6b2ac2035
+    toNodeGuid: b5740028-b143-47c6-9f9a-d8fcb4dc7b34
+    outputName: Attack
+  - fromNodeGuid: a039bd88-de43-46a3-9f2d-dcb6b2ac2035
+    toNodeGuid: 20a01cfe-f953-4ab5-855c-2b70ee80fc15
+    outputName: Status

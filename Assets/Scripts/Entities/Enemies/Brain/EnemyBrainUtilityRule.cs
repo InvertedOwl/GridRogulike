@@ -90,6 +90,25 @@ namespace Entities.Enemies
                    );
         }
 
+        protected bool TryAddCardStatusToTarget(
+            EnemyTurnContext context,
+            AbstractEntity target,
+            string cardStatusKey,
+            int baseCost,
+            string color)
+        {
+            return context != null &&
+                   target != null &&
+                   TryAddUtilityAction(
+                       context,
+                       new AddCardStatusToNextHandAction(
+                           baseCost,
+                           color,
+                           context.Self,
+                           target,
+                           cardStatusKey));
+        }
+
         protected bool IsTargetInRange(
             EnemyTurnContext context,
             AbstractEntity target,

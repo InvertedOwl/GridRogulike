@@ -90,7 +90,7 @@ MonoBehaviour:
     statusIconsHeight: 1.064
     intentHeight: 1.549
   - enemyName: Ball
-    enemyType: 0
+    enemyType: 2
     side: 0
     enemyIconPrefab: {fileID: 0}
     maxHealth: 50
@@ -119,3 +119,18 @@ MonoBehaviour:
     healthBarHeight: -1.117
     statusIconsHeight: 1.064
     intentHeight: 1.919
+  - enemyName: Block
+    enemyType: 1
+    side: 0
+    enemyIconPrefab: {fileID: -3030794605390870092, guid: b589a0225f1dd3c4c8cfa6d6b628882b, type: 3}
+    maxHealth: 40
+    brain: {fileID: 11400000, guid: c668d38e4673cd54f95d94ae50793148, type: 2}
+    moveBudget: 3
+    skeleton: {fileID: 0}
+    sprite: {fileID: -3030794605390870092, guid: b589a0225f1dd3c4c8cfa6d6b628882b, type: 3}
+    characterOffset: {x: 0, y: 0.3, z: 0.13}
+    characterScale: 0.9
+    turnOrderIcon: {fileID: 0}
+    healthBarHeight: -0.718
+    statusIconsHeight: 1.6
+    intentHeight: 1.657

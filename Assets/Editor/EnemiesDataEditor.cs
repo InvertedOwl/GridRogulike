@@ -21,7 +21,6 @@ namespace GridRoguelike.EditorTools
         private static readonly EnemyType[] EnemyTypes = (EnemyType[])Enum.GetValues(typeof(EnemyType));
         private static readonly string[] GroupNames = EnemyTypes.Select(type => type.ToString()).Append("Neutral").ToArray();
         private static readonly int NeutralGroup = EnemyTypes.Length;
-        private static readonly Color NeutralColor = new Color(0.62f, 0.62f, 0.62f);
         private static readonly Color EmptyThumbnailColor = new Color(0f, 0f, 0f, 0.2f);
 
         private const float RowHeight = 40f;
@@ -44,8 +43,7 @@ namespace GridRoguelike.EditorTools
         private bool _showGuides;
 
         // Row pictures are rendered once per character and kept until the inspector closes.
-        private EnemyPreview _thumbnailRenderer;
-        private readonly Dictionary<string, Texture2D> _thumbnails = new Dictionary<string, Texture2D>();
+        private EnemyThumbnails _thumbnails;
 
         private EnemyRig BasePrefab => serializedObject.FindProperty("baseEnemyPrefab").objectReferenceValue as EnemyRig;
 
@@ -53,6 +51,7 @@ namespace GridRoguelike.EditorTools
         {
             _animate = EditorPrefs.GetBool(AnimatePref, true);
             _showGuides = EditorPrefs.GetBool(GuidesPref, true);
+            _thumbnails = new EnemyThumbnails(ThumbnailPixels);
 
             _encounterDatabases = AssetDatabase.FindAssets("t:" + nameof(EncounterDatabase))
                 .Select(guid => AssetDatabase.LoadAssetAtPath<EncounterDatabase>(AssetDatabase.GUIDToAssetPath(guid)))
@@ -93,15 +92,8 @@ namespace GridRoguelike.EditorTools
                 preview.Dispose();
             _livePreviews.Clear();
 
-            _thumbnailRenderer?.Dispose();
-            _thumbnailRenderer = null;
-
-            foreach (Texture2D thumbnail in _thumbnails.Values)
-            {
-                if (thumbnail != null)
-                    DestroyImmediate(thumbnail);
-            }
-            _thumbnails.Clear();
+            _thumbnails?.Dispose();
+            _thumbnails = null;
         }
 
         public override bool RequiresConstantRepaint()
@@ -186,7 +178,7 @@ namespace GridRoguelike.EditorTools
             if (Event.current.type != EventType.Repaint)
                 return;
 
-            Texture2D thumbnail = GetThumbnail(element);
+            Texture2D thumbnail = _thumbnails?.Get(BasePrefab, element);
             if (thumbnail != null)
             {
                 GUI.DrawTexture(rect, thumbnail, ScaleMode.ScaleToFit);
@@ -197,28 +189,6 @@ namespace GridRoguelike.EditorTools
                 DataInspectorKit.DrawSprite(rect, icon);
             else
                 EditorGUI.DrawRect(rect, EmptyThumbnailColor);
-        }
-
-        private Texture2D GetThumbnail(SerializedProperty element)
-        {
-            UnityEngine.Object look = element.FindPropertyRelative("skeleton").objectReferenceValue;
-            if (look == null)
-                look = element.FindPropertyRelative("sprite").objectReferenceValue;
-            if (look == null || !AssetDatabase.TryGetGUIDAndLocalFileIdentifier(look, out string guid, out long localId))
-                return null;
-
-            string key = guid + "/" + localId;
-            if (_thumbnails.TryGetValue(key, out Texture2D thumbnail))
-                return thumbnail;
-
-            EnemyRig prefab = BasePrefab;
-            if (prefab == null || EditorApplication.isPlayingOrWillChangePlaymode)
-                return null;
-
-            _thumbnailRenderer ??= new EnemyPreview(withUi: false);
-            thumbnail = _thumbnailRenderer.RenderThumbnail(prefab, (EnemiesData.EnemyEntry)element.boxedValue, ThumbnailPixels);
-            _thumbnails[key] = thumbnail;
-            return thumbnail;
         }
 
         // ---------- Unfolded enemy ----------
@@ -435,7 +405,7 @@ namespace GridRoguelike.EditorTools
 
         private static Color GroupColor(int group)
         {
-            return group == NeutralGroup ? NeutralColor : DataInspectorKit.EnemyTypeColor(EnemyTypes[group]);
+            return group == NeutralGroup ? DataInspectorKit.NeutralColor : DataInspectorKit.EnemyTypeColor(EnemyTypes[group]);
         }
 
         // ---------- Encounters ----------

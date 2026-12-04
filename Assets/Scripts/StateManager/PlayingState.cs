@@ -584,7 +584,7 @@ namespace StateManager
             return SpawnBG.instance != null && SpawnBG.instance.IsColorAnimationRunning;
         }
 
-        private bool IsPlayerTurnActive()
+        public bool IsPlayerTurnActive()
         {
             if (_turnOrder.Count == 0 || _currentTurnIndex < 0 || _currentTurnIndex >= _turnOrder.Count)
                 return false;

@@ -3,13 +3,9 @@ using UnityEngine;
 
 namespace Util
 {
+    // Shows this turn's and this battle's stats. Developer mode now lives in DevTools.DeveloperMode.
     public class DebugStats : MonoBehaviour
     {
-        public const bool Enabled = false;
-
-        public const int StartingMoney = 1000;
-        public const float StartingPlayerHealth = 1000f;
-
         public TextMeshProUGUI text;
         public void Update()
         {

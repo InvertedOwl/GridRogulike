@@ -42,6 +42,9 @@ public class SettingsMenu : MonoBehaviour
 
     public void Update()
     {
+        if (DevTools.DevConsole.BlocksGameKeys)
+            return;
+
         if (UnityEngine.Input.GetKeyDown(KeyCode.G))
         {
             debugMenu.SetActive(!debugMenu.activeSelf);

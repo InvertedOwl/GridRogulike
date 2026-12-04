@@ -187,6 +187,23 @@ namespace Entities.Enemies
                     continue;
                 }
 
+                if (action is AreaAttackAction)
+                {
+                    // Every tile lands together, with one wind-up and one pause, instead of a pause per tile.
+                    i++;
+                    bool areaWindupUsed = false;
+                    if (TryExecuteActionWithoutDelay(
+                            action,
+                            state,
+                            suppressRepeatedAttackWindup: true,
+                            ref areaWindupUsed))
+                    {
+                        yield return new WaitForSeconds(GetActionDelay(action));
+                    }
+
+                    continue;
+                }
+
                 i++;
                 yield return ExecuteActionWithDefaultDelay(action, state);
             }

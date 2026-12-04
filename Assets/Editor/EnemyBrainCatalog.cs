@@ -27,6 +27,16 @@ namespace GridRoguelike.EditorTools
         public BrainNodeCategory Category;
     }
 
+    // An enemy that runs a brain, with enough to name it and draw it.
+    internal sealed class BrainUser
+    {
+        public string Name;
+        public EnemiesData.EnemyEntry Entry;
+        public EnemiesData Database;
+
+        public EnemyRig Prefab => Database != null ? Database.BaseEnemyPrefab : null;
+    }
+
     // What the brain editor can offer: every rule and condition class, the assets made from them,
     // every brain, and which enemies run each brain.
     internal static class EnemyBrainCatalog
@@ -123,6 +133,31 @@ namespace GridRoguelike.EditorTools
             }
         }
 
+        // Every rule a brain can pick, each once: attacks first, then moves, utility and the rest,
+        // keeping the brain's order within each.
+        public static List<EnemyBrainRule> RulesIn(EnemyBrainData brain)
+        {
+            if (brain == null || brain.nodes == null)
+                return new List<EnemyBrainRule>();
+
+            return brain.nodes
+                .Where(node => node != null && node.type == EnemyBrainNodeType.Rule && node.rule != null)
+                .Select(node => node.rule)
+                .Distinct()
+                .OrderBy(rule => CategoryOf(rule.GetType()))
+                .ToList();
+        }
+
+        // A rule asset's name as words, without a trailing "Rule": HeavyWideAttack becomes "Heavy Wide Attack".
+        public static string RuleLabel(EnemyBrainRule rule)
+        {
+            if (rule == null)
+                return "";
+
+            string label = ObjectNames.NicifyVariableName(rule.name);
+            return label.EndsWith(" Rule") && label.Length > 5 ? label.Substring(0, label.Length - 5) : label;
+        }
+
         // ---------- Assets ----------
 
         public static List<EnemyBrainData> FindBrains()
@@ -153,27 +188,30 @@ namespace GridRoguelike.EditorTools
             }
         }
 
-        // Enemy names that run each brain, from the enemies database.
-        public static Dictionary<EnemyBrainData, List<string>> FindBrainUsers()
+        public static List<EnemiesData> FindEnemyDatabases()
         {
-            Dictionary<EnemyBrainData, List<string>> users = new Dictionary<EnemyBrainData, List<string>>();
-            foreach (EnemiesData database in FindAssets<EnemiesData>(typeof(EnemiesData)))
+            return FindAssets<EnemiesData>(typeof(EnemiesData)).ToList();
+        }
+
+        // The enemies that run each brain, from the enemies databases (all of them when none are given).
+        public static Dictionary<EnemyBrainData, List<BrainUser>> FindBrainUsers(IEnumerable<EnemiesData> databases = null)
+        {
+            Dictionary<EnemyBrainData, List<BrainUser>> users = new Dictionary<EnemyBrainData, List<BrainUser>>();
+            foreach (EnemiesData database in databases ?? FindEnemyDatabases())
             {
-                SerializedProperty entries = new SerializedObject(database).FindProperty("enemies");
+                SerializedProperty entries = database != null ? new SerializedObject(database).FindProperty("enemies") : null;
                 if (entries == null)
                     continue;
 
                 for (int i = 0; i < entries.arraySize; i++)
                 {
-                    SerializedProperty entry = entries.GetArrayElementAtIndex(i);
-                    string name = entry.FindPropertyRelative("enemyName").stringValue;
-                    if (entry.FindPropertyRelative("brain")?.objectReferenceValue is not EnemyBrainData brain)
+                    if (entries.GetArrayElementAtIndex(i).boxedValue is not EnemiesData.EnemyEntry entry || entry.brain == null)
                         continue;
 
-                    if (!users.TryGetValue(brain, out List<string> names))
-                        users[brain] = names = new List<string>();
-                    if (!names.Contains(name))
-                        names.Add(name);
+                    if (!users.TryGetValue(entry.brain, out List<BrainUser> list))
+                        users[entry.brain] = list = new List<BrainUser>();
+                    if (list.All(user => user.Name != entry.enemyName))
+                        list.Add(new BrainUser { Name = entry.enemyName, Entry = entry, Database = database });
                 }
             }
 

@@ -38,7 +38,16 @@ namespace GridRoguelike.EditorTools
         private Label emptyStateLabel;
 
         private List<EnemyBrainData> brains = new List<EnemyBrainData>();
-        private Dictionary<EnemyBrainData, List<string>> brainUsers = new Dictionary<EnemyBrainData, List<string>>();
+        private Dictionary<EnemyBrainData, List<BrainUser>> brainUsers = new Dictionary<EnemyBrainData, List<BrainUser>>();
+        private List<ScriptableObjects.EnemiesData> enemyDatabases = new List<ScriptableObjects.EnemiesData>();
+        private int lastEnemiesDirtyCount = -1;
+        [NonSerialized] private string lastListedSignature;
+
+        // Portraits of the enemies running each brain, rendered once per character.
+        private const float PortraitSize = 34f;
+        private const float PortraitGap = 4f;
+        private EnemyThumbnails thumbnails;
+        [NonSerialized] private GUIStyle portraitInitialsStyle;
 
         [MenuItem("Tools/Enemy Brain Graph")]
         public static void Open()
@@ -83,6 +92,7 @@ namespace GridRoguelike.EditorTools
             body.style.flexDirection = FlexDirection.Row;
             rootVisualElement.Add(body);
 
+            thumbnails = new EnemyThumbnails(96);
             body.Add(CreateBrainList());
             body.Add(CreateGraphColumn());
 
@@ -91,12 +101,16 @@ namespace GridRoguelike.EditorTools
             EnemyBrainData startBrain = Selection.activeObject as EnemyBrainData ?? currentBrain;
             SetBrain(startBrain);
 
+            // OnEnable also runs in the middle of a script reload, where reading the enemies database
+            // can come back without its enemies' brains; read it again once the editor has settled.
+            EditorApplication.delayCall += RefreshBrainList;
             EditorApplication.projectChanged += RefreshBrainList;
             Undo.undoRedoPerformed += OnUndoRedo;
         }
 
         private void OnDisable()
         {
+            EditorApplication.delayCall -= RefreshBrainList;
             EditorApplication.projectChanged -= RefreshBrainList;
             Undo.undoRedoPerformed -= OnUndoRedo;
 
@@ -104,6 +118,29 @@ namespace GridRoguelike.EditorTools
             rootVisualElement.Clear();
             graphView = null;
             brainDataField = null;
+            brainListScroll = null;
+
+            thumbnails?.Dispose();
+            thumbnails = null;
+        }
+
+        // Picks up enemies, brains and brain assignments changed while the window was in the background.
+        private void OnFocus()
+        {
+            RefreshBrainList();
+        }
+
+        // Keeps "Used by" current while you change which brain an enemy runs in the enemies inspector,
+        // which edits the database without saving it, so projectChanged never hears about it.
+        private void OnInspectorUpdate()
+        {
+            if (EnemiesDirtyCount() != lastEnemiesDirtyCount)
+                ReadBrainUsers();
+        }
+
+        private int EnemiesDirtyCount()
+        {
+            return enemyDatabases.Where(database => database != null).Sum(database => EditorUtility.GetDirtyCount(database));
         }
 
         private void OnSelectionChange()
@@ -267,8 +304,41 @@ namespace GridRoguelike.EditorTools
         private void RefreshBrainList()
         {
             brains = EnemyBrainCatalog.FindBrains();
-            brainUsers = EnemyBrainCatalog.FindBrainUsers();
+            enemyDatabases = EnemyBrainCatalog.FindEnemyDatabases();
+            ReadBrainUsers();
+        }
+
+        // Rebuilds the rows only when what they show changed, since this runs on focus and a rebuild
+        // under a click would swallow it.
+        private void ReadBrainUsers()
+        {
+            brainUsers = EnemyBrainCatalog.FindBrainUsers(enemyDatabases);
+            lastEnemiesDirtyCount = EnemiesDirtyCount();
+
+            string listed = ListedSignature();
+            if (listed == lastListedSignature && brainListScroll != null && brainListScroll.childCount > 0)
+                return;
+
+            lastListedSignature = listed;
             RebuildBrainRows();
+        }
+
+        // Every brain with the names and looks of the enemies running it.
+        private string ListedSignature()
+        {
+            return string.Join("\n", brains.Where(brain => brain != null).Select(brain =>
+            {
+                List<BrainUser> users = brainUsers.TryGetValue(brain, out List<BrainUser> found) ? found : new List<BrainUser>();
+                return brain.name + "#" + (brain.nodes?.Count ?? 0) + ":" +
+                       string.Join(",", users.Select(user => user.Name + "/" + LookName(user)));
+            }));
+        }
+
+        private static string LookName(BrainUser user)
+        {
+            if (user.Entry.skeleton != null)
+                return user.Entry.skeleton.name;
+            return user.Entry.sprite != null ? user.Entry.sprite.name : "";
         }
 
         private void RebuildBrainRows()
@@ -285,8 +355,8 @@ namespace GridRoguelike.EditorTools
                 if (brain == null)
                     continue;
 
-                List<string> users = brainUsers.TryGetValue(brain, out List<string> names) ? names : new List<string>();
-                List<string> haystack = new List<string>(users) { brain.name };
+                List<BrainUser> users = brainUsers.TryGetValue(brain, out List<BrainUser> found) ? found : new List<BrainUser>();
+                List<string> haystack = users.Select(user => user.Name).Append(brain.name).ToList();
                 if (!terms.All(term => haystack.Any(text => text.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)))
                     continue;
 
@@ -302,7 +372,7 @@ namespace GridRoguelike.EditorTools
             }
         }
 
-        private VisualElement CreateBrainRow(EnemyBrainData brain, List<string> users)
+        private VisualElement CreateBrainRow(EnemyBrainData brain, List<BrainUser> users)
         {
             bool selected = brain == currentBrain;
             int rules = brain.nodes?.Count(node => node != null && node.type == EnemyBrainNodeType.Rule) ?? 0;
@@ -321,7 +391,11 @@ namespace GridRoguelike.EditorTools
             Label name = new Label(brain.name);
             name.style.unityFontStyleAndWeight = FontStyle.Bold;
             row.Add(name);
-            row.Add(MutedLabel(users.Count > 0 ? "Used by " + string.Join(", ", users) : "Not used by any enemy"));
+            if (users.Count > 0)
+                row.Add(CreatePortraitStrip(users));
+            row.Add(MutedLabel(users.Count > 0
+                ? "Used by " + string.Join(", ", users.Select(user => user.Name))
+                : "Not used by any enemy"));
             row.Add(MutedLabel(Plural(rules, "rule") + " · " + Plural(conditions, "condition")));
 
             row.RegisterCallback<MouseEnterEvent>(_ =>
@@ -333,6 +407,60 @@ namespace GridRoguelike.EditorTools
                 row.style.backgroundColor = brain == currentBrain ? SelectedRowColor : Color.clear);
             row.RegisterCallback<ClickEvent>(_ => SetBrain(brain));
             return row;
+        }
+
+        // The enemies running a brain, drawn as the game draws them, wrapping to the list's width.
+        // Drawn with IMGUI so the pictures render the same way they do in the enemies inspector.
+        private VisualElement CreatePortraitStrip(List<BrainUser> users)
+        {
+            // The list's width minus the row's padding and the scrollbar.
+            float available = BrainListWidth - 14f - 14f;
+            int perLine = Mathf.Max(1, Mathf.FloorToInt((available + PortraitGap) / (PortraitSize + PortraitGap)));
+            int lines = Mathf.CeilToInt(users.Count / (float)perLine);
+
+            IMGUIContainer strip = new IMGUIContainer(() =>
+            {
+                for (int i = 0; i < users.Count; i++)
+                {
+                    Rect rect = new Rect((i % perLine) * (PortraitSize + PortraitGap), (i / perLine) * (PortraitSize + PortraitGap),
+                        PortraitSize, PortraitSize);
+                    DrawPortrait(rect, users[i]);
+                }
+            });
+            strip.style.height = lines * (PortraitSize + PortraitGap) - PortraitGap;
+            strip.style.marginTop = 3f;
+            strip.style.marginBottom = 2f;
+            return strip;
+        }
+
+        // The character if it has a look, else its initials. Hover for its name and health.
+        private void DrawPortrait(Rect rect, BrainUser user)
+        {
+            Texture2D thumbnail = null;
+            if (Event.current.type == EventType.Repaint)
+            {
+                thumbnail = thumbnails?.Get(user.Prefab, user.Entry);
+                if (thumbnail != null)
+                    GUI.DrawTexture(rect, thumbnail, ScaleMode.ScaleToFit);
+                else
+                    EditorGUI.DrawRect(rect, new Color(0f, 0f, 0f, 0.3f));
+            }
+
+            portraitInitialsStyle ??= new GUIStyle(EditorStyles.miniBoldLabel)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                normal = { textColor = Color.white }
+            };
+
+            string initials = thumbnail == null && Event.current.type == EventType.Repaint ? Initials(user.Name) : "";
+            GUI.Label(rect, new GUIContent(initials, user.Name + " · " + user.Entry.maxHealth + " HP"), portraitInitialsStyle);
+        }
+
+        private static string Initials(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+                return "?";
+            return name.Length > 1 ? name.Substring(0, 1).ToUpperInvariant() + name.Substring(1, 1) : name.ToUpperInvariant();
         }
 
         private void CreateNewBrain()

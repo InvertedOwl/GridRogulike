@@ -33,6 +33,9 @@ namespace Entities.Enemies
             if (action is ShieldFixedEntityAction shieldAction)
                 return shieldAction.target != null && shieldAction.target.Health > 0;
 
+            if (action is AddCardStatusToNextHandAction cardStatusAction)
+                return cardStatusAction.target != null && cardStatusAction.target.Health > 0;
+
             if (action is PlaceBattleTileAction placeBattleTileAction)
             {
                 return state.CanPlaceBattleTile(

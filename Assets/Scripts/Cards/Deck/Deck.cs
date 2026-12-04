@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Cards;
 using Cards.CardList;
+using Cards.CardStatuses;
 using Entities;
 using Grid;
 using StateManager;
@@ -42,6 +43,10 @@ public class Deck : MonoBehaviour
     private bool _hasPlayabilitySignature;
     private int _lastLayoutSignature;
     private int _lastPlayabilitySignature;
+
+    // Card statuses waiting for the next hand to be drawn (an enemy gave them while the hand was discarded).
+    private readonly List<(string statusKey, RandomState random)> _pendingHandCardStatuses = new();
+    private bool _drawingFirstPartOfHand;
 
     public static void ResetStatics()
     {
@@ -91,7 +96,7 @@ public class Deck : MonoBehaviour
             return;
         }
         
-        StartingDecks startingDeck = DebugStats.Enabled ? StartingDecks.developer : StartingDecks.basic;
+        StartingDecks startingDeck = DevTools.DeveloperMode.Enabled ? StartingDecks.developer : StartingDecks.basic;
         foreach (Card startingCard in CardData.GetStarter(startingDeck))
         {
             _draw.Add(CreateCard(startingCard));
@@ -524,6 +529,22 @@ public class Deck : MonoBehaviour
         MarkPlayabilityDirty();
     }
 
+    // Swaps the whole deck for these cards and rebuilds every pile, scrap included. The hand ends up
+    // empty, so draw a new one if it's the player's turn.
+    public void ReplaceCards(IEnumerable<Card> cards)
+    {
+        if (HexClickPlayerController.instance != null)
+            HexClickPlayerController.instance.ClearPendingAttacks();
+
+        _removingPlayed.Clear();
+        _scrap.ForEach(card => { if (card != null) Destroy(card.gameObject); });
+        _scrap.Clear();
+        Cards.Clear();
+        Cards.AddRange(cards);
+        UpdateDeck();
+        PositionHandCards(0);
+    }
+
     public void ResetDeck()
     {
         // IMPORTANT: Scrap does NOT get returned to draw.
@@ -531,7 +552,58 @@ public class Deck : MonoBehaviour
         _draw.AddRange(_discard);
         _hand.Clear();
         _discard.Clear();
+        _pendingHandCardStatuses.Clear();
         MarkHandLayoutDirty();
+        MarkPlayabilityDirty();
+    }
+
+    /// <summary>
+    /// Gives a random card in the next hand drawn the card status, once that hand is in.
+    /// </summary>
+    public void QueueCardStatusForNextHand(string statusKey, RandomState random = null)
+    {
+        if (string.IsNullOrWhiteSpace(statusKey))
+            return;
+
+        _pendingHandCardStatuses.Add((statusKey, random));
+    }
+
+    private void ApplyPendingHandCardStatuses()
+    {
+        if (_pendingHandCardStatuses.Count == 0)
+            return;
+
+        var pending = new List<(string statusKey, RandomState random)>(_pendingHandCardStatuses);
+        _pendingHandCardStatuses.Clear();
+
+        // SetCardStatus lands a frame later, so track the cards given one here to spread them out.
+        HashSet<CardMonobehaviour> given = new HashSet<CardMonobehaviour>();
+        foreach ((string statusKey, RandomState random) in pending)
+        {
+            List<CardMonobehaviour> candidates = _hand
+                .Where(card => card != null && !card.onlyDisplay && card.cardStatusDatabase != null)
+                .ToList();
+            if (candidates.Count == 0)
+                break;
+
+            List<CardMonobehaviour> fresh = candidates.Where(card => !given.Contains(card)).ToList();
+            if (fresh.Count > 0)
+                candidates = fresh;
+
+            RandomState roll = random ?? RunInfo.NewRandom("pendinghandcardstatus");
+            CardMonobehaviour target = candidates[roll.Next(0, candidates.Count)];
+
+            CardStatusDatabase.CardStatus status = target.cardStatusDatabase.Get(statusKey);
+            if (status == null)
+            {
+                Debug.LogWarning("Card status not found: " + statusKey);
+                continue;
+            }
+
+            target.SetCardStatus(status);
+            given.Add(target);
+        }
+
         MarkPlayabilityDirty();
     }
 
@@ -649,7 +721,10 @@ public class Deck : MonoBehaviour
         if (_draw.Count < numToDraw)
         {
             int partHand = _draw.Count;
+            // The rest of the hand arrives after the shuffle, so hold pending card statuses until then.
+            _drawingFirstPartOfHand = true;
             FullDrawHand(partHand);
+            _drawingFirstPartOfHand = false;
 
             foreach (CardMonobehaviour card in _discard)
             {
@@ -681,6 +756,9 @@ public class Deck : MonoBehaviour
             drawnCard.transform.SetSiblingIndex(i);
             drawnCard.siblingIndex = i;
         }
+
+        if (!_drawingFirstPartOfHand)
+            ApplyPendingHandCardStatuses();
 
         MarkHandLayoutDirty();
         MarkPlayabilityDirty();
