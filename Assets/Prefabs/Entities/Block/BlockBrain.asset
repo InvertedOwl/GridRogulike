@@ -100,7 +100,7 @@ MonoBehaviour:
     title: RadiusAttackRule
     type: 1
     editorPosition: {x: 345, y: 570}
-    rule: {fileID: 0}
+    rule: {fileID: 11400000, guid: fe978a2b7e9d6a846bfde783db2efd48, type: 2}
     condition: {fileID: 0}
     prePlanOption: 
     comment: 
