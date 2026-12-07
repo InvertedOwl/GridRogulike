@@ -18,7 +18,7 @@ MonoBehaviour:
   - guid: bcabb414-f0b6-4f6d-b9c8-bbd91528faa5
     title: Pre Plan
     type: 3
-    editorPosition: {x: -945, y: 135}
+    editorPosition: {x: -960, y: 90}
     rule: {fileID: 0}
     condition: {fileID: 0}
     prePlanOption: 
@@ -45,18 +45,9 @@ MonoBehaviour:
   - guid: 004ba7cf-face-452e-b1f1-151ce20f8109
     title: WideMeleeAttackRule
     type: 1
-    editorPosition: {x: 480, y: -45}
+    editorPosition: {x: -45, y: -105}
     rule: {fileID: 11400000, guid: 8f23669a3efa2c34785d091aa79f430b, type: 2}
     condition: {fileID: 0}
-    prePlanOption: 
-    comment: 
-    legacyPrePlanIntent: 0
-  - guid: 3085b479-fbb8-496f-83a8-5b9ef42fd8d9
-    title: TargetDistanceCondition
-    type: 2
-    editorPosition: {x: -780, y: 135}
-    rule: {fileID: 0}
-    condition: {fileID: 11400000, guid: 51a978b4a6b9e01459579557755bec1c, type: 2}
     prePlanOption: 
     comment: 
     legacyPrePlanIntent: 0
@@ -78,24 +69,6 @@ MonoBehaviour:
     prePlanOption: Moving
     comment: 
     legacyPrePlanIntent: 0
-  - guid: a6e0571a-e016-4f55-bc28-35c5cf7a8eef
-    title: CloseTargetDistance
-    type: 2
-    editorPosition: {x: -30, y: -45}
-    rule: {fileID: 0}
-    condition: {fileID: 11400000, guid: 782a7ec421b717d4793bf81036cbddc6, type: 2}
-    prePlanOption: 
-    comment: 
-    legacyPrePlanIntent: 0
-  - guid: af8736f1-8510-44bb-8b13-e8c79d81fab1
-    title: SmallMoveToPlayer
-    type: 1
-    editorPosition: {x: 225, y: 45}
-    rule: {fileID: 11400000, guid: ec3b3099c4c9b6a4781523e2ec8afe77, type: 2}
-    condition: {fileID: 0}
-    prePlanOption: 
-    comment: 
-    legacyPrePlanIntent: 0
   - guid: 3c071226-3242-4b3f-a886-3b7a56ff1a80
     title: ShieldSelfRule
     type: 1
@@ -108,7 +81,7 @@ MonoBehaviour:
   - guid: d59f613d-000d-4e5e-9ed1-21b0054bf68e
     title: CycleCondition
     type: 2
-    editorPosition: {x: 720, y: -45}
+    editorPosition: {x: 210, y: 15}
     rule: {fileID: 0}
     condition: {fileID: 11400000, guid: 5a438a0067f094e43b3535bc2eea701a, type: 2}
     prePlanOption: 
@@ -117,25 +90,16 @@ MonoBehaviour:
   - guid: b0f9713d-e29b-4b28-8626-e5c7237a9e9f
     title: ApplyStatusToSelfRule
     type: 1
-    editorPosition: {x: 975, y: -120}
+    editorPosition: {x: 480, y: -60}
     rule: {fileID: 11400000, guid: 375156f04ce58e84c9454d9b98707375, type: 2}
     condition: {fileID: 0}
     prePlanOption: 
     comment: 
     legacyPrePlanIntent: 0
-  - guid: 95403907-e717-4fb9-8e92-dbd2b6788fcd
-    title: Comment
-    type: 5
-    editorPosition: {x: -15, y: -240}
-    rule: {fileID: 0}
-    condition: {fileID: 0}
-    prePlanOption: 
-    comment: "Move to player if not close enough \nto attack before attack"
-    legacyPrePlanIntent: 0
   - guid: 8dcf0f7f-5aa9-49b5-b9fa-9a19d472501b
     title: Comment
     type: 5
-    editorPosition: {x: 600, y: -225}
+    editorPosition: {x: 165, y: -240}
     rule: {fileID: 0}
     condition: {fileID: 0}
     prePlanOption: 
@@ -144,28 +108,22 @@ MonoBehaviour:
   - guid: b4645afd-b146-46e6-9938-5b294d17ddbe
     title: MoveAlongCurrentDistanceRule
     type: 1
-    editorPosition: {x: 975, y: 135}
+    editorPosition: {x: 480, y: 195}
     rule: {fileID: 11400000, guid: 21e9f460dcd63de48a3489dbb110c375, type: 2}
     condition: {fileID: 0}
     prePlanOption: 
     comment: 
     legacyPrePlanIntent: 0
+  - guid: 7c6f4e0a-1cf3-48ac-ba4d-552883ccaa32
+    title: CycleCondition 1
+    type: 2
+    editorPosition: {x: -780, y: 90}
+    rule: {fileID: 0}
+    condition: {fileID: 11400000, guid: 59c0078d19e0b564f81fde36a55351e0, type: 2}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
   connections:
-  - fromNodeGuid: bcabb414-f0b6-4f6d-b9c8-bbd91528faa5
-    toNodeGuid: 3085b479-fbb8-496f-83a8-5b9ef42fd8d9
-    outputName: Out
-  - fromNodeGuid: 3085b479-fbb8-496f-83a8-5b9ef42fd8d9
-    toNodeGuid: d633ed1c-3e2e-49cc-a796-30b30e617e8d
-    outputName: True
-  - fromNodeGuid: 3085b479-fbb8-496f-83a8-5b9ef42fd8d9
-    toNodeGuid: d00251ba-9341-4fb9-9090-86c3f4298b7b
-    outputName: False
-  - fromNodeGuid: 2ab17ad0-0ade-4f73-9606-22902399cf26
-    toNodeGuid: a6e0571a-e016-4f55-bc28-35c5cf7a8eef
-    outputName: Attacking
-  - fromNodeGuid: a6e0571a-e016-4f55-bc28-35c5cf7a8eef
-    toNodeGuid: af8736f1-8510-44bb-8b13-e8c79d81fab1
-    outputName: False
   - fromNodeGuid: 2ab17ad0-0ade-4f73-9606-22902399cf26
     toNodeGuid: 3c071226-3242-4b3f-a886-3b7a56ff1a80
     outputName: Moving
@@ -178,12 +136,18 @@ MonoBehaviour:
   - fromNodeGuid: 004ba7cf-face-452e-b1f1-151ce20f8109
     toNodeGuid: d59f613d-000d-4e5e-9ed1-21b0054bf68e
     outputName: Out
-  - fromNodeGuid: a6e0571a-e016-4f55-bc28-35c5cf7a8eef
-    toNodeGuid: 004ba7cf-face-452e-b1f1-151ce20f8109
-    outputName: True
-  - fromNodeGuid: af8736f1-8510-44bb-8b13-e8c79d81fab1
-    toNodeGuid: 004ba7cf-face-452e-b1f1-151ce20f8109
-    outputName: Out
   - fromNodeGuid: d59f613d-000d-4e5e-9ed1-21b0054bf68e
     toNodeGuid: b4645afd-b146-46e6-9938-5b294d17ddbe
+    outputName: 2
+  - fromNodeGuid: bcabb414-f0b6-4f6d-b9c8-bbd91528faa5
+    toNodeGuid: 7c6f4e0a-1cf3-48ac-ba4d-552883ccaa32
+    outputName: Out
+  - fromNodeGuid: 2ab17ad0-0ade-4f73-9606-22902399cf26
+    toNodeGuid: 004ba7cf-face-452e-b1f1-151ce20f8109
+    outputName: Attacking
+  - fromNodeGuid: 7c6f4e0a-1cf3-48ac-ba4d-552883ccaa32
+    toNodeGuid: d633ed1c-3e2e-49cc-a796-30b30e617e8d
+    outputName: 1
+  - fromNodeGuid: 7c6f4e0a-1cf3-48ac-ba4d-552883ccaa32
+    toNodeGuid: d00251ba-9341-4fb9-9090-86c3f4298b7b
     outputName: 2

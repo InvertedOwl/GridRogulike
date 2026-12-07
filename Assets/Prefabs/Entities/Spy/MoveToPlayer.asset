@@ -12,7 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3a3dc1961b4f4e3ba3f02ff3d8ffec23, type: 3}
   m_Name: MoveToPlayer
   m_EditorClassIdentifier: Assembly-CSharp::Entities.Enemies.MoveTowardTargetRule
-  afterSuccessfulPlan: 0
   targetSelector: 0
   stopDistance: 1
-  maxMoves: 3
+  maxMoves: 10

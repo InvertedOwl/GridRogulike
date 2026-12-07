@@ -18,9 +18,9 @@ MonoBehaviour:
     enemyType: 0
     side: 0
     enemyIconPrefab: {fileID: 0}
-    maxHealth: 22
+    maxHealth: 13
     brain: {fileID: 11400000, guid: 63b23b316ac2c774bbdc7473872ea2f9, type: 2}
-    moveBudget: 3
+    moveBudget: 5
     skeleton: {fileID: 11400000, guid: d04a448df87e4bb498a9978d9fb0e451, type: 2}
     sprite: {fileID: 0}
     characterOffset: {x: 0, y: 0.0968728, z: 0.13}
@@ -33,7 +33,7 @@ MonoBehaviour:
     enemyType: 0
     side: 0
     enemyIconPrefab: {fileID: 0}
-    maxHealth: 26
+    maxHealth: 13
     brain: {fileID: 11400000, guid: 5ed79507416e0ed41a55140cb755487d, type: 2}
     moveBudget: 5
     skeleton: {fileID: 11400000, guid: 1aef03007b5d3b147aa922e63fadbc33, type: 2}
@@ -48,9 +48,9 @@ MonoBehaviour:
     enemyType: 0
     side: 0
     enemyIconPrefab: {fileID: 0}
-    maxHealth: 19
+    maxHealth: 9
     brain: {fileID: 11400000, guid: 57799d452cc82c249bb77699ce8883a3, type: 2}
-    moveBudget: 3
+    moveBudget: 5
     skeleton: {fileID: 11400000, guid: fb9318e740c0f9948af33a734402991b, type: 2}
     sprite: {fileID: 0}
     characterOffset: {x: 0, y: 0.2084243, z: 0.13}
@@ -63,9 +63,9 @@ MonoBehaviour:
     enemyType: 0
     side: 0
     enemyIconPrefab: {fileID: 0}
-    maxHealth: 22
+    maxHealth: 11
     brain: {fileID: 11400000, guid: 361332e5b5597444db4fc46c6929ed42, type: 2}
-    moveBudget: 4
+    moveBudget: 5
     skeleton: {fileID: 11400000, guid: 132b7ce038ec8134fa9ed3a79d26bb6d, type: 2}
     sprite: {fileID: 0}
     characterOffset: {x: 0, y: 0.0863175, z: 0.14}
@@ -78,9 +78,9 @@ MonoBehaviour:
     enemyType: 1
     side: 0
     enemyIconPrefab: {fileID: 0}
-    maxHealth: 40
+    maxHealth: 30
     brain: {fileID: 11400000, guid: 15b4451feaf09a34a91a4dae0f171cec, type: 2}
-    moveBudget: 3
+    moveBudget: 5
     skeleton: {fileID: 11400000, guid: 41ff37eca747a6f4bb5e5221336121cb, type: 2}
     sprite: {fileID: 0}
     characterOffset: {x: 0.009, y: 0.153944, z: 0.13}
@@ -123,9 +123,9 @@ MonoBehaviour:
     enemyType: 1
     side: 0
     enemyIconPrefab: {fileID: -3030794605390870092, guid: b589a0225f1dd3c4c8cfa6d6b628882b, type: 3}
-    maxHealth: 40
+    maxHealth: 35
     brain: {fileID: 11400000, guid: c668d38e4673cd54f95d94ae50793148, type: 2}
-    moveBudget: 3
+    moveBudget: 5
     skeleton: {fileID: 0}
     sprite: {fileID: -3030794605390870092, guid: b589a0225f1dd3c4c8cfa6d6b628882b, type: 3}
     characterOffset: {x: 0, y: 0.3, z: 0.13}

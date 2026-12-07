@@ -44,7 +44,7 @@ namespace Entities
             playingState.TriggerPlayerTileStart(positionRowCol, this);
 
             // Gain movement at start of turn
-            int stepsToGain = 2;
+            int stepsToGain = 3;
             if (DeveloperMode.Enabled)
             {
                 stepsToGain = DeveloperMode.StepsPerTurn;

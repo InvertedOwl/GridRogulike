@@ -17,7 +17,11 @@ MonoBehaviour:
     DifficultyMax: 2
     enemies:
     - Spy
-    - Sector
+    - Spy
+    - Snake
+    - Flyer
+    - Flyer
+    - Snake
     environmentPassives: []
     EncounterType: 0
     PerlinNoiseSeed: 0
@@ -29,9 +33,11 @@ MonoBehaviour:
   - DifficultyMin: 0
     DifficultyMax: 2
     enemies:
-    - Sector
     - Snake
     - Flyer
+    - Flyer
+    - Snake
+    - Sector
     environmentPassives: []
     EncounterType: 0
     PerlinNoiseSeed: 0
@@ -45,7 +51,9 @@ MonoBehaviour:
     enemies:
     - Brute
     - Flyer
+    - Flyer
     - Snake
+    - Sector
     environmentPassives: []
     EncounterType: 1
     PerlinNoiseSeed: 0
@@ -57,6 +65,8 @@ MonoBehaviour:
     DifficultyMax: 2
     enemies:
     - Block
+    - Flyer
+    - Flyer
     - Flyer
     environmentPassives: []
     EncounterType: 1

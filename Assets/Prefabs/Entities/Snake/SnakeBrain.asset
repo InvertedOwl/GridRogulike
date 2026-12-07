@@ -18,7 +18,7 @@ MonoBehaviour:
   - guid: 91efca0c-8a5c-4741-b29e-4c0962b48da9
     title: Pre Plan
     type: 3
-    editorPosition: {x: -915, y: 105}
+    editorPosition: {x: -660, y: 30}
     rule: {fileID: 0}
     condition: {fileID: 0}
     prePlanOption: 
@@ -30,15 +30,6 @@ MonoBehaviour:
     editorPosition: {x: 120, y: 90}
     rule: {fileID: 0}
     condition: {fileID: 0}
-    prePlanOption: 
-    comment: 
-    legacyPrePlanIntent: 0
-  - guid: eeb073c3-d6a6-4a52-8346-989c98f3a3af
-    title: TargetDistanceCondition
-    type: 2
-    editorPosition: {x: -735, y: 90}
-    rule: {fileID: 0}
-    condition: {fileID: 11400000, guid: 8c23256b3c94539479d0820ae1496866, type: 2}
     prePlanOption: 
     comment: 
     legacyPrePlanIntent: 0
@@ -78,15 +69,6 @@ MonoBehaviour:
     prePlanOption: Moving
     comment: 
     legacyPrePlanIntent: 0
-  - guid: bf47382d-5ed9-4237-9e8e-84c233579f3f
-    title: HasLineOfSightCondition
-    type: 2
-    editorPosition: {x: -480, y: -45}
-    rule: {fileID: 0}
-    condition: {fileID: 11400000, guid: 0e1cbad95d6595c488ddd20f99442434, type: 2}
-    prePlanOption: 
-    comment: 
-    legacyPrePlanIntent: 0
   - guid: 3b7d4387-3a4f-48cb-bfab-f11cb473c8c9
     title: LongLineOfSight
     type: 2
@@ -123,22 +105,16 @@ MonoBehaviour:
     prePlanOption: 
     comment: 
     legacyPrePlanIntent: 0
+  - guid: 1cb0c1a0-32a9-4269-af93-2f384ec313be
+    title: CycleCondition
+    type: 2
+    editorPosition: {x: -465, y: 30}
+    rule: {fileID: 0}
+    condition: {fileID: 11400000, guid: 93ba61a1e713e2a418277f08554e171f, type: 2}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
   connections:
-  - fromNodeGuid: 91efca0c-8a5c-4741-b29e-4c0962b48da9
-    toNodeGuid: eeb073c3-d6a6-4a52-8346-989c98f3a3af
-    outputName: Out
-  - fromNodeGuid: eeb073c3-d6a6-4a52-8346-989c98f3a3af
-    toNodeGuid: 09f84ffa-0563-408a-b10b-1d0979d8cb0d
-    outputName: False
-  - fromNodeGuid: eeb073c3-d6a6-4a52-8346-989c98f3a3af
-    toNodeGuid: bf47382d-5ed9-4237-9e8e-84c233579f3f
-    outputName: True
-  - fromNodeGuid: bf47382d-5ed9-4237-9e8e-84c233579f3f
-    toNodeGuid: a8726362-a3dc-4a49-b0ba-436ebe5a3f0b
-    outputName: True
-  - fromNodeGuid: bf47382d-5ed9-4237-9e8e-84c233579f3f
-    toNodeGuid: 09f84ffa-0563-408a-b10b-1d0979d8cb0d
-    outputName: False
   - fromNodeGuid: 861ed858-37c1-4d7a-8027-5bbb89351e40
     toNodeGuid: 3b7d4387-3a4f-48cb-bfab-f11cb473c8c9
     outputName: Moving
@@ -157,3 +133,12 @@ MonoBehaviour:
   - fromNodeGuid: 93af0192-e7b9-42a1-94f2-b63dea5cd4f6
     toNodeGuid: 1354460c-6a18-44de-bad9-55ff4bb85f64
     outputName: Out
+  - fromNodeGuid: 91efca0c-8a5c-4741-b29e-4c0962b48da9
+    toNodeGuid: 1cb0c1a0-32a9-4269-af93-2f384ec313be
+    outputName: Out
+  - fromNodeGuid: 1cb0c1a0-32a9-4269-af93-2f384ec313be
+    toNodeGuid: a8726362-a3dc-4a49-b0ba-436ebe5a3f0b
+    outputName: 2
+  - fromNodeGuid: 1cb0c1a0-32a9-4269-af93-2f384ec313be
+    toNodeGuid: 09f84ffa-0563-408a-b10b-1d0979d8cb0d
+    outputName: 1

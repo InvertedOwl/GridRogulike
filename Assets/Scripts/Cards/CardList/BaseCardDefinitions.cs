@@ -63,16 +63,6 @@ namespace Cards.CardList
         public override List<AbstractAction> BuildActions() =>
             Actions(new AttackAction(1, "basic", null, 6, "EnergyExplosionYellow"));
     }
-    [CardDefinition("Lance")]
-    public sealed class Lance : CardDefinition
-    {
-        public override string DisplayName => "Traceroute";
-        public override Rarity Rarity => Rarity.Common;
-        public override CardSet CardSet => CardSet.Base;
-        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 2);
-        public override bool CanShowInShop => true;
-        public override List<AbstractAction> BuildActions() => Actions(new AttackAction(1, "basic", null, 5));
-    }
     [CardDefinition("Finishing Blow")]
     public sealed class FinishingBlow : CardDefinition
     {
@@ -85,68 +75,16 @@ namespace Cards.CardList
             new AttackAction(1, "basic", null, 15),
             new ScrapCurrentCardAction(0, "basic", null));
     }
-    [CardDefinition("Crush")]
-    public sealed class Crush : CardDefinition
-    {
-        public override string DisplayName => "Blue Screen";
-        public override Rarity Rarity => Rarity.Rare;
-        public override CardSet CardSet => CardSet.Base;
-        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
-        public override bool CanShowInShop => true;
 
-        public override List<AbstractAction> BuildActions() => Actions(
-            new AttackAction(4, "basic", null, 24));
-    }
 
     // -- Conditional offense --
-    // Common
-    [CardDefinition("Planted")]
-    public sealed class Planted : CardDefinition
-    {
-        public override string DisplayName => "Localhost";
-        public override Rarity Rarity => Rarity.Common;
-        public override CardSet CardSet => CardSet.Base;
-        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
-        public override bool CanShowInShop => false;
-        public override List<AbstractAction> BuildActions() => Actions(
-            new AttackAction(1, "basic", null, 5),
-            new AttackIfNotMovedAction(0, "basic", null, 5)
-            );
-    }
-    [CardDefinition("Remote Access")]
-    [StartingDeck(StartingDecks.basic, 1)]
-    public sealed class RemoteAccess : CardDefinition
-    {
-        public override string DisplayName => "Remote Access";
-        public override Rarity Rarity => Rarity.Common;
-        public override CardSet CardSet => CardSet.Base;
-        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 2);
-        public override bool CanShowInShop => false;
-        public override List<AbstractAction> BuildActions() => Actions(
-            new AttackAction(1, "basic", null, 4),
-            new AttackIfNotAdjacentAction(0, "basic", null, 6)
-            );
-    }
+    
     // Uncommon
-    [CardDefinition("Swift")]
-    public sealed class Swift : CardDefinition
-    {
-        public override string DisplayName => "Swift";
-        public override Rarity Rarity => Rarity.Uncommon;
-        public override CardSet CardSet => CardSet.Base;
-        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
-        public override bool CanShowInShop => true;
-        public override List<AbstractAction> BuildActions() => Actions(
-            new AttackAction(1, "basic", null, 4),
-            new AttackFromSteps(0, "basic", null)
-        );
-    }
-    // Rare
     [CardDefinition("Surrounded")]
     public sealed class Surrounded : CardDefinition
     {
         public override string DisplayName => "Overload";
-        public override Rarity Rarity => Rarity.Rare;
+        public override Rarity Rarity => Rarity.Uncommon;
         public override CardSet CardSet => CardSet.Base;
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
         public override bool CanShowInShop => true;
@@ -172,12 +110,12 @@ namespace Cards.CardList
     }
 
     // -- Player Displacement --
-    // Common
+    // Uncommon
     [CardDefinition("Force")]
     public sealed class Force : CardDefinition
     {
         public override string DisplayName => "Backspace";
-        public override Rarity Rarity => Rarity.Common;
+        public override Rarity Rarity => Rarity.Uncommon;
         public override CardSet CardSet => CardSet.Base;
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
         public override bool CanShowInShop => true;
@@ -256,34 +194,6 @@ namespace Cards.CardList
         public override List<AbstractAction> BuildActions() => Actions(
             new ShieldAction(1, "basic", null, 5),
             new ShieldIfDoneDamageAction(0, "basic", null, 8, 10)
-        );
-    }
-    
-    // -- Conversion --
-    // Uncommon
-    [CardDefinition("Dropped")]
-    public sealed class Dropped : CardDefinition
-    {
-        public override string DisplayName => "Core Dump";
-        public override Rarity Rarity => Rarity.Uncommon;
-        public override CardSet CardSet => CardSet.Base;
-        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
-        public override bool CanShowInShop => true;
-        public override List<AbstractAction> BuildActions() => Actions(
-            new ShieldDetonationAction(1, "basic", null)
-        );
-    }
-    // Rare
-    [CardDefinition("Quick Footed")]
-    public sealed class QuickFooted : CardDefinition
-    {
-        public override string DisplayName => "Uptime";
-        public override Rarity Rarity => Rarity.Rare;
-        public override CardSet CardSet => CardSet.Base;
-        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
-        public override bool CanShowInShop => true;
-        public override List<AbstractAction> BuildActions() => Actions(
-            new AttackFromTilesMovedThisCombatAction(2, "basic", null)
         );
     }
     

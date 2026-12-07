@@ -13,8 +13,9 @@ MonoBehaviour:
   m_Name: RushLineAttackRule
   m_EditorClassIdentifier: Assembly-CSharp::Entities.Enemies.RushLineAttackRule
   alwaysPlan: 1
+  hitVfx: SmallExplosionFire
   targetSelector: 0
-  damage: 10
+  damage: 7
   range: 5
   baseCost: 0
   color: basic

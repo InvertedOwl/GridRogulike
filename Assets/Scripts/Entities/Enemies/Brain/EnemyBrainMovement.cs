@@ -6,6 +6,9 @@ namespace Entities.Enemies
 {
     public static class EnemyBrainMovement
     {
+        // Walks toward the nearest open tile that sits exactly preferredDistance tiles from the
+        // target along one of the six straight hex lines. Falls back to plain walking distance
+        // when no such tile can be reached, so the enemy still repositions instead of freezing.
         public static bool TryMoveToPreferredDistance(
             EnemyTurnContext context,
             AbstractEntity target,
@@ -15,9 +18,42 @@ namespace Entities.Enemies
             if (!CanMove(context, target))
                 return false;
 
+            preferredDistance = Mathf.Max(1, preferredDistance);
+            Dictionary<Vector2Int, int> goalMap = BuildStraightLineGoalMap(context, target, preferredDistance);
+            if (!TryGetDistance(goalMap, context.SimulatedPosition, out _))
+                return TryMoveToPreferredWalkingDistance(context, target, preferredDistance, maxMoves);
+
             int movesAdded = 0;
             int movesAllowed = GetMovesAllowed(context, maxMoves);
-            preferredDistance = Mathf.Max(0, preferredDistance);
+
+            for (int i = 0; i < movesAllowed; i++)
+            {
+                if (!TryGetDistance(goalMap, context.SimulatedPosition, out int currentGoalDistance) ||
+                    currentGoalDistance == 0)
+                {
+                    break;
+                }
+
+                if (!TryFindBestTowardMove(context, goalMap, currentGoalDistance, out string bestDirection))
+                    break;
+
+                if (!context.TryAddMove(bestDirection))
+                    break;
+
+                movesAdded++;
+            }
+
+            return movesAdded > 0;
+        }
+
+        private static bool TryMoveToPreferredWalkingDistance(
+            EnemyTurnContext context,
+            AbstractEntity target,
+            int preferredDistance,
+            int maxMoves)
+        {
+            int movesAdded = 0;
+            int movesAllowed = GetMovesAllowed(context, maxMoves);
             Dictionary<Vector2Int, int> distanceMap = GetDistanceMap(context, target);
 
             for (int i = 0; i < movesAllowed; i++)
@@ -369,6 +405,45 @@ namespace Entities.Enemies
             int index = context.PlanningRandom.Next(0, directions.Count);
             direction = directions[index];
             return true;
+        }
+
+        // Walking distance from every tile to the closest open tile that is exactly
+        // straightDistance tiles from the target along one of the six hex directions.
+        private static Dictionary<Vector2Int, int> BuildStraightLineGoalMap(
+            EnemyTurnContext context,
+            AbstractEntity target,
+            int straightDistance)
+        {
+            Dictionary<Vector2Int, int> combinedMap = new Dictionary<Vector2Int, int>();
+            if (HexGridManager.Instance == null || target == null)
+                return combinedMap;
+
+            List<Vector2Int> blockers = context.GetBlockers();
+            Vector2Int targetPosition = context.GetEntityPosition(target);
+
+            foreach (string direction in HexGridManager.HexDirections)
+            {
+                Vector2Int goal = HexGridManager.MoveHex(targetPosition, direction, straightDistance);
+                if (!context.IsOpen(goal))
+                    continue;
+
+                Dictionary<Vector2Int, int> distanceMap =
+                    HexGridManager.Instance.CalculateDistanceMap(goal, blockers);
+
+                foreach (KeyValuePair<Vector2Int, int> entry in distanceMap)
+                {
+                    if (entry.Value < 0)
+                        continue;
+
+                    if (!combinedMap.TryGetValue(entry.Key, out int currentDistance) ||
+                        entry.Value < currentDistance)
+                    {
+                        combinedMap[entry.Key] = entry.Value;
+                    }
+                }
+            }
+
+            return combinedMap;
         }
 
         private static Dictionary<Vector2Int, int> BuildDirectLineDistanceMap(
