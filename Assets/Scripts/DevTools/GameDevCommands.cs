@@ -45,6 +45,20 @@ namespace DevTools
             DevConsole.ClearOutput();
         }
 
+        [DevCommand("unityconsole", "Toggle Unity's own development console, which pops up when something logs an error (builds only)")]
+        private static string ToggleUnityConsole()
+        {
+            if (Application.isEditor)
+                return "Unity's development console is only in builds. In the editor, errors go to the Console window.";
+
+            bool enabled = !Debug.developerConsoleEnabled;
+            Debug.developerConsoleEnabled = enabled;
+            Debug.developerConsoleVisible = enabled;
+            return enabled
+                ? "Unity's development console is on. It pops up when something logs an error."
+                : "Unity's development console is off.";
+        }
+
         // ---------- Cards ----------
 
         [DevCommand("givecard", "Add a card to your deck, and to your hand during a fight")]

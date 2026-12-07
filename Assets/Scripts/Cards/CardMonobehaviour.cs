@@ -126,6 +126,10 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
         isPointerOver = false;
         _isDragging = true;
 
+        // The card stands up straight while it's dragged, though the hand fans it.
+        LerpPosition front = GetFrontLerp();
+        front.targetRotation = Quaternion.Inverse(GetHandFanTilt());
+
         // Keep the deck's return destination while applying the drag's limited offset.
         if (_dragLerp != null)
             _dragLerp.enabled = false;
@@ -812,8 +816,11 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
     {
         InfoPanel.gameObject.SetActive(true);
         siblingIndex = transform.GetSiblingIndex();
-        LerpPosition lerpPosition = transform.GetChild(0).GetChild(0).GetComponent<LerpPosition>();
-        lerpPosition.targetLocation = new Vector2(0, hoverOffset + (GetLoweredHandHoverCompensation() * 5));
+        LerpPosition lerpPosition = GetFrontLerp();
+        // A hovered card stands up straight and lifts straight up, though the hand fans it.
+        Quaternion upright = Quaternion.Inverse(GetHandFanTilt());
+        lerpPosition.targetLocation = upright * new Vector3(0, hoverOffset + (GetLoweredHandHoverCompensation() * 5), 0);
+        lerpPosition.targetRotation = upright;
         lerpPosition.targetScale = lerpPosition.startScale * hoverScale;
         GetComponent<Canvas>().overrideSorting = true;
         GetComponent<Canvas>().sortingOrder = sortingLayer;
@@ -851,11 +858,28 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
         return playingState != null && playingState.IsMovePhaseActive ? PlayingState.MovePhaseHandDrop : 0f;
     }
 
+    // The card's front (DisplayFront), which hover lifts, scales and straightens inside the card.
+    private LerpPosition GetFrontLerp()
+    {
+        return transform.GetChild(0).GetChild(0).GetComponent<LerpPosition>();
+    }
+
+    // How far the hand fan tilts this card (see Deck.PositionHandCards). None outside the hand, so
+    // display cards and shop cards keep whatever rotation they're given.
+    private Quaternion GetHandFanTilt()
+    {
+        if (onlyDisplay || Deck.Instance == null || !Deck.Instance.Hand.Contains(this))
+            return Quaternion.identity;
+
+        return transform.localRotation;
+    }
+
     private void ResetHoverEffects()
     {
         InfoPanel.gameObject.SetActive(false);
-        LerpPosition lerpPosition = transform.GetChild(0).GetChild(0).GetComponent<LerpPosition>();
+        LerpPosition lerpPosition = GetFrontLerp();
         lerpPosition.targetLocation = new Vector2(0, 0);
+        lerpPosition.targetRotation = Quaternion.identity;
         lerpPosition.targetScale = lerpPosition.startScale * 1f;
         GetComponent<Canvas>().overrideSorting = false;
         foreach (AbstractAction action in _card.Actions)

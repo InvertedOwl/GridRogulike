@@ -31,6 +31,14 @@ public class Deck : MonoBehaviour
 
     public Transform scrapTransform;
 
+    // The hand fans out: a card tilts and dips more the further it sits from the middle of the hand,
+    // so the cards at either end of a full hand get the whole angle and dip, and a small hand barely fans.
+    [Header("Hand fan")]
+    [Tooltip("Tilt of a card at either end of the hand, in degrees.")]
+    [SerializeField, Range(0f, 20f)] private float handFanAngle = 4f;
+    [Tooltip("How far a card at either end of the hand sits below the middle, in the same units as a selected card's lift (50).")]
+    [SerializeField, Min(0f)] private float handFanDip = 20f;
+
     public List<CardMonobehaviour> Draw { get { return _draw; } }
     public List<CardMonobehaviour> Discard { get { return _discard; } }
     public List<CardMonobehaviour> Hand { get { return _hand; } }
@@ -439,7 +447,7 @@ public class Deck : MonoBehaviour
         }
 
         cardToDiscard.ResetPlayState();
-        cardToDiscard.GetComponent<LerpPosition>().targetLocation = discardTransform.localPosition;
+        SendToPile(cardToDiscard, discardTransform.localPosition);
 
         _discard.Add(cardToDiscard);
         _hand.Remove(cardToDiscard);
@@ -638,7 +646,7 @@ public class Deck : MonoBehaviour
                 continue;
             }
 
-            card.GetComponent<LerpPosition>().targetLocation = discardTransform.localPosition;
+            SendToPile(card, discardTransform.localPosition);
             _discard.Add(card);
         }
 
@@ -825,7 +833,7 @@ public class Deck : MonoBehaviour
         // Visually move it if we have a transform
         if (scrapTransform != null)
         {
-            cardMono.GetComponent<LerpPosition>().targetLocation = scrapTransform.localPosition;
+            SendToPile(cardMono, scrapTransform.localPosition);
         }
 
         MarkHandLayoutDirty();
@@ -837,18 +845,18 @@ public class Deck : MonoBehaviour
         if (!GameStateManager.Instance.IsCurrent<PlayingState>())
         {
             foreach (CardMonobehaviour card in _draw)
-                card.GetComponent<LerpPosition>().targetLocation = drawTransform.localPosition;
+                SendToPile(card, drawTransform.localPosition);
 
             foreach (CardMonobehaviour card in _discard)
-                card.GetComponent<LerpPosition>().targetLocation = drawTransform.localPosition;
+                SendToPile(card, drawTransform.localPosition);
 
             foreach (CardMonobehaviour card in _hand)
-                card.GetComponent<LerpPosition>().targetLocation = drawTransform.localPosition;
+                SendToPile(card, drawTransform.localPosition);
 
             if (scrapTransform != null)
             {
                 foreach (CardMonobehaviour card in _scrap)
-                    card.GetComponent<LerpPosition>().targetLocation = scrapTransform.localPosition;
+                    SendToPile(card, scrapTransform.localPosition);
             }
 
             MarkHandLayoutDirty();
@@ -856,7 +864,8 @@ public class Deck : MonoBehaviour
         }
         
         RectTransform handRect = GetHandRect();
-        float width = (_hand.Count <= 3) ? handRect.rect.width * 0.65f : handRect.rect.width;
+        float fullWidth = handRect.rect.width;
+        float width = (_hand.Count <= 3) ? fullWidth * 0.65f : fullWidth;
 
         int cardCount = _hand.Count;
         if (cardCount == 0)
@@ -886,6 +895,11 @@ public class Deck : MonoBehaviour
 
             Vector2 targetPos = new Vector2(parentLocal.x, parentLocal.y);
 
+            // -1 at the left end of a full hand, 0 in the middle, 1 at the right end.
+            float fromMiddle = fullWidth > 0f ? Mathf.Clamp(xHandLocal / (fullWidth / 2f), -1f, 1f) : 0f;
+            targetPos += new Vector2(0, -handFanDip * fromMiddle * fromMiddle);
+            Quaternion targetRotation = Quaternion.Euler(0f, 0f, -handFanAngle * fromMiddle);
+
             if (card.used)
             {
                 targetPos += new Vector2(0, 50);
@@ -896,24 +910,35 @@ public class Deck : MonoBehaviour
             card.transform.SetAsLastSibling();
 
             if (delay > 0f)
-                StartCoroutine(DelayedAnimation(delay, card, targetPos));
+                StartCoroutine(DelayedAnimation(delay, card, targetPos, targetRotation));
             else
-                card.GetComponent<LerpPosition>().targetLocation = targetPos;
+                MoveCard(card, targetPos, targetRotation);
         }
 
         foreach (CardMonobehaviour card in _discard)
-        {
-            card.GetComponent<LerpPosition>().targetLocation = discardTransform.localPosition;
-        }
+            SendToPile(card, discardTransform.localPosition);
 
         foreach (CardMonobehaviour card in _draw)
-            card.GetComponent<LerpPosition>().targetLocation = drawTransform.localPosition;
+            SendToPile(card, drawTransform.localPosition);
 
         if (scrapTransform != null)
             foreach (CardMonobehaviour card in _scrap)
-                card.GetComponent<LerpPosition>().targetLocation = scrapTransform.localPosition;
+                SendToPile(card, scrapTransform.localPosition);
 
         RememberLayoutSignature();
+    }
+
+    private static void MoveCard(CardMonobehaviour card, Vector3 position, Quaternion rotation)
+    {
+        LerpPosition lerp = card.GetComponent<LerpPosition>();
+        lerp.targetLocation = position;
+        lerp.targetRotation = rotation;
+    }
+
+    // Piles hold their cards straight; only the hand fans.
+    private static void SendToPile(CardMonobehaviour card, Vector3 position)
+    {
+        MoveCard(card, position, Quaternion.identity);
     }
 
 
@@ -928,9 +953,9 @@ public class Deck : MonoBehaviour
     }
 
 
-    IEnumerator DelayedAnimation(float delaySecs, CardMonobehaviour card, Vector2 vector)
+    IEnumerator DelayedAnimation(float delaySecs, CardMonobehaviour card, Vector2 vector, Quaternion rotation)
     {
         yield return new WaitForSeconds(delaySecs * (1/GameSettings.AnimationSpeed));
-        card.GetComponent<LerpPosition>().targetLocation = vector;
+        MoveCard(card, vector, rotation);
     }
 }

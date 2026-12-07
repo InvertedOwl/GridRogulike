@@ -58,6 +58,11 @@ namespace DevTools
             IsOpen = false;
             _instance = null;
             _closedFrame = -10;
+
+            // Unity's own development console pops up over the game whenever something logs an error.
+            // It starts off; the unityconsole command turns it back on.
+            if (Debug.isDebugBuild)
+                Debug.developerConsoleEnabled = false;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -92,23 +97,26 @@ namespace DevTools
                 IsOpen = false;
         }
 
-        // Opening and closing happen here, before other scripts' Update, so they see the console's state
-        // for this frame's key press. Typing, Enter to run, and the rest happen in OnGUI.
+        // Opening (and closing, where Input sees the Escape) happens here, before other scripts' Update, so
+        // they see the console's state for this frame's key press. Typing, Enter to run, and the rest
+        // happen in OnGUI.
+        //
+        // In builds, Input doesn't report keys while the console's text box has focus
+        // (Input.eatKeyPressOnTextFieldFocus), so nothing that happens while the console is open may
+        // depend on Input: OnGUI also closes on Escape, and the held-down Enter is tracked there.
         private void Update()
         {
-            bool enter = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
-            if (_swallowEnter && !Input.GetKey(KeyCode.Return) && !Input.GetKey(KeyCode.KeypadEnter))
-                _swallowEnter = false;
-
             if (IsOpen)
             {
+                // Enter runs commands, so the game's UI mustn't hold a selection the EventSystem would
+                // send a Submit to, pressing the last button you clicked.
+                ClearUiSelection();
                 if (Input.GetKeyDown(KeyCode.Escape))
                     SetOpen(false);
-                else if (enter)
-                    ClearUiSelection();
                 return;
             }
 
+            bool enter = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
             if (enter && !IsTypingInUi())
             {
                 ClearUiSelection();
@@ -131,7 +139,7 @@ namespace DevTools
 
         private static void ClearUiSelection()
         {
-            if (EventSystem.current != null)
+            if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject != null)
                 EventSystem.current.SetSelectedGameObject(null);
         }
 
@@ -141,15 +149,21 @@ namespace DevTools
                 return;
 
             Event current = Event.current;
+            bool isEnterKey = current.keyCode == KeyCode.Return || current.keyCode == KeyCode.KeypadEnter;
+            if (current.type == EventType.KeyUp && isEnterKey)
+                _swallowEnter = false;
+
             if (current.type == EventType.KeyDown)
             {
                 // The Enter that opened the console (and its key repeats) must not also run the empty line.
-                bool isEnter = current.keyCode == KeyCode.Return || current.keyCode == KeyCode.KeypadEnter ||
-                               current.character == '\n';
-                if (_swallowEnter && isEnter)
+                if (_swallowEnter && (isEnterKey || current.character == '\n'))
                     current.Use();
                 else if (HandleKey(current))
                     current.Use();
+
+                // Escape closed it. Drawing now would hand the text box keyboard focus again.
+                if (!IsOpen)
+                    return;
             }
 
             EnsureStyles();
@@ -174,7 +188,9 @@ namespace DevTools
                         Submit();
                     return true;
                 case KeyCode.Escape:
-                    // Update closes the console; just keep Escape away from the text box.
+                    // Update closes the console when Input sees the Escape, which builds don't while the
+                    // text box has focus; this catches it then. BlocksGameKeys still covers the next frame.
+                    SetOpen(false);
                     return true;
                 case KeyCode.Tab:
                     AcceptSuggestion(_selected);

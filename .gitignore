@@ -36,3 +36,10 @@ Assets/AssetStoreTools*
 
 # Addressable assets build cache
 Assets/AddressableAssetsData/*/*.bin*
+
+# Build stamp, written into Resources only while a player builds (Assets/Editor/BuildStamper.cs)
+Assets/Resources/BuildInfo.json
+Assets/Resources/BuildInfo.json.meta
+
+# Lock files that drawing programs keep beside a file while it is open
+*~lock~
