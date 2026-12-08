@@ -17,26 +17,23 @@ MonoBehaviour:
     DifficultyMax: 2
     enemies:
     - Spy
+    - Sector
     - Spy
-    - Snake
-    - Flyer
-    - Flyer
-    - Snake
     environmentPassives: []
     EncounterType: 0
     PerlinNoiseSeed: 0
-    TurnsLeft: 8
+    TurnsLeft: 10
     rewards: []
     maps:
     - {fileID: 11400000, guid: 18c1d62e836c6604ea6f4a3bf7b310d3, type: 2}
+    - {fileID: 11400000, guid: c7b28da786595874d833329d1cf9bba8, type: 2}
+    - {fileID: 11400000, guid: 498e218ecfb83d342abb90ddf8d5a48e, type: 2}
     - {fileID: 11400000, guid: b457d09deb13680448e570c790975e4e, type: 2}
   - DifficultyMin: 0
     DifficultyMax: 2
     enemies:
     - Snake
     - Flyer
-    - Flyer
-    - Snake
     - Sector
     environmentPassives: []
     EncounterType: 0

@@ -300,7 +300,7 @@ MonoBehaviour:
     enemySpawns: []
     enemySpawnsInOrder: 0
     enemyMinDistance: 1
-    enemyMaxDistance: 11
+    enemyMaxDistance: 7
     colors:
       enabled: 1
       heightColors:

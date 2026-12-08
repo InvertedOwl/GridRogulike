@@ -14,4 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Entities.Enemies.MoveToPreferredDistanceRule
   targetSelector: 0
   preferredDistance: 2
-  maxMoves: 3
+  maxMoves: 10

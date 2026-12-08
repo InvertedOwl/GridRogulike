@@ -85,7 +85,7 @@ namespace Cards.Actions
 
         public override string GetText()
         {
-            return Amount + " <attack> If you have not moved this turn.";
+            return Amount + " <attack> If there are 2+ adjacent enemies.";
         }
 
         public override string GetText(CardActionPreview preview)

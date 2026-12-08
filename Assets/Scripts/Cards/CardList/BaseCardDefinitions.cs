@@ -120,24 +120,25 @@ namespace Cards.CardList
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
-            new AttackAction(1, "basic", null, 8),
-            new PushPlayerAwayFromTargetAction(1, "basic", null, 1)
+            new AttackAction(4, "basic", null, 8),
+            new PushPlayerAwayFromTargetAction(0, "basic", null, 1)
         );
     }
     // Rare
-    [CardDefinition("Warp")]
-    public sealed class Warp : CardDefinition
-    {
-        public override string DisplayName => "Hot Swap";
-        public override Rarity Rarity => Rarity.Rare;
-        public override CardSet CardSet => CardSet.Base;
-        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.RandomEnemy);
-        public override bool CanShowInShop => true;
-        public override List<AbstractAction> BuildActions() => Actions(
-            new SwapWithEntityAction(0, "basic", null),
-            new ScrapCurrentCardAction(0, "basic", null)
-        );
-    }
+    // Cool card but not helpful right now
+    // [CardDefinition("Warp")]
+    // public sealed class Warp : CardDefinition
+    // {
+    //     public override string DisplayName => "Hot Swap";
+    //     public override Rarity Rarity => Rarity.Rare;
+    //     public override CardSet CardSet => CardSet.Base;
+    //     public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.RandomEnemy);
+    //     public override bool CanShowInShop => true;
+    //     public override List<AbstractAction> BuildActions() => Actions(
+    //         new SwapWithEntityAction(0, "basic", null),
+    //         new ScrapCurrentCardAction(0, "basic", null)
+    //     );
+    // }
 
     // -- Direct Defense --
     // Common
@@ -168,20 +169,6 @@ namespace Cards.CardList
     }
 
     // -- Conditional Defense --
-    // Common
-    [CardDefinition("Close Encounter")]
-    public sealed class CloseEncounter : CardDefinition
-    {
-        public override string DisplayName => "Load Balancer";
-        public override Rarity Rarity => Rarity.Common;
-        public override CardSet CardSet => CardSet.Base;
-        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.Self);
-        public override bool CanShowInShop => true;
-        public override List<AbstractAction> BuildActions() => Actions(
-            new ShieldAction(1, "basic", null, 6),
-            new ShieldFromSurroundedAction(0, "basic", null)
-        );
-    }
     // Uncommon
     [CardDefinition("Fall Back")]
     public sealed class FallBack : CardDefinition
@@ -210,7 +197,7 @@ namespace Cards.CardList
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
             new RaiseCostAction(0, "basic", null),
-            new DrawCardAction(0, "basic", null, 2)
+            new DrawCardAction(1, "basic", null, 2)
         );
     }
     
@@ -241,7 +228,7 @@ namespace Cards.CardList
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
-            new ApplyStatusToEntityAction(0, "basic", null, StatusApplicationType.Mark, 1)
+            new ApplyStatusToEntityAction(1, "basic", null, StatusApplicationType.Mark, 1)
         );
     }
     
@@ -254,7 +241,7 @@ namespace Cards.CardList
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.EveryEnemy, 2);
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
-            new AttackAction(1, "basic", null, 1),
+            new AttackAction(4, "basic", null, 1),
             new ApplyStatusToEntityAction(0, "basic", null, StatusApplicationType.Mark, 1)
         );
     }
@@ -281,7 +268,7 @@ namespace Cards.CardList
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
-            new AttackAction(1, "basic", null, 5),
+            new AttackAction(4, "basic", null, 5),
             new ApplyStatusToEntityAction(0, "basic", null, StatusApplicationType.Mark, 1)
         );
     }
@@ -295,7 +282,7 @@ namespace Cards.CardList
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.Self);
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
-            new GainEnergyPerMarkedEnemyAction(1, "basic", null),
+            new GainEnergyPerMarkedEnemyAction(0, "basic", null),
             new ConsumeAllMarksAction(0, "basic", null)
         );
     }
