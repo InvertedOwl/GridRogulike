@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29d69805d2524895bdb1fb09da535ddb, type: 3}
+  m_Name: TurretBrain
+  m_EditorClassIdentifier: Assembly-CSharp::Entities.Enemies.EnemyBrainData
+  startNodeGuid: 9f9baddb-e4a3-4878-a48b-80b38e25ea2e
+  prePlanStartNodeGuid: 080143d3-abbb-448a-96f2-c430573ef1d2
+  nodes:
+  - guid: 080143d3-abbb-448a-96f2-c430573ef1d2
+    title: Pre Plan
+    type: 3
+    editorPosition: {x: 105, y: 15}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 9f9baddb-e4a3-4878-a48b-80b38e25ea2e
+    title: Plan
+    type: 0
+    editorPosition: {x: 105, y: 195}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: e33da7f8-aeff-4944-a3cd-af2a6dd3ccbb
+    title: Preplan
+    type: 4
+    editorPosition: {x: 285, y: 15}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: Attack
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 7246ef7c-0eb3-42f7-ac4f-f02ad1480461
+    title: DirectLineAttackRule
+    type: 1
+    editorPosition: {x: 300, y: 195}
+    rule: {fileID: 11400000, guid: c38bd0c1fadb4bb44971ea9ac85f441b, type: 2}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  connections:
+  - fromNodeGuid: 080143d3-abbb-448a-96f2-c430573ef1d2
+    toNodeGuid: e33da7f8-aeff-4944-a3cd-af2a6dd3ccbb
+    outputName: Out
+  - fromNodeGuid: 9f9baddb-e4a3-4878-a48b-80b38e25ea2e
+    toNodeGuid: 7246ef7c-0eb3-42f7-ac4f-f02ad1480461
+    outputName: Attack

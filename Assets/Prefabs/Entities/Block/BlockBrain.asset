@@ -60,15 +60,6 @@ MonoBehaviour:
     prePlanOption: Attack
     comment: 
     legacyPrePlanIntent: 0
-  - guid: 6c2cc973-e1ac-40f6-a564-ba5cb590627c
-    title: Preplan
-    type: 4
-    editorPosition: {x: 600, y: 165}
-    rule: {fileID: 0}
-    condition: {fileID: 0}
-    prePlanOption: Impede
-    comment: 
-    legacyPrePlanIntent: 0
   - guid: 1564e048-7412-45be-b1b2-baff7e424463
     title: MoveToPreferredDistanceRule
     type: 1
@@ -108,7 +99,7 @@ MonoBehaviour:
   - guid: ed09aee5-bf3d-4005-aa2e-51a1b7671ec4
     title: PlaceBattleTileRule 1
     type: 1
-    editorPosition: {x: 345, y: 885}
+    editorPosition: {x: 600, y: 705}
     rule: {fileID: 11400000, guid: 4fad4f9dc8a2d664190b076c2bb7c768, type: 2}
     condition: {fileID: 0}
     prePlanOption: 
@@ -124,9 +115,6 @@ MonoBehaviour:
   - fromNodeGuid: 2888fb22-c684-4dcd-bff6-48bfd3977e7c
     toNodeGuid: 16c3beba-ed52-4546-802c-fc0096b66440
     outputName: 2
-  - fromNodeGuid: 2888fb22-c684-4dcd-bff6-48bfd3977e7c
-    toNodeGuid: 6c2cc973-e1ac-40f6-a564-ba5cb590627c
-    outputName: 3
   - fromNodeGuid: 68094ab9-32c8-41ec-a210-e229a904399b
     toNodeGuid: 1bfe7fda-e90d-415d-8408-c762130067e0
     outputName: Move
@@ -139,6 +127,6 @@ MonoBehaviour:
   - fromNodeGuid: 68094ab9-32c8-41ec-a210-e229a904399b
     toNodeGuid: 4030b534-e213-48b2-b1a6-3c394f265d53
     outputName: Attack
-  - fromNodeGuid: 68094ab9-32c8-41ec-a210-e229a904399b
+  - fromNodeGuid: 4030b534-e213-48b2-b1a6-3c394f265d53
     toNodeGuid: ed09aee5-bf3d-4005-aa2e-51a1b7671ec4
-    outputName: Impede
+    outputName: Out

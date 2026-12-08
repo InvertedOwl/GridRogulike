@@ -23,6 +23,7 @@ namespace GridRoguelike.EditorTools
             public string Name;
             public EnemyType Type;
             public bool Neutral;
+            public bool Ally;
             public int MaxHealth;
             public int MoveBudget;
             public EnemyBrainData Brain;
@@ -32,14 +33,18 @@ namespace GridRoguelike.EditorTools
             public EnemyRig Prefab;
             public EnemiesData Database;
 
-            // Enemies with a brain take a turn; neutrals and brainless enemies just stand there.
+            // Enemies and allies with a brain take a turn; neutrals and brainless ones just stand there.
             public bool Acts => !Neutral && Brain != null;
+
+            // What the player has to beat: the fight is won once none of these are left.
+            public bool IsFoe => !Neutral && !Ally;
         }
 
         private const int NewEncounter = -1;
         private static readonly EnemyType[] EnemyTypes = (EnemyType[])Enum.GetValues(typeof(EnemyType));
-        private static readonly string[] PaletteGroups = EnemyTypes.Select(type => type.ToString()).Append("Neutral").ToArray();
+        private static readonly string[] PaletteGroups = EnemyTypes.Select(type => type.ToString()).Append("Neutral").Append("Ally").ToArray();
         private static readonly int NeutralGroup = EnemyTypes.Length;
+        private static readonly int AllyGroup = EnemyTypes.Length + 1;
 
         private static readonly Vector2 EnemyTileSize = new Vector2(84f, 114f);
         private static readonly Vector2 RosterTileSize = new Vector2(84f, 114f);
@@ -350,6 +355,7 @@ namespace GridRoguelike.EditorTools
                         Name = entry.enemyName,
                         Type = entry.enemyType,
                         Neutral = entry.side == EnemiesData.Side.Neutral,
+                        Ally = entry.side == EnemiesData.Side.Ally,
                         MaxHealth = entry.maxHealth,
                         MoveBudget = entry.moveBudget,
                         Brain = entry.brain,
@@ -436,13 +442,14 @@ namespace GridRoguelike.EditorTools
         }
 
         // The toughest type among the roster's enemies, so a roster with a Boss in it is a Boss encounter.
+        // Allies don't count: a Boss-type ally doesn't make the fight a Boss fight.
         private EnemyType AutoType()
         {
             EnemyType toughest = EnemyType.Normal;
             foreach (string name in _roster)
             {
                 EnemyInfo info = FindEnemy(name);
-                if (info != null && info.Type > toughest)
+                if (info != null && !info.Ally && info.Type > toughest)
                     toughest = info.Type;
             }
 
@@ -755,7 +762,7 @@ namespace GridRoguelike.EditorTools
             DrawPalette(ContentWidth);
         }
 
-        // Enemies grouped like the enemies database: by type, with neutrals on their own.
+        // Enemies grouped like the enemies database: by type, with neutrals and allies on their own.
         private void DrawPalette(float width)
         {
             Rect searchRect = EditorGUILayout.GetControlRect(false, EditorGUIUtility.singleLineHeight);
@@ -893,6 +900,8 @@ namespace GridRoguelike.EditorTools
             string health = enemy.MaxHealth + " HP";
             if (enemy.Neutral)
                 return health + " · neutral";
+            if (enemy.Ally)
+                return health + " · ally";
             return enemy.Brain == null ? health + " · no brain" : health + " · move " + enemy.MoveBudget;
         }
 
@@ -930,15 +939,27 @@ namespace GridRoguelike.EditorTools
 
         private static int GroupOf(EnemyInfo enemy)
         {
-            return enemy.Neutral ? NeutralGroup : Math.Max(0, Array.IndexOf(EnemyTypes, enemy.Type));
+            if (enemy.Neutral)
+                return NeutralGroup;
+
+            if (enemy.Ally)
+                return AllyGroup;
+
+            return Math.Max(0, Array.IndexOf(EnemyTypes, enemy.Type));
         }
 
         private static Color GroupColor(int group)
         {
-            return group == NeutralGroup ? DataInspectorKit.NeutralColor : DataInspectorKit.EnemyTypeColor(EnemyTypes[group]);
+            if (group == NeutralGroup)
+                return DataInspectorKit.NeutralColor;
+
+            if (group == AllyGroup)
+                return DataInspectorKit.AllyColor;
+
+            return DataInspectorKit.EnemyTypeColor(EnemyTypes[group]);
         }
 
-        // Its type's color, gray for neutrals, or the problem color for a name no database has.
+        // Its type's color, gray for neutrals, green for allies, or the problem color for a name no database has.
         private static Color EnemyColor(EnemyInfo enemy)
         {
             return enemy == null ? DataInspectorKit.ProblemColor : GroupColor(GroupOf(enemy));
@@ -1015,7 +1036,8 @@ namespace GridRoguelike.EditorTools
 
             EditorGUILayout.BeginHorizontal();
             GUILayout.Label(new GUIContent(RosterStats(),
-                    "Health is before map-depth scaling. Neutrals never take a turn, and enemies without a brain do nothing on theirs."),
+                    "Health is before map-depth scaling. Neutrals never take a turn, allies act right after the player, " +
+                    "and enemies without a brain do nothing on theirs."),
                 DataInspectorKit.Hint);
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Clear", EditorStyles.miniButton, GUILayout.ExpandWidth(false)))
@@ -1033,11 +1055,14 @@ namespace GridRoguelike.EditorTools
             List<EnemyInfo> known = _roster.Select(FindEnemy).Where(enemy => enemy != null).ToList();
             int acting = known.Count(enemy => enemy.Acts);
             int neutral = known.Count(enemy => enemy.Neutral);
+            int allies = known.Count(enemy => enemy.Ally);
             int idle = known.Count(enemy => !enemy.Neutral && enemy.Brain == null);
 
             List<string> parts = new List<string> { "drag to reorder", acting + (acting == 1 ? " takes turns" : " take turns") };
             if (neutral > 0)
                 parts.Add(neutral + " neutral");
+            if (allies > 0)
+                parts.Add(allies + (allies == 1 ? " ally" : " allies"));
             if (idle > 0)
                 parts.Add(idle + " without a brain");
             return string.Join(" · ", parts);
@@ -1579,6 +1604,10 @@ namespace GridRoguelike.EditorTools
 
             if (_roster.Count > 0 && missing.Count == 0 && !_roster.Any(name => FindEnemy(name).Acts))
                 checks.Add(("Nothing here takes a turn: neutrals never do, and enemies without a brain do nothing on theirs.",
+                    MessageType.Warning));
+
+            if (_roster.Count > 0 && missing.Count == 0 && !_roster.Any(name => FindEnemy(name).IsFoe))
+                checks.Add(("There are no enemies here, only neutrals or allies, so the fight is won as soon as it starts.",
                     MessageType.Warning));
 
             int duplicate = FindDuplicate();

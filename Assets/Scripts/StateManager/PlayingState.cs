@@ -116,6 +116,8 @@ namespace StateManager
         
         private readonly List<int> _turnOrder = new();
         private int _currentTurnIndex;
+        // Whose turn it is, kept so rebuilding the turn order (after a death or spawn) stays on them.
+        private AbstractEntity _currentTurnEntity;
         public AbstractEntity CurrentTurn => entities[_turnOrder[_currentTurnIndex]];
         public TurnPhase CurrentTurnPhase { get; private set; } = TurnPhase.None;
         public bool IsMovePhaseActive => CurrentTurnPhase == TurnPhase.Move;
@@ -152,6 +154,10 @@ namespace StateManager
         private List<BattleTileSaveData> _loadedBattleTileStates;
         private Vector3 _cameraResetPosition;
         private Vector3 _cameraWorldOrigin;
+        // The world distance between neighboring hexes, and how many hexes away from its tile a sprite can be
+        // and still have the camera follow it there.
+        private float _hexWorldSpacing;
+        private const float MaxFollowedSlideHexes = 6f;
         private bool _hasCameraResetPosition;
         private bool _cameraFollowActive;
         private AbstractEntity cameraFollowEntity;
@@ -223,6 +229,7 @@ namespace StateManager
             RunInfo.Instance.CurrentSteps = 0;
             SubscribeToRunInfoEvents();
             _enemyPlanningPositions.Clear();
+            _currentTurnEntity = null;
             SetupEntities();
             RestoreBattleTiles();
             RebuildTurnOrder();
@@ -325,12 +332,59 @@ namespace StateManager
         }
         
         // TODO: Add speed stuff so you can have more turns more often
+        // The player goes first, then allies, so they act at the end of the player's turn, then everyone
+        // else. Each group keeps the order it spawned in. If it's someone's turn, it stays theirs.
         private void RebuildTurnOrder()
         {
             _turnOrder.Clear();
 
-            for (int i = 0; i < entities.Count; i++)
-                _turnOrder.Add(i);
+            for (int group = 0; group < 3; group++)
+            {
+                for (int i = 0; i < entities.Count; i++)
+                {
+                    if (TurnGroup(entities[i]) == group)
+                        _turnOrder.Add(i);
+                }
+            }
+
+            if (_currentTurnEntity == null)
+                return;
+
+            int position = _turnOrder.FindIndex(index => entities[index] == _currentTurnEntity);
+            if (position >= 0)
+                _currentTurnIndex = position;
+        }
+
+        private static int TurnGroup(AbstractEntity entity)
+        {
+            if (entity == null)
+                return 2;
+
+            if (entity.entityType == EntityType.Player)
+                return 0;
+
+            return entity.entityType == EntityType.Friendly ? 1 : 2;
+        }
+
+        // Whether first takes its turn before second in a round.
+        private bool ActsBefore(AbstractEntity first, AbstractEntity second)
+        {
+            int firstGroup = TurnGroup(first);
+            int secondGroup = TurnGroup(second);
+            if (firstGroup != secondGroup)
+                return firstGroup < secondGroup;
+
+            return entities.IndexOf(first) < entities.IndexOf(second);
+        }
+
+        // The living non-player entities in the order they act: allies, then enemies.
+        private List<NonPlayerEntity> LivingNonPlayersInTurnOrder()
+        {
+            return entities
+                .OfType<NonPlayerEntity>()
+                .Where(entity => entity != null && entity.Health > 0)
+                .OrderBy(TurnGroup)
+                .ToList();
         }
 
         public void Update()
@@ -360,11 +414,12 @@ namespace StateManager
 
             if (_cameraFollowActive)
             {
+                // Keeps pace with the turns, which also speed up with the animation speed setting.
                 Vector3 targetPosition = GetCameraFollowTarget();
                 cameraFollowRig.position = Vector3.Lerp(
                     cameraFollowRig.position,
                     targetPosition,
-                    GetCameraEaseT(cameraFollowSpeed));
+                    GetCameraEaseT(cameraFollowSpeed * GameSettings.AnimationSpeed));
             }
         }
 
@@ -385,6 +440,10 @@ namespace StateManager
             // the grid rather than the tile there: a map can have a wall or hole at
             // (0, 0), and falling back to the player's tile pinned the camera.
             _cameraWorldOrigin = HexGridManager.Instance.GetHexWorldPosition(Vector2Int.zero);
+            _hexWorldSpacing = Vector3.Distance(
+                _cameraWorldOrigin,
+                HexGridManager.Instance.GetHexWorldPosition(
+                    HexGridManager.MoveHex(Vector2Int.zero, HexGridManager.HexDirections[0], 1)));
             _cameraFollowActive = true;
 
             EasePosition resetEase = cameraFollowRig.GetComponent<EasePosition>();
@@ -441,7 +500,9 @@ namespace StateManager
         // entity; zooming out slides it toward hex (0, 0), reaching it at full zoom out.
         public Vector3 GetCameraFocusWorldPosition()
         {
-            Vector3 entityPosition = GetEntityHexWorldPosition(cameraFollowEntity);
+            // A followed entity that died and was destroyed mid-turn hands the camera back to the player.
+            AbstractEntity focusEntity = cameraFollowEntity != null ? cameraFollowEntity : player;
+            Vector3 entityPosition = GetEntityFocusWorldPosition(focusEntity);
             return Vector3.Lerp(entityPosition, _cameraWorldOrigin, GetZoomOutFocusBlend());
         }
 
@@ -479,6 +540,27 @@ namespace StateManager
 
             if (zoomCamera == null)
                 zoomCamera = FindFirstObjectByType<ZoomCamera>();
+        }
+
+        // Where the camera looks for an entity: its tile, shifted by however far its sprite still has to slide
+        // to get there. A move changes the tile at once while the sprite eases over, so following the tile
+        // alone made the camera lurch ahead at every step. A sprite far from its tile (like one sliding onto
+        // the board as a fight starts) isn't followed.
+        private Vector3 GetEntityFocusWorldPosition(AbstractEntity entity)
+        {
+            Vector3 tilePosition = GetEntityHexWorldPosition(entity);
+            if (entity == null || !entity.TryGetComponent(out LerpPosition lerpPosition))
+                return tilePosition;
+
+            Transform entityTransform = entity.transform;
+            Vector3 restPosition = lerpPosition.isLocal && entityTransform.parent != null
+                ? entityTransform.parent.TransformPoint(lerpPosition.targetLocation)
+                : lerpPosition.targetLocation;
+            Vector3 slideLeft = entityTransform.position - restPosition;
+
+            return slideLeft.magnitude <= MaxFollowedSlideHexes * _hexWorldSpacing
+                ? tilePosition + slideLeft
+                : tilePosition;
         }
 
         private Vector3 GetEntityHexWorldPosition(AbstractEntity entity)
@@ -754,13 +836,9 @@ namespace StateManager
             _enemiesNeedingIntentRefresh.Clear();
             _enemyPlanningPositions.Clear();
 
-            foreach (AbstractEntity entity in entities)
-            {
-                if (entity is NonPlayerEntity enemy && enemy.Health > 0)
-                {
-                    PlanEnemyNextTurn(enemy, true);
-                }
-            }
+            // In turn order, so each one plans around where the ones acting before it will have moved.
+            foreach (NonPlayerEntity enemy in LivingNonPlayersInTurnOrder())
+                PlanEnemyNextTurn(enemy, true);
         }
 
         private void PrePlanAllEnemiesBeforePlayerMove()
@@ -768,13 +846,8 @@ namespace StateManager
             _enemiesNeedingIntentRefresh.Clear();
             _enemyPlanningPositions.Clear();
 
-            foreach (AbstractEntity entity in entities)
-            {
-                if (entity is NonPlayerEntity enemy && enemy.Health > 0)
-                {
-                    PrePlanEnemyNextTurn(enemy, true);
-                }
-            }
+            foreach (NonPlayerEntity enemy in LivingNonPlayersInTurnOrder())
+                PrePlanEnemyNextTurn(enemy, true);
         }
 
         private bool HasResolvingCard()
@@ -1086,9 +1159,33 @@ namespace StateManager
             abstractEntity.positionRowCol = position;
             abstractEntity.Health = abstractEntity.initialHealth;
             if (placeOnBoardImmediately)
+            {
                 abstractEntity.MoveEntity(position);
+                SnapToLerpTarget(abstractEntity);
+            }
 
             return abstractEntity;
+        }
+
+        // LerpPosition.Start() resets its target to wherever the object is on its first frame. An entity
+        // spawned mid-fight hasn't had that frame yet, so it would stay where it was created (the board's
+        // origin) instead of going to its tile. Putting it on its target first makes Start keep that spot.
+        private static void SnapToLerpTarget(AbstractEntity entity)
+        {
+            LerpPosition lerpPosition = entity.GetComponent<LerpPosition>();
+            if (lerpPosition == null)
+                return;
+
+            if (lerpPosition.isLocal)
+            {
+                entity.transform.localPosition = lerpPosition.targetLocation;
+                entity.transform.localRotation = lerpPosition.targetRotation;
+            }
+            else
+            {
+                entity.transform.position = lerpPosition.targetLocation;
+                entity.transform.rotation = lerpPosition.targetRotation;
+            }
         }
 
         private int EnemyScalingSteps()
@@ -1988,6 +2085,55 @@ namespace StateManager
             return spawnedEntity != null;
         }
 
+        /// <summary>
+        /// Spawns an ally from the enemies database on a tile during a fight. It joins the other allies in
+        /// the turn order, so it acts at the end of the player's turn. Fails when the name isn't an ally in
+        /// the database, or the tile isn't on the board or already has someone standing on it.
+        /// </summary>
+        public bool TrySpawnAlly(string allyName, Vector2Int position, out AbstractEntity ally)
+        {
+            ally = null;
+
+            if (enemiesData == null)
+            {
+                Debug.LogError($"Cannot spawn ally '{allyName}' because enemiesData is not set.");
+                return false;
+            }
+
+            EnemiesData.EnemyEntry entry = enemiesData.Get(allyName);
+            if (entry == null)
+            {
+                Debug.LogError($"Cannot spawn ally '{allyName}': there's no entry with that name in the enemies database.");
+                return false;
+            }
+
+            if (entry.side != EnemiesData.Side.Ally)
+            {
+                Debug.LogError($"Cannot spawn '{allyName}' as an ally: its side in the enemies database is {entry.side}, not Ally.");
+                return false;
+            }
+
+            if (!CanSpawnOn(position))
+                return false;
+
+            ally = SpawnEntity(entry, position, true);
+            if (ally == null)
+                return false;
+
+            entities.Add(ally);
+            RefreshTurnOrderAfterEntitySpawn();
+            return true;
+        }
+
+        // A board tile (not a wall or a hole) that no living entity stands on.
+        public bool CanSpawnOn(Vector2Int position)
+        {
+            if (!IsBoardHex(position) || _grid.IsWall(position))
+                return false;
+
+            return !entities.Any(entity => entity != null && entity.Health > 0 && entity.positionRowCol == position);
+        }
+
         private void RefreshTurnOrderAfterEntitySpawn()
         {
             RebuildTurnOrder();
@@ -1998,15 +2144,12 @@ namespace StateManager
                 turnIndicatorManager.SetCurrentTurn(_turnOrder, entities, _currentTurnIndex);
 
             _enemyPlanningPositions.Clear();
-            foreach (AbstractEntity entity in entities)
+            foreach (NonPlayerEntity enemy in LivingNonPlayersInTurnOrder())
             {
-                if (entity is NonPlayerEntity enemy && enemy.Health > 0)
-                {
-                    if (IsMovePhaseActive)
-                        PrePlanEnemyNextTurn(enemy, true);
-                    else
-                        PlanEnemyNextTurn(enemy, IsPlayerTurnActive());
-                }
+                if (IsMovePhaseActive)
+                    PrePlanEnemyNextTurn(enemy, true);
+                else
+                    PlanEnemyNextTurn(enemy, IsPlayerTurnActive());
             }
         }
 
@@ -2227,7 +2370,12 @@ namespace StateManager
             } while (entities[_turnOrder[_currentTurnIndex]].entityType == EntityType.Neutral);
 
             var entity = CurrentTurn;
+            _currentTurnEntity = entity;
             turnIndicatorManager.SetCurrentTurn(_turnOrder, entities, _currentTurnIndex);
+
+            // The camera follows whoever is taking their turn, and comes back to the player on theirs.
+            cameraFollowEntity = entity;
+            RefreshSelectedEntityCircle();
 
             if (entity.entityType == EntityType.Player)
             {
@@ -2246,10 +2394,19 @@ namespace StateManager
             }
 
             if (entity is NonPlayerEntity enemy)
+            {
+                // Allies plan again now, against the board as it is: during the player's turn their target
+                // may have been pushed, killed, or blocked. Enemies keep the intent they showed the player.
+                if (enemy.entityType == EntityType.Friendly)
+                    PlanEnemyNextTurn(enemy, showIntent: true, actingNow: true);
+
                 StartCoroutine(MakeEnemyTurn(enemy));
+            }
         }
 
-        private void PlanEnemyNextTurn(NonPlayerEntity enemy, bool showIntent)
+        // actingNow: the entity is planning at the start of its own turn, so everyone acting before it has
+        // already moved and it plans against the board as it is.
+        private void PlanEnemyNextTurn(NonPlayerEntity enemy, bool showIntent, bool actingNow = false)
         {
             if (enemy == null)
                 return;
@@ -2261,7 +2418,9 @@ namespace StateManager
             }
 
             PruneEnemyPlanningPositions();
-            enemy.behavior.NextTurn(_enemyPlanningPositions);
+            enemy.behavior.NextTurn(actingNow
+                ? new Dictionary<AbstractEntity, Vector2Int>()
+                : PlannedPositionsActingBefore(enemy));
             _enemyPlanningPositions[enemy] = GetPlannedFinalPosition(enemy);
 
             if (showIntent)
@@ -2289,6 +2448,21 @@ namespace StateManager
             string prePlanOption = enemy.behavior.PrePlan();
             if (showIntent)
                 enemy.SetPrePlanOption(prePlanOption);
+        }
+
+        // Where the entities that act before this one will have moved to by its turn. The ones acting
+        // after it haven't moved yet when it acts, so it plans around where they are now. This keeps an
+        // ally (which acts first) from aiming at where an enemy is only going to be.
+        private Dictionary<AbstractEntity, Vector2Int> PlannedPositionsActingBefore(AbstractEntity planner)
+        {
+            Dictionary<AbstractEntity, Vector2Int> positions = new Dictionary<AbstractEntity, Vector2Int>();
+            foreach (KeyValuePair<AbstractEntity, Vector2Int> entry in _enemyPlanningPositions)
+            {
+                if (entry.Key != planner && ActsBefore(entry.Key, planner))
+                    positions[entry.Key] = entry.Value;
+            }
+
+            return positions;
         }
 
         private void PruneEnemyPlanningPositions()
@@ -2807,11 +2981,14 @@ namespace StateManager
             return true;
         }
 
+        // The attacker is whoever made the attack, when it's known. The player and allies never hurt each
+        // other, so a player's area attack passes over allies and an ally's attack passes over the player.
         public CardEventResult DamageEntities(
             Vector2Int coords,
             int dmg,
             AbstractStatus status,
-            AbstractCardEvent sourceEvent = null)
+            AbstractCardEvent sourceEvent = null,
+            AbstractEntity attacker = null)
         {
             CardEventResult result = new CardEventResult(sourceEvent);
 
@@ -2819,6 +2996,9 @@ namespace StateManager
             {
                 if (e.positionRowCol == coords)
                 {
+                    if (IsFriendlyFire(attacker, e))
+                        continue;
+
                     float healthBeforeDamage = e.Health;
                     e.Damage(dmg);
 
@@ -2843,6 +3023,16 @@ namespace StateManager
             }
 
             return result;
+        }
+
+        // Enemies keep hitting each other as before; only the player's side is spared from itself.
+        private static bool IsFriendlyFire(AbstractEntity attacker, AbstractEntity target)
+        {
+            return attacker != null &&
+                   target != null &&
+                   attacker != target &&
+                   EntitySides.IsPlayerSide(attacker.entityType) &&
+                   EntitySides.IsPlayerSide(target.entityType);
         }
         #endregion
 

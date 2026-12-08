@@ -266,6 +266,10 @@ public class HexPreviewHandler : MonoBehaviour
             int hash = 17;
             foreach (KeyValuePair<AbstractEntity, List<AbstractCardEvent>> entry in localEvents)
             {
+                // Hovering an ally on or off changes the signature, so the tile shows or hides its attack.
+                if (!IsShown(entry.Key))
+                    continue;
+
                 hash = hash * 31 + (entry.Key != null ? entry.Key.GetInstanceID() : 0);
                 hash = hash * 31 + (entry.Value != null ? entry.Value.Count : 0);
 
@@ -291,6 +295,9 @@ public class HexPreviewHandler : MonoBehaviour
 
         foreach (AbstractEntity entity in localEvents.Keys)
         {
+            if (!IsShown(entity))
+                continue;
+
             foreach (AbstractCardEvent cardEvent in localEvents[entity])
             {
                 if (cardEvent is AttackCardEvent attackCardEvent)
@@ -301,6 +308,12 @@ public class HexPreviewHandler : MonoBehaviour
         }
 
         return amountOfDamage;
+    }
+
+    // An ally's planned attacks only mark the board while the ally is hovered.
+    private static bool IsShown(AbstractEntity entity)
+    {
+        return entity == null || entity.IsPlanPreviewVisible;
     }
 
     private void UpdateAttackEdges(bool thisHexHasDamage)

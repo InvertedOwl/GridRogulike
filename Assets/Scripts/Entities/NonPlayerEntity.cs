@@ -211,9 +211,10 @@ namespace Entities
                 : IntentDefaultLocalPosition;
             SendIntentToPosition(targetPosition);
 
+            // An ally's intent bubble only shows while it's hovered (see HidesPlanUntilHovered).
             Vector3 targetScale = isHovered
                 ? IntentHoveredLocalScale
-                : IntentDefaultLocalScale;
+                : HidesPlanUntilHovered ? Vector3.zero : IntentDefaultLocalScale;
 
             EaseScale easeScale = plannedActionSprite.GetComponent<EaseScale>();
             if (easeScale != null)

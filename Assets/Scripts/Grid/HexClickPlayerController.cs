@@ -823,7 +823,8 @@ namespace Grid {
                 targetPosition,
                 false);
 
-            CardEventResult result = playingState.DamageEntities(targetPosition, attack.amount, attack.status, attack);
+            CardEventResult result = playingState.DamageEntities(
+                targetPosition, attack.amount, attack.status, attack, playingState.player);
             _pendingCard?.ActivateManualAttackFollowUps(queuedAttack, target, result);
 
             // This path resolves outside ActivateResolved, so report the attack as a finished play.

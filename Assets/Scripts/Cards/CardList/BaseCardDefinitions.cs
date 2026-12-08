@@ -111,19 +111,20 @@ namespace Cards.CardList
 
     // -- Player Displacement --
     // Uncommon
-    [CardDefinition("Force")]
-    public sealed class Force : CardDefinition
-    {
-        public override string DisplayName => "Backspace";
-        public override Rarity Rarity => Rarity.Uncommon;
-        public override CardSet CardSet => CardSet.Base;
-        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
-        public override bool CanShowInShop => true;
-        public override List<AbstractAction> BuildActions() => Actions(
-            new AttackAction(4, "basic", null, 8),
-            new PushPlayerAwayFromTargetAction(0, "basic", null, 1)
-        );
-    }
+    // Cool but doesnt fit really
+    // [CardDefinition("Force")]
+    // public sealed class Force : CardDefinition
+    // {
+    //     public override string DisplayName => "Backspace";
+    //     public override Rarity Rarity => Rarity.Uncommon;
+    //     public override CardSet CardSet => CardSet.Base;
+    //     public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
+    //     public override bool CanShowInShop => true;
+    //     public override List<AbstractAction> BuildActions() => Actions(
+    //         new AttackAction(4, "basic", null, 8),
+    //         new PushPlayerAwayFromTargetAction(0, "basic", null, 1)
+    //     );
+    // }
     // Rare
     // Cool card but not helpful right now
     // [CardDefinition("Warp")]
@@ -155,6 +156,8 @@ namespace Cards.CardList
             new ShieldAction(1, "basic", null, 8)
         );
     }
+    
+    // This card does not scale with anything and does not do anything. bad
     [CardDefinition("Heavy Shield")]
     public sealed class HeavyShield : CardDefinition
     {
@@ -284,6 +287,21 @@ namespace Cards.CardList
         public override List<AbstractAction> BuildActions() => Actions(
             new GainEnergyPerMarkedEnemyAction(0, "basic", null),
             new ConsumeAllMarksAction(0, "basic", null)
+        );
+    }
+
+    // -- Turret --
+    // Builds the enemies database's "Turret" entry, whose side must be Ally.
+    [CardDefinition("Deploy")]
+    public sealed class Deploy : CardDefinition
+    {
+        public override string DisplayName => "Deploy";
+        public override Rarity Rarity => Rarity.Common;
+        public override CardSet CardSet => CardSet.Base;
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.EmptyTile, 2);
+        public override bool CanShowInShop => true;
+        public override List<AbstractAction> BuildActions() => Actions(
+            new SpawnTurretAction(2, "basic", null)
         );
     }
 }

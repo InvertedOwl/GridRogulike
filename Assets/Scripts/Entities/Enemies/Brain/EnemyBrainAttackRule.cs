@@ -178,7 +178,8 @@ namespace Entities.Enemies
             return CanPlanAttackAt(context, HexGridManager.MoveHex(context.SimulatedPosition, direction, distance));
         }
 
-        // A tile the enemy may attack: on the board and not holding one of its allies.
+        // A tile the enemy may attack: on the board and not holding one of its allies. For an ally,
+        // the player counts as one of its allies.
         protected bool CanPlanAttackAt(EnemyTurnContext context, Vector2Int targetPosition)
         {
             if (context == null || context.State == null || !context.IsBoardPosition(targetPosition))
@@ -190,7 +191,7 @@ namespace Entities.Enemies
                 if (entity == null || entity == context.Self || entity.Health <= 0)
                     continue;
 
-                if (entity.entityType == context.Self.entityType)
+                if (EntitySides.AreAllies(context.Self, entity))
                     return false;
             }
 

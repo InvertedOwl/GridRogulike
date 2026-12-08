@@ -159,7 +159,8 @@ namespace Entities.Enemies
                 if (entity == null || entity == self || entity.Health <= 0)
                     continue;
 
-                if (entity.entityType == self.entityType)
+                // Also keeps an ally from attacking the player's tile.
+                if (EntitySides.AreAllies(self, entity))
                     return false;
             }
 

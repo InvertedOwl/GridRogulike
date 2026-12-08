@@ -13,4 +13,4 @@ MonoBehaviour:
   m_Name: CycleCondition
   m_EditorClassIdentifier: Assembly-CSharp::Entities.Enemies.CycleCondition
   invert: 0
-  optionCount: 3
+  optionCount: 2

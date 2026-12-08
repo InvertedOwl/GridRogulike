@@ -27,8 +27,32 @@ MonoBehaviour:
     lifetime: 2
     usePrefabRotation: 1
     parentToTarget: 0
+  - key: LaserExplosionBlue
+    prefab: {fileID: 102984, guid: 63782bd2b5a23754181adaf65653088a, type: 3}
+    spawnOffset: {x: 0, y: 0, z: 0}
+    lifetime: 2
+    usePrefabRotation: 1
+    parentToTarget: 0
+  - key: LaserMeshMissileBlue
+    prefab: {fileID: 109416, guid: 1cbea70b4874c49458ec188e4527dfa7, type: 3}
+    spawnOffset: {x: 0, y: 0, z: 0}
+    lifetime: 2
+    usePrefabRotation: 1
+    parentToTarget: 0
+  - key: LaserMissileBlue
+    prefab: {fileID: 109416, guid: 4c41ec3ab37ac8b4c9490c39838a71d1, type: 3}
+    spawnOffset: {x: 0, y: 0, z: 0}
+    lifetime: 2
+    usePrefabRotation: 1
+    parentToTarget: 0
   - key: MagicBuffBlue
     prefab: {fileID: 145256, guid: 7b117ab47ae99e74fbb811d488c1eb17, type: 3}
+    spawnOffset: {x: 0, y: 0, z: 0}
+    lifetime: 2
+    usePrefabRotation: 1
+    parentToTarget: 0
+  - key: MagicNovaBlue
+    prefab: {fileID: 185518, guid: 2ef436b6c6313494daf190cd68ebf636, type: 3}
     spawnOffset: {x: 0, y: 0, z: 0}
     lifetime: 2
     usePrefabRotation: 1

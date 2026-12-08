@@ -37,6 +37,12 @@ public class FXManager : MonoBehaviour
     [SerializeField] private Vector2 soundPitchRange = new Vector2(0.9f, 1.1f);
     [SerializeField] private AudioMixerGroup sfxOutputGroup;
     [SerializeField] private string sfxOutputGroupName = "SFX";
+    [Tooltip("How fast every effect plays, before the animation speed setting. 1 is the effects' own speed; 0.25 plays them at a quarter speed.")]
+    [SerializeField, Range(0.05f, 2f)] private float playbackSpeed = 1.2f;
+
+    /// <summary>How fast effects play: the playback speed times the animation speed setting.</summary>
+    public static float EffectSpeed =>
+        (Instance != null ? Instance.playbackSpeed : 1f) * GameSettings.AnimationSpeed;
 
     private readonly Dictionary<string, FXEntry> _lookup =
         new Dictionary<string, FXEntry>(StringComparer.OrdinalIgnoreCase);
@@ -105,6 +111,20 @@ public class FXManager : MonoBehaviour
         return TryPlay(key, position, Quaternion.identity, null, out instance);
     }
 
+    /// <summary>
+    /// Plays an effect at a point and attaches it to target, so it moves along with it (like an entity
+    /// sliding to its next tile).
+    /// </summary>
+    public bool TryPlayAttached(string key, Transform target, Vector3 position, out GameObject instance)
+    {
+        instance = null;
+        if (target == null || !TryPlay(key, position, out instance))
+            return false;
+
+        instance.transform.SetParent(target, worldPositionStays: true);
+        return true;
+    }
+
     public GameObject Play(string key, Vector3 position, Quaternion rotation, Transform target = null)
     {
         if (!TryGetEntry(key, out FXEntry entry))
@@ -171,13 +191,37 @@ public class FXManager : MonoBehaviour
         instance.transform.localScale = spawnScale;
         ApplySortingOrder(instance);
         ApplyAudioSettings(instance);
+        ApplyEffectSpeed(instance);
 
         if (entry.lifetime > 0f)
         {
-            Destroy(instance, entry.lifetime);
+            // Slower effects need longer to finish. Faster ones keep the full lifetime, so their sound
+            // isn't cut off.
+            Destroy(instance, entry.lifetime / Mathf.Min(1f, EffectSpeed));
         }
 
         return instance;
+    }
+
+    // Plays a new effect at EffectSpeed. It multiplies the prefab's own speeds, so call it once per
+    // instance. Sounds keep their pitch.
+    private static void ApplyEffectSpeed(GameObject instance)
+    {
+        float speed = EffectSpeed;
+        if (Mathf.Approximately(speed, 1f))
+            return;
+
+        foreach (ParticleSystem particleSystem in instance.GetComponentsInChildren<ParticleSystem>(true))
+        {
+            ParticleSystem.MainModule main = particleSystem.main;
+            main.simulationSpeed *= speed;
+        }
+
+        foreach (Animator animator in instance.GetComponentsInChildren<Animator>(true))
+            animator.speed *= speed;
+
+        foreach (EpicToonFX.ETFXLightFade lightFade in instance.GetComponentsInChildren<EpicToonFX.ETFXLightFade>(true))
+            lightFade.life /= speed;
     }
 
     private void ApplySortingOrder(GameObject instance)

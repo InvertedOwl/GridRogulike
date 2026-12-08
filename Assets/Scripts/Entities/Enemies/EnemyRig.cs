@@ -52,8 +52,8 @@ namespace Entities.Enemies
             entity.initialHealth = entry.maxHealth;
             entity.Health = entry.maxHealth;
 
-            // Neutrals never take a turn, and an enemy without a brain just stands there.
-            bool thinks = entry.side == EnemiesData.Side.Enemy && entry.brain != null;
+            // Neutrals never take a turn, and an enemy or ally without a brain just stands there.
+            bool thinks = entry.TakesTurns && entry.brain != null;
             brainBehavior.Configure(entry.brain, entry.moveBudget);
             brainBehavior.enabled = thinks;
             entity.behavior = thinks ? brainBehavior : null;

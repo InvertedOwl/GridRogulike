@@ -19,6 +19,7 @@ namespace GridRoguelike.EditorTools
         private static readonly Color EmptySlotColor = new Color(0.5f, 0.5f, 0.5f, 0.18f);
         public static readonly Color ProblemColor = new Color(1f, 0.55f, 0.25f);
         public static readonly Color NeutralColor = new Color(0.62f, 0.62f, 0.62f);
+        public static readonly Color AllyColor = new Color(0.38f, 0.74f, 0.44f);
 
         private static GUIStyle _richLabel;
         private static GUIStyle _groupHeader;

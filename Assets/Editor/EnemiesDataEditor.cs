@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace GridRoguelike.EditorTools
 {
-    // Enemies grouped by type, with neutrals on their own, each row showing the character itself.
+    // Enemies grouped by type, with neutrals and allies on their own, each row showing the character itself.
     // Unfolding one shows a live preview of the enemy exactly as the game builds it from the base prefab,
     // with its health bar, status icons and intent bubble, each of which can be dragged up or down by its
     // line, above every field that makes the enemy. Renaming an enemy also renames it in every encounter, since encounters refer to
@@ -19,8 +19,9 @@ namespace GridRoguelike.EditorTools
     public class EnemiesDataEditor : Editor
     {
         private static readonly EnemyType[] EnemyTypes = (EnemyType[])Enum.GetValues(typeof(EnemyType));
-        private static readonly string[] GroupNames = EnemyTypes.Select(type => type.ToString()).Append("Neutral").ToArray();
+        private static readonly string[] GroupNames = EnemyTypes.Select(type => type.ToString()).Append("Neutral").Append("Ally").ToArray();
         private static readonly int NeutralGroup = EnemyTypes.Length;
+        private static readonly int AllyGroup = EnemyTypes.Length + 1;
         private static readonly Color EmptyThumbnailColor = new Color(0f, 0f, 0f, 0.2f);
 
         private const float RowHeight = 40f;
@@ -163,6 +164,9 @@ namespace GridRoguelike.EditorTools
             }
             else
             {
+                if (IsAlly(element))
+                    parts.Insert(0, "Ally");
+
                 UnityEngine.Object brain = element.FindPropertyRelative("brain").objectReferenceValue;
                 parts.Add(brain != null ? brain.name : "no brain");
             }
@@ -215,6 +219,10 @@ namespace GridRoguelike.EditorTools
             }
             if (neutral)
                 EditorGUILayout.LabelField(" ", "Neutrals never take a turn, so they don't use a brain.", EditorStyles.miniLabel);
+            else if (IsAlly(element))
+                EditorGUILayout.LabelField(" ",
+                    "Allies act right after the player. Aim their brain at Closest Opponent, not Player.",
+                    EditorStyles.miniLabel);
 
             DrawSection("Look");
             Field(element, "skeleton", "Spine character");
@@ -395,17 +403,31 @@ namespace GridRoguelike.EditorTools
             return element.FindPropertyRelative("side").intValue == (int)EnemiesData.Side.Neutral;
         }
 
+        private static bool IsAlly(SerializedProperty element)
+        {
+            return element.FindPropertyRelative("side").intValue == (int)EnemiesData.Side.Ally;
+        }
+
         private static int GroupOf(SerializedProperty element)
         {
             if (IsNeutral(element))
                 return NeutralGroup;
+
+            if (IsAlly(element))
+                return AllyGroup;
 
             return Math.Max(0, Array.IndexOf(EnemyTypes, (EnemyType)element.FindPropertyRelative("enemyType").intValue));
         }
 
         private static Color GroupColor(int group)
         {
-            return group == NeutralGroup ? DataInspectorKit.NeutralColor : DataInspectorKit.EnemyTypeColor(EnemyTypes[group]);
+            if (group == NeutralGroup)
+                return DataInspectorKit.NeutralColor;
+
+            if (group == AllyGroup)
+                return DataInspectorKit.AllyColor;
+
+            return DataInspectorKit.EnemyTypeColor(EnemyTypes[group]);
         }
 
         // ---------- Encounters ----------

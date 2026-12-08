@@ -8,16 +8,18 @@ using UnityEngine;
 namespace ScriptableObjects
 {
     /// <summary>
-    /// Every enemy and neutral in the game. They all spawn from one base prefab; each entry holds
+    /// Every enemy, neutral and ally in the game. They all spawn from one base prefab; each entry holds
     /// everything that makes one of them different, and the prefab's EnemyRig applies it on spawn.
     /// </summary>
     [CreateAssetMenu(fileName = "EnemiesDatabase", menuName = "Game/Enemies Database")]
     public class EnemiesData : ScriptableObject
     {
+        // New sides go at the end: entries store the side as a number.
         public enum Side
         {
             Enemy,
-            Neutral
+            Neutral,
+            Ally
         }
 
         [Serializable]
@@ -26,7 +28,8 @@ namespace ScriptableObjects
             [Tooltip("Encounters and passives refer to this enemy by this name.")]
             public string enemyName;
             public EnemyType enemyType;
-            [Tooltip("Enemies take turns and act. Neutrals never take a turn; they stand on the board and can be hit.")]
+            [Tooltip("Enemies take turns and act. Neutrals never take a turn; they stand on the board and can be hit. " +
+                     "Allies fight for the player: the player can't hit them, and they act right after the player's turn.")]
             public Side side = Side.Enemy;
             [Tooltip("Small picture for menus such as the encounter builder.")]
             public Sprite enemyIconPrefab;
@@ -56,7 +59,15 @@ namespace ScriptableObjects
             [Tooltip("Height of the intent bubble that shows what the enemy plans to do.")]
             public float intentHeight = 1.45f;
 
-            public EntityType EntityType => side == Side.Neutral ? EntityType.Neutral : EntityType.Enemy;
+            public EntityType EntityType => side switch
+            {
+                Side.Neutral => EntityType.Neutral,
+                Side.Ally => EntityType.Friendly,
+                _ => EntityType.Enemy
+            };
+
+            // Neutrals never take a turn; enemies and allies do when they have a brain.
+            public bool TakesTurns => side != Side.Neutral;
         }
 
         [Tooltip("The one prefab every enemy spawns from. Its EnemyRig applies an entry to it.")]

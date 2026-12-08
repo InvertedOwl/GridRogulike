@@ -26,9 +26,10 @@ namespace Entities.Enemies
             return EnemyBrainTargeting.TrySelectTargetTile(context, selector, range, canUseTile, out tile);
         }
 
-        protected bool IsOnlyLivingEnemy(EnemyTurnContext context)
+        // The last living enemy, or for an ally the last living ally.
+        protected bool IsAlone(EnemyTurnContext context)
         {
-            return EnemyBrainTargeting.CountLivingEnemies(context) <= 1;
+            return EnemyBrainTargeting.CountLivingOfOwnType(context) <= 1;
         }
     }
 }

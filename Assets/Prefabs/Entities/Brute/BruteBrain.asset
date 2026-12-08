@@ -87,15 +87,6 @@ MonoBehaviour:
     prePlanOption: Attack
     comment: 
     legacyPrePlanIntent: 0
-  - guid: 47ce37c6-b0f1-422c-a8e6-088682453589
-    title: Preplan
-    type: 4
-    editorPosition: {x: 315, y: -120}
-    rule: {fileID: 0}
-    condition: {fileID: 0}
-    prePlanOption: Status
-    comment: 
-    legacyPrePlanIntent: 0
   - guid: a22bb10d-5707-479b-9dc0-5a111aa5413c
     title: TargetDistanceCondition
     type: 2
@@ -117,7 +108,7 @@ MonoBehaviour:
   - guid: 20a01cfe-f953-4ab5-855c-2b70ee80fc15
     title: AddCardStatusToTargetRule
     type: 1
-    editorPosition: {x: 255, y: 540}
+    editorPosition: {x: 390, y: -75}
     rule: {fileID: 11400000, guid: b005618dd378b4c49afbfd117904d211, type: 2}
     condition: {fileID: 0}
     prePlanOption: 
@@ -136,9 +127,6 @@ MonoBehaviour:
   - fromNodeGuid: d6b507ec-00c0-4384-85ed-ba9334ee9b84
     toNodeGuid: a4fdef7a-062e-4a89-9b8a-aaf175b480b1
     outputName: 2
-  - fromNodeGuid: d6b507ec-00c0-4384-85ed-ba9334ee9b84
-    toNodeGuid: 47ce37c6-b0f1-422c-a8e6-088682453589
-    outputName: 3
   - fromNodeGuid: a039bd88-de43-46a3-9f2d-dcb6b2ac2035
     toNodeGuid: a22bb10d-5707-479b-9dc0-5a111aa5413c
     outputName: Move
@@ -153,4 +141,4 @@ MonoBehaviour:
     outputName: Attack
   - fromNodeGuid: a039bd88-de43-46a3-9f2d-dcb6b2ac2035
     toNodeGuid: 20a01cfe-f953-4ab5-855c-2b70ee80fc15
-    outputName: Status
+    outputName: Attack

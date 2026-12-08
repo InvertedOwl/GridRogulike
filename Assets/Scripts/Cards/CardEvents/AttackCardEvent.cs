@@ -114,7 +114,8 @@ namespace Cards.CardEvents
                     targetPosition,
                     modifiedAttack.amount,
                     modifiedAttack.status,
-                    modifiedAttack);
+                    modifiedAttack,
+                    entity);
                 PlayAttackHitFx(playing, targetPosition, hitFxKey);
                 RangedStatus.ConsumeAfterAttack(entity);
                 return result;

@@ -39,7 +39,12 @@ namespace Entities
         private const float PlayerDamageShakeDamping = 8f;
         private const float EnemyDamageShakeDamping = 10f;
         private const string MoveFxKey = "ToonPunchLight";
-        private const float MoveFxBackwardOffset = 0.75f;
+        private const float MoveFxScale = 0.7f;
+        // The move effect's own playback speed, used in place of the FXManager's so changing that leaves
+        // it alone. It still scales with the animation speed setting.
+        private const float MoveFxPlaybackSpeed = 0.8f;
+        // How far behind the entity the move effect starts, in hexes.
+        private const float MoveFxBackOffsetHexes = 0.25f;
         private Camera _previewHoverCamera;
 
         public Image turnIndicatorIcon;
@@ -121,6 +126,19 @@ namespace Entities
         public Vector2Int positionRowCol;
 
         public ParticleSystem hurtSystem;
+        private float? _hurtSystemBaseSpeed;
+
+        // The hurt particles play at the same speed as the FXManager's effects.
+        private void PlayHurtParticles()
+        {
+            if (hurtSystem == null)
+                return;
+
+            ParticleSystem.MainModule main = hurtSystem.main;
+            _hurtSystemBaseSpeed ??= main.simulationSpeed;
+            main.simulationSpeed = _hurtSystemBaseSpeed.Value * FXManager.EffectSpeed;
+            hurtSystem.Play();
+        }
         public StatusManager statusManager;
         public HealthBarManager healthBarManager;
         [SerializeField] private Vector3 boardWorldEulerAngles = new Vector3(-70f, 0f, 0f);
@@ -159,13 +177,85 @@ namespace Entities
             if (moveDirection.sqrMagnitude <= Mathf.Epsilon)
                 return;
 
-            Vector3 spawnPosition = Vector3.Lerp(sourcePosition, targetPosition, 0.5f) -
-                                    (moveDirection.normalized * MoveFxBackwardOffset);
-            if (FXManager.Instance.TryPlay(MoveFxKey, spawnPosition, out GameObject moveFx) &&
-                moveFx != null)
+            // Starts on the entity and is attached to it, so it travels with the entity to its new tile.
+            if (!FXManager.Instance.TryPlayAttached(MoveFxKey, transform, transform.position, out GameObject moveFx) ||
+                moveFx == null)
             {
-                moveFx.transform.rotation = Quaternion.LookRotation(moveDirection.normalized, Vector3.up);
+                return;
             }
+
+            // Lined up with the move as it looks on screen, bursting back the way the entity came from. The
+            // board tilts away from the camera, so the move itself points partly into the screen, and up or
+            // down moves would show the effect end-on. Its up faces the camera, the way the effect was made.
+            Camera mainCamera = Camera.main;
+            Vector3 towardCamera = mainCamera != null ? -mainCamera.transform.forward : Vector3.back;
+            Vector3 screenDirection = Vector3.ProjectOnPlane(moveDirection, towardCamera);
+            if (screenDirection.sqrMagnitude <= Mathf.Epsilon)
+                return;
+
+            moveFx.transform.rotation = Quaternion.LookRotation(-screenDirection.normalized, towardCamera);
+
+            // A bit smaller, down on the hex's face instead of the entity's raised standing point, and set back
+            // a little behind the entity on screen.
+            Vector3 downToHex = transform.parent != null
+                ? transform.parent.TransformVector(-boardLocalOffset)
+                : -boardLocalOffset;
+            moveFx.transform.localScale *= MoveFxScale;
+            // The FXManager already played it at EffectSpeed; swap that for the move effect's own speed.
+            float appliedSpeed = FXManager.EffectSpeed;
+            float speedChange = appliedSpeed > Mathf.Epsilon
+                ? MoveFxPlaybackSpeed * GameSettings.AnimationSpeed / appliedSpeed
+                : 1f;
+            foreach (ParticleSystem particles in moveFx.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                ParticleSystem.MainModule main = particles.main;
+                main.simulationSpeed *= speedChange;
+            }
+
+            moveFx.transform.position = transform.position + downToHex -
+                                        screenDirection.normalized * (MoveFxBackOffsetHexes * GetHexWorldSpacing());
+
+            // Moving down the screen, the effect is behind the entity, so it draws under it.
+            Vector3 screenUp = mainCamera != null ? mainCamera.transform.up : Vector3.up;
+            if (Vector3.Dot(screenDirection, screenUp) < 0f && TryGetBodySortingOrder(out int bodyOrder))
+            {
+                foreach (Renderer fxRenderer in moveFx.GetComponentsInChildren<Renderer>(true))
+                    fxRenderer.sortingOrder = bodyOrder - 1;
+            }
+        }
+
+        // The world distance between neighboring hexes.
+        private static float GetHexWorldSpacing()
+        {
+            if (HexGridManager.Instance == null)
+                return 1f;
+
+            return Vector3.Distance(
+                HexGridManager.Instance.GetHexWorldPosition(Vector2Int.zero),
+                HexGridManager.Instance.GetHexWorldPosition(
+                    HexGridManager.MoveHex(Vector2Int.zero, HexGridManager.HexDirections[0], 1)));
+        }
+
+        // The draw order of this entity's body: its Spine character, or an enemy's sprite when it has none.
+        private bool TryGetBodySortingOrder(out int order)
+        {
+            order = 0;
+
+            if (skeletonAnimation != null && skeletonAnimation.isActiveAndEnabled &&
+                skeletonAnimation.TryGetComponent(out MeshRenderer characterRenderer))
+            {
+                order = characterRenderer.sortingOrder;
+                return true;
+            }
+
+            EnemyRig rig = GetComponent<EnemyRig>();
+            if (rig != null && rig.Sprite != null && rig.Sprite.enabled)
+            {
+                order = rig.Sprite.sortingOrder;
+                return true;
+            }
+
+            return false;
         }
 
         private bool TryGetHexWorldPosition(Vector2Int coords, out Vector3 position)
@@ -213,6 +303,8 @@ namespace Entities
             if (healthBarManager != null)
                 healthBarManager.SetValues(Health, initialHealth, Shield);
 
+            _planHovered = HidesPlanUntilHovered && IsMouseHoveringThisEntity();
+
             UpdateEnemyPreviewArrowVisibility();
 
             UpdateEntityHoverState();
@@ -220,24 +312,31 @@ namespace Entities
             FollowEyes();
         }
 
+        // Allies keep their plans to themselves: their intent bubble, arrows and tile warnings only show
+        // while the mouse is over them, never from the tiles they're aiming at.
+        public bool HidesPlanUntilHovered => entityType == EntityType.Friendly;
+        public bool IsPlanPreviewVisible => !HidesPlanUntilHovered || _planHovered;
+        private bool _planHovered;
+
         protected virtual void UpdateEntityHoverState()
         {
         }
 
         private void UpdateEnemyPreviewArrowVisibility()
         {
-            if (entityType != EntityType.Enemy ||
+            if ((entityType != EntityType.Enemy && entityType != EntityType.Friendly) ||
                 arrowUUIDs.Count == 0 ||
                 SpriteArrowManager.Instance == null)
             {
                 return;
             }
 
-            bool isEntityHovered = IsMouseHoveringThisEntity();
+            bool isEntityHovered = HidesPlanUntilHovered ? _planHovered : IsMouseHoveringThisEntity();
             foreach (string arrowUUID in arrowUUIDs)
             {
                 bool isArrowHovered = isEntityHovered ||
-                                      (_arrowTargetPositions.TryGetValue(arrowUUID, out Vector2Int targetPosition) &&
+                                      (!HidesPlanUntilHovered &&
+                                       _arrowTargetPositions.TryGetValue(arrowUUID, out Vector2Int targetPosition) &&
                                        IsMouseHoveringHex(targetPosition));
 
                 SpriteArrowManager.Instance.SetEnemyPreviewArrowVisible(arrowUUID, isArrowHovered);
@@ -431,9 +530,9 @@ namespace Entities
                 return;
 
             Debug.Log("Damaged for " + damage);
-            
-            
-            hurtSystem.Play();
+
+
+            PlayHurtParticles();
 
             float healthBeforeDamage = Health;
             

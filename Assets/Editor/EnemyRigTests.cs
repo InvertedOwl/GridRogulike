@@ -51,7 +51,7 @@ namespace GridRoguelike.EditorTools.Tests
                     Assert.AreEqual(entry.maxHealth, rig.Entity.Health, who + ": starting health");
                     Assert.AreEqual(entry.EntityType, rig.Entity.entityType, who + ": side");
 
-                    bool thinks = entry.side == EnemiesData.Side.Enemy && entry.brain != null;
+                    bool thinks = entry.TakesTurns && entry.brain != null;
                     Assert.AreEqual(thinks, rig.Entity.behavior != null, who + ": acts only with a brain");
                     if (thinks)
                         Assert.AreSame(entry.brain, ((EnemyBrainBehavior)rig.Entity.behavior).BrainData, who + ": brain");

@@ -134,3 +134,18 @@ MonoBehaviour:
     healthBarHeight: -0.718
     statusIconsHeight: 1.6
     intentHeight: 1.657
+  - enemyName: Turret
+    enemyType: 0
+    side: 2
+    enemyIconPrefab: {fileID: 0}
+    maxHealth: 10
+    brain: {fileID: 11400000, guid: 3d2c57f020cc3b74eb0a203069704b1f, type: 2}
+    moveBudget: 3
+    skeleton: {fileID: 0}
+    sprite: {fileID: -8545213878337463310, guid: b7ade012e65fced42bd3f5721d5e40ee, type: 3}
+    characterOffset: {x: 0, y: 0.28, z: 0.13}
+    characterScale: 0.3
+    turnOrderIcon: {fileID: 0}
+    healthBarHeight: -0.9
+    statusIconsHeight: 1.6
+    intentHeight: 1.45

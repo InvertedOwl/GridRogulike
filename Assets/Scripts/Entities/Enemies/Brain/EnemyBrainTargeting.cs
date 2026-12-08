@@ -143,15 +143,17 @@ namespace Entities.Enemies
             }
         }
 
-        public static int CountLivingEnemies(EnemyTurnContext context)
+        // Living entities of the same type as this one, itself included: enemies for an enemy, allies for
+        // an ally. The player doesn't count for an ally, so an ally is alone once it's the last ally left.
+        public static int CountLivingOfOwnType(EnemyTurnContext context)
         {
-            if (context?.State == null)
+            if (context?.State == null || context.Self == null)
                 return 0;
 
             int count = 0;
             foreach (AbstractEntity entity in context.State.GetEntities())
             {
-                if (IsLiving(entity) && entity.entityType == EntityType.Enemy)
+                if (IsLiving(entity) && entity.entityType == context.Self.entityType)
                     count++;
             }
 
@@ -244,22 +246,20 @@ namespace Entities.Enemies
             return entity != null && entity.Health > 0;
         }
 
+        // An enemy's opponents are the player and allies; an ally's are the enemies.
         private static bool IsOpponent(EnemyTurnContext context, AbstractEntity entity)
         {
-            if (!IsLiving(entity) || entity == context.Self)
-                return false;
-
-            if (context.Self.entityType == EntityType.Enemy)
-                return entity.entityType == EntityType.Player || entity.entityType == EntityType.Friendly;
-
-            return entity.entityType == EntityType.Enemy;
+            return IsLiving(entity) &&
+                   entity != context.Self &&
+                   EntitySides.AreOpponents(context.Self, entity);
         }
 
+        // An enemy's allies are the other enemies; an ally's are the other allies and the player.
         private static bool IsAlly(EnemyTurnContext context, AbstractEntity entity)
         {
             return IsLiving(entity) &&
                    entity != context.Self &&
-                   entity.entityType == context.Self.entityType;
+                   EntitySides.AreAllies(context.Self, entity);
         }
 
         private static bool IsNeutral(EnemyTurnContext context, AbstractEntity entity)

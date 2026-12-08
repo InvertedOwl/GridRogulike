@@ -8,7 +8,7 @@ namespace Entities.Enemies
 
         public override bool TryPlan(EnemyTurnContext context)
         {
-            if (innerRule == null || innerRule == this || !IsOnlyLivingEnemy(context))
+            if (innerRule == null || innerRule == this || !IsAlone(context))
                 return false;
 
             return innerRule.TryPlan(context);

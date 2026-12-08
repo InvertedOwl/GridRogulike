@@ -18,6 +18,14 @@ namespace Entities.Enemies
             new Dictionary<string, int>();
         private bool _hasPrePlanned;
 
+        // The cycle positions and planning random from just before this turn's first plan. A turn can be
+        // planned again (after a push, a spawn, or an ally's turn start), and every re-plan starts from
+        // here, so a cycle still advances once per turn and an unchanged board gives the same plan.
+        private readonly Dictionary<string, int> _cycleIndicesBeforePlan =
+            new Dictionary<string, int>();
+        private RandomState _randomBeforePlan;
+        private bool _hasPlanSnapshot;
+
         public string CurrentPrePlanOption { get; private set; } = string.Empty;
 
         public EnemyBrainData BrainData => brainData;
@@ -53,6 +61,7 @@ namespace Entities.Enemies
                 return CurrentPrePlanOption;
 
             CurrentPrePlanOption = string.Empty;
+            _hasPlanSnapshot = false;
 
             if (self == null)
                 self = GetComponent<NonPlayerEntity>();
@@ -93,6 +102,8 @@ namespace Entities.Enemies
             if (self == null)
                 return new List<AbstractAction>();
 
+            TakeOrRestorePlanSnapshot();
+
             if (brainData == null || self == null || self.Health <= 0)
                 return self.plannedAction;
 
@@ -118,6 +129,27 @@ namespace Entities.Enemies
             }
 
             return self.plannedAction;
+        }
+
+        private void TakeOrRestorePlanSnapshot()
+        {
+            if (!_hasPlanSnapshot)
+            {
+                _cycleIndicesBeforePlan.Clear();
+                foreach (KeyValuePair<string, int> entry in _conditionCycleIndices)
+                    _cycleIndicesBeforePlan[entry.Key] = entry.Value;
+
+                _randomBeforePlan = self.EntityRandom?.Clone();
+                _hasPlanSnapshot = true;
+                return;
+            }
+
+            _conditionCycleIndices.Clear();
+            foreach (KeyValuePair<string, int> entry in _cycleIndicesBeforePlan)
+                _conditionCycleIndices[entry.Key] = entry.Value;
+
+            if (_randomBeforePlan != null && self.EntityRandom != null)
+                self.EntityRandom.CopyFrom(_randomBeforePlan);
         }
 
         private void ClearConcretePlan()

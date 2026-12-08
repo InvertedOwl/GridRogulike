@@ -7,7 +7,7 @@ namespace Entities.Enemies
     {
         protected override bool Evaluate(EnemyTurnContext context)
         {
-            return EnemyBrainTargeting.CountLivingEnemies(context) <= 1;
+            return EnemyBrainTargeting.CountLivingOfOwnType(context) <= 1;
         }
     }
 }

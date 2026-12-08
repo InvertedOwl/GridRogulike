@@ -12,7 +12,7 @@ namespace Entities.Enemies
 
         public override bool TryPlan(EnemyTurnContext context)
         {
-            if (!IsOnlyLivingEnemy(context))
+            if (!IsAlone(context))
                 return false;
 
             return TryFindDirectAttackLine(
