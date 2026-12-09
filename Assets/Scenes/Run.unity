@@ -16666,6 +16666,7 @@ MonoBehaviour:
   soundPitchRange: {x: 0.6, y: 1.4}
   sfxOutputGroup: {fileID: 0}
   sfxOutputGroupName: SFX
+  playbackSpeed: 0.25
 --- !u!4 &990691924
 Transform:
   m_ObjectHideFlags: 0
@@ -19677,7 +19678,7 @@ MonoBehaviour:
   m_HandleRect: {fileID: 1247426029}
   m_Direction: 0
   m_Value: 1
-  m_Size: 0.51592994
+  m_Size: 1
   m_NumberOfSteps: 0
   m_OnValueChanged:
     m_PersistentCalls:
