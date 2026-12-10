@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 using System;
 using Grid;
 using TMPro;
@@ -20,9 +21,24 @@ public class SpriteArrowManager : MonoBehaviour
     private readonly Dictionary<string, bool> enemyPreviewArrowLocalVisibility = new Dictionary<string, bool>();
     private bool enemyPreviewArrowsVisible = true;
 
+    private static readonly int ZTestId = Shader.PropertyToID("_ZTest");
+    // Copies of the arrow prefabs' materials that skip the depth test, one per source material.
+    private readonly Dictionary<Material, Material> _overTilesMaterials = new Dictionary<Material, Material>();
+
     void Awake ()
     {
         Instance = this;
+    }
+
+    private void OnDestroy()
+    {
+        foreach (Material copy in _overTilesMaterials.Values)
+        {
+            if (copy != null)
+                Destroy(copy);
+        }
+
+        _overTilesMaterials.Clear();
     }
 
     [Tooltip("Arrow used for attacks (DangerArrow). Its sprite and material define the look.")]
@@ -41,6 +57,7 @@ public class SpriteArrowManager : MonoBehaviour
     {
         GameObject prefab = kind == ArrowKind.Move && moveArrowPrefab != null ? moveArrowPrefab : arrowPrefab;
         GameObject arrow = Instantiate(prefab);
+        DrawOverTiles(arrow);
         string uuid = Guid.NewGuid().ToString();
         arrows.Add(uuid, arrow);
 
@@ -61,6 +78,38 @@ public class SpriteArrowManager : MonoBehaviour
             arrow.SetActive(enemyPreviewArrowsVisible && enemyPreviewArrowLocalVisibility[uuid]);
 
         return uuid;
+    }
+
+    // Arrows run along the tile tops, so part of them sits inside the tiles' opaque 3D meshes, which write
+    // depth and hide them whatever their Order in Layer. Swap in materials that skip the depth test (the
+    // arrow shaders' Depth Test property), so arrows draw over the tiles. Transparent sprites, entities
+    // included, still sort over them by Order in Layer.
+    private void DrawOverTiles(GameObject arrow)
+    {
+        foreach (Renderer arrowRenderer in arrow.GetComponentsInChildren<Renderer>(true))
+        {
+            Material[] materials = arrowRenderer.sharedMaterials;
+            bool changed = false;
+            for (int i = 0; i < materials.Length; i++)
+            {
+                Material source = materials[i];
+                if (source == null || !source.HasProperty(ZTestId))
+                    continue;
+
+                if (!_overTilesMaterials.TryGetValue(source, out Material copy) || copy == null)
+                {
+                    copy = new Material(source) { name = source.name + " (Over Tiles)" };
+                    copy.SetFloat(ZTestId, (float)CompareFunction.Always);
+                    _overTilesMaterials[source] = copy;
+                }
+
+                materials[i] = copy;
+                changed = true;
+            }
+
+            if (changed)
+                arrowRenderer.sharedMaterials = materials;
+        }
     }
 
     // The centre of a tile's top face, following the tile as it rises or sinks.

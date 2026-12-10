@@ -825,8 +825,9 @@ namespace Entities
             if (SpriteArrowManager.Instance == null)
                 return;
 
+            // Move arrows run along the hex floor; attack arrows come out of the body.
             string arrowUUID = SpriteArrowManager.Instance.CreateArrow(
-                ArrowOrigin(tail),
+                kind == SpriteArrowManager.ArrowKind.Move ? SpriteArrowManager.TileCenter(tail) : ArrowOrigin(tail),
                 SpriteArrowManager.TileCenter(head),
                 kind,
                 icon,
@@ -844,7 +845,7 @@ namespace Entities
             actionArrowUUIDs.Add(arrowUUID);
         }
 
-        // Where this entity's arrows start: the middle of its body, followed every frame. For a plan that
+        // Where this entity's attack arrows start: the middle of its body, followed every frame. For a plan that
         // starts from another hex (after a planned move), the same point carried over to that hex.
         public Func<Vector3> ArrowOrigin(Vector2Int sourceHex)
         {

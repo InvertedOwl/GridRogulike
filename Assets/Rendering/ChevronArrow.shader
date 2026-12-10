@@ -32,6 +32,11 @@ Shader "Custom/ChevronArrow"
 
         [Header(Fade)]
         _TailFade ("Tail Fade Length (world units)", Float) = 0
+
+        [Header(Depth)]
+        // Always draws it over opaque 3D meshes (the tiles' Obj), which write depth and so ignore Order
+        // in Layer. Transparent sprites, entities included, still sort by Order in Layer.
+        [Enum(UnityEngine.Rendering.CompareFunction)] _ZTest ("Depth Test", Float) = 4
     }
 
     SubShader
@@ -49,7 +54,7 @@ Shader "Custom/ChevronArrow"
         Blend SrcAlpha OneMinusSrcAlpha
         Cull Off
         ZWrite Off
-        ZTest LEqual
+        ZTest [_ZTest]
 
         Pass
         {

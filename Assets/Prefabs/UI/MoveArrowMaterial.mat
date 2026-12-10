@@ -46,6 +46,7 @@ Material:
     - _DstBlend: 10
     - _EnableExternalAlpha: 0
     - _Flip: 0
+    - _RotateWithObject: 1
     - _Slope: 0.97
     - _Spacing: 0.5
     - _Speed: -0.4

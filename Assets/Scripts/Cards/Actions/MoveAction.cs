@@ -48,8 +48,9 @@ namespace Cards.Actions
 
             Vector2Int newCoords = HexGridManager.MoveHex(this.entity.positionRowCol, _direction, _distance);
 
+            // Runs along the hex floor, from the entity's tile.
             arrowUUID = SpriteArrowManager.Instance.CreateArrow(
-                entity.ArrowOrigin(entity.positionRowCol),
+                SpriteArrowManager.TileCenter(entity.positionRowCol),
                 SpriteArrowManager.TileCenter(newCoords),
                 SpriteArrowManager.ArrowKind.Move);
         }

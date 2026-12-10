@@ -2,6 +2,9 @@
 // height is on Z). Because the pattern belongs to the world, not the sprite:
 //   - it never stretches when the object is scaled,
 //   - stripes on neighbouring tiles line up into one continuous pattern.
+// With Rotate With Object on, the stripes turn with the object (Angle is then measured from its X axis)
+// but stay anchored to the world: they don't move with it, so pieces with the same rotation still line
+// up, and they keep their world-unit spacing when it is scaled or stretched.
 // Tints by vertex color (SpriteRenderer.color) and multiplies by the sprite texture, so the
 // sprite's shape masks the stripes. Line Color is HDR, so it can go brighter than white for bloom.
 Shader "Custom/DiagonalLines"
@@ -17,12 +20,18 @@ Shader "Custom/DiagonalLines"
         _Spacing ("Spacing (world units)", Float) = 0.12
         _Thickness ("Thickness (fraction of spacing)", Range(0.02, 1)) = 0.4
         _Angle ("Angle (degrees)", Range(-180, 180)) = 45
+        [ToggleUI] _RotateWithObject ("Rotate With Object", Float) = 0
 
         [Header(Motion)]
         _Speed ("Scroll Speed (spacings per second)", Float) = 0
 
         [Header(Blending)]
         [Enum(AlphaBlend, 10, Additive, 1)] _DstBlend ("Blend Mode", Float) = 10
+
+        [Header(Depth)]
+        // Always draws it over opaque 3D meshes (the tiles' Obj), which write depth and so ignore Order
+        // in Layer. Transparent sprites, entities included, still sort by Order in Layer.
+        [Enum(UnityEngine.Rendering.CompareFunction)] _ZTest ("Depth Test", Float) = 4
     }
 
     SubShader
@@ -40,6 +49,7 @@ Shader "Custom/DiagonalLines"
         Blend SrcAlpha [_DstBlend]
         Cull Off
         ZWrite Off
+        ZTest [_ZTest]
 
         Pass
         {
@@ -62,6 +72,7 @@ Shader "Custom/DiagonalLines"
                 float _Spacing;
                 float _Thickness;
                 float _Angle;
+                float _RotateWithObject;
                 float _Speed;
             CBUFFER_END
 
@@ -80,12 +91,27 @@ Shader "Custom/DiagonalLines"
                 float2 boardPos : TEXCOORD1;
             };
 
+            // Where the stripes are laid out: the world position on the board's XY axes, or with Rotate With
+            // Object on the object's own X and Y axes. Either way it is measured from the world origin, not
+            // the object, so the pattern stays put and pieces sharing a rotation line up. The axes are
+            // normalized, so scale never stretches the stripes. Needs the object's own matrix, which the
+            // SRP Batcher keeps (dynamic batching, which bakes vertices into world space, would lose it).
+            float2 PatternPosition(float3 positionWS)
+            {
+                if (_RotateWithObject < 0.5)
+                    return positionWS.xy;
+
+                return float2(
+                    dot(positionWS, TransformObjectToWorldDir(float3(1, 0, 0))),
+                    dot(positionWS, TransformObjectToWorldDir(float3(0, 1, 0))));
+            }
+
             Varyings vert(Attributes input)
             {
                 Varyings output;
                 float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 output.positionCS = TransformWorldToHClip(positionWS);
-                output.boardPos = positionWS.xy;
+                output.boardPos = PatternPosition(positionWS);
                 output.color = input.color;
                 output.uv = input.uv;
                 return output;
@@ -94,7 +120,7 @@ Shader "Custom/DiagonalLines"
             half4 frag(Varyings input) : SV_Target
             {
                 // Distance across the stripes, in spacings. Stripes run along _Angle (0 = horizontal,
-                // 45 = "/"), so measure along their normal.
+                // 45 = "/"; along the object's X axis with Rotate With Object), so measure along their normal.
                 float angle = radians(_Angle);
                 float2 acrossStripes = float2(-sin(angle), cos(angle));
                 float phase = dot(input.boardPos, acrossStripes) / max(_Spacing, 1e-4) - _Time.y * _Speed;
