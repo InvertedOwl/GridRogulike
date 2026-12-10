@@ -48,7 +48,10 @@ namespace Cards.Actions
 
             Vector2Int newCoords = HexGridManager.MoveHex(this.entity.positionRowCol, _direction, _distance);
 
-            arrowUUID = SpriteArrowManager.Instance.CreateArrow(entity.positionRowCol, newCoords, Color.white, "");
+            arrowUUID = SpriteArrowManager.Instance.CreateArrow(
+                entity.ArrowOrigin(entity.positionRowCol),
+                SpriteArrowManager.TileCenter(newCoords),
+                SpriteArrowManager.ArrowKind.Move);
         }
 
         public override void HoverOff()

@@ -795,7 +795,7 @@ namespace Entities
                                 actionIndex,
                                 actionSourcePosition,
                                 pos,
-                                Color.red,
+                                SpriteArrowManager.ArrowKind.Attack,
                                 "AttackIcon",
                                 attack.amount);
                         }
@@ -805,7 +805,7 @@ namespace Entities
                                 actionIndex,
                                 actionSourcePosition,
                                 pos,
-                                Color.white,
+                                SpriteArrowManager.ArrowKind.Move,
                                 "",
                                 0);
                         }
@@ -818,7 +818,7 @@ namespace Entities
             int actionIndex,
             Vector2Int tail,
             Vector2Int head,
-            Color color,
+            SpriteArrowManager.ArrowKind kind,
             string icon,
             int amount)
         {
@@ -826,9 +826,9 @@ namespace Entities
                 return;
 
             string arrowUUID = SpriteArrowManager.Instance.CreateArrow(
-                tail,
-                head,
-                color,
+                ArrowOrigin(tail),
+                SpriteArrowManager.TileCenter(head),
+                kind,
                 icon,
                 amount,
                 enemyPreview: true);
@@ -843,7 +843,46 @@ namespace Entities
 
             actionArrowUUIDs.Add(arrowUUID);
         }
-        
+
+        // Where this entity's arrows start: the middle of its body, followed every frame. For a plan that
+        // starts from another hex (after a planned move), the same point carried over to that hex.
+        public Func<Vector3> ArrowOrigin(Vector2Int sourceHex)
+        {
+            Vector3 localBodyCentre = transform.InverseTransformPoint(GetBodyCentre());
+
+            Vector3 Evaluate() =>
+                transform.TransformPoint(localBodyCentre) +
+                SpriteArrowManager.GetTileCenter(sourceHex) -
+                SpriteArrowManager.GetTileCenter(positionRowCol);
+
+            Vector3 last = Evaluate();
+            return () =>
+            {
+                if (this != null) // Keep the last point once the entity is destroyed.
+                    last = Evaluate();
+                return last;
+            };
+        }
+
+        // The centre of the visible body: its Spine character, or an enemy's sprite when it has none.
+        private Vector3 GetBodyCentre()
+        {
+            Renderer body = null;
+            if (skeletonAnimation != null && skeletonAnimation.isActiveAndEnabled &&
+                skeletonAnimation.TryGetComponent(out MeshRenderer characterRenderer))
+            {
+                body = characterRenderer;
+            }
+            else
+            {
+                EnemyRig rig = GetComponent<EnemyRig>();
+                if (rig != null && rig.Sprite != null && rig.Sprite.enabled)
+                    body = rig.Sprite;
+            }
+
+            return body != null && body.bounds.size.sqrMagnitude > 0f ? body.bounds.center : transform.position;
+        }
+
 
         public virtual void Die()
         {

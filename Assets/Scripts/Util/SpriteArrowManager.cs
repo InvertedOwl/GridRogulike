@@ -1,13 +1,20 @@
 using System.Collections.Generic;
 using UnityEngine;
 using System;
+using Grid;
 using TMPro;
 using Util;
 
 public class SpriteArrowManager : MonoBehaviour
 {
+    public enum ArrowKind
+    {
+        Attack,
+        Move
+    }
+
     public static SpriteArrowManager Instance { get; private set; }
-    
+
     public Dictionary<string, GameObject> arrows = new Dictionary<string, GameObject>();
     private readonly HashSet<string> enemyPreviewArrows = new HashSet<string>();
     private readonly Dictionary<string, bool> enemyPreviewArrowLocalVisibility = new Dictionary<string, bool>();
@@ -17,13 +24,23 @@ public class SpriteArrowManager : MonoBehaviour
     {
         Instance = this;
     }
-    
+
+    [Tooltip("Arrow used for attacks (DangerArrow). Its sprite and material define the look.")]
     public GameObject arrowPrefab;
+    [Tooltip("Arrow used for moves (MoveArrow). Falls back to the attack arrow when empty.")]
+    public GameObject moveArrowPrefab;
 
-
-    public string CreateArrow(Vector2Int tail, Vector2Int head, Color newColor, string icon, int amount = 0, bool enemyPreview = false)
+    // Arrow from one tile's centre to another's.
+    public string CreateArrow(Vector2Int tail, Vector2Int head, ArrowKind kind, string icon = "", int amount = 0, bool enemyPreview = false)
     {
-        GameObject arrow = Instantiate(arrowPrefab);
+        return CreateArrow(TileCenter(tail), TileCenter(head), kind, icon, amount, enemyPreview);
+    }
+
+    // Arrow between two moving world points, re-read every frame (see AbstractEntity.ArrowOrigin and TileCenter).
+    public string CreateArrow(Func<Vector3> tail, Func<Vector3> head, ArrowKind kind, string icon = "", int amount = 0, bool enemyPreview = false)
+    {
+        GameObject prefab = kind == ArrowKind.Move && moveArrowPrefab != null ? moveArrowPrefab : arrowPrefab;
+        GameObject arrow = Instantiate(prefab);
         string uuid = Guid.NewGuid().ToString();
         arrows.Add(uuid, arrow);
 
@@ -33,32 +50,38 @@ public class SpriteArrowManager : MonoBehaviour
             enemyPreviewArrowLocalVisibility[uuid] = false;
         }
 
-        SpriteArrowController controller = GetArrowController(arrow);
-        controller.head = head;
-        controller.Tail = tail;
-        controller.SetColor(newColor);
+        SpriteArrowController controller = arrow.GetComponentInChildren<SpriteArrowController>(true);
+        if (controller == null)
+            controller = arrow.AddComponent<SpriteArrowController>();
+        controller.SetEndpoints(tail, head);
 
         SetArrowIcon(controller, icon, amount);
 
         if (enemyPreview)
             arrow.SetActive(enemyPreviewArrowsVisible && enemyPreviewArrowLocalVisibility[uuid]);
-        
+
         return uuid;
     }
 
-    private SpriteArrowController GetArrowController(GameObject arrow)
+    // The centre of a tile's top face, following the tile as it rises or sinks.
+    public static Func<Vector3> TileCenter(Vector2Int hex)
     {
-        SpriteArrowController controller = arrow.GetComponentInChildren<SpriteArrowController>();
-        if (controller != null)
-            return controller;
-
-        LineRenderer lineRenderer = arrow.GetComponentInChildren<LineRenderer>();
-        GameObject target = lineRenderer != null ? lineRenderer.gameObject : arrow.transform.GetChild(0).gameObject;
-        controller = target.AddComponent<SpriteArrowController>();
-        controller.lineRenderer = lineRenderer;
-        return controller;
+        return () => GetTileCenter(hex);
     }
 
+    public static Vector3 GetTileCenter(Vector2Int hex)
+    {
+        HexGridManager grid = HexGridManager.Instance;
+        if (grid == null)
+            return Vector3.zero;
+
+        if (grid._hexObjects.TryGetValue(hex, out GameObject tile) && tile != null)
+            return tile.transform.position;
+
+        return grid.GetHexWorldPosition(hex);
+    }
+
+    // Shows the IconList child named after the icon, if the arrow prefab has one.
     private void SetArrowIcon(SpriteArrowController controller, string icon, int amount)
     {
         Transform iconContainer = controller.IconContainer;
@@ -84,24 +107,14 @@ public class SpriteArrowManager : MonoBehaviour
 
     public void DestroyArrow(string uuid)
     {
+        if (string.IsNullOrEmpty(uuid) || !arrows.TryGetValue(uuid, out GameObject arrow))
+            return;
 
-        try
-        {
-            if (!arrows.ContainsKey(uuid))
-            {
-                return;
-            }
-
-            enemyPreviewArrows.Remove(uuid);
-            enemyPreviewArrowLocalVisibility.Remove(uuid);
-            Destroy(arrows[uuid]);
-            arrows.Remove(uuid);
-        }
-        catch (Exception e)
-        {
-            
-        }
-            
+        enemyPreviewArrows.Remove(uuid);
+        enemyPreviewArrowLocalVisibility.Remove(uuid);
+        if (arrow != null)
+            Destroy(arrow);
+        arrows.Remove(uuid);
     }
 
     public void SetEnemyPreviewArrowsVisible(bool visible)

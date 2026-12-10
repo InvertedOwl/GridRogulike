@@ -1,296 +1,120 @@
-using Grid;
+using System;
 using UnityEngine;
 
 namespace Util
 {
+    // Stretches an arrow sprite (the chevron "Square") from a tail point to a head point every frame.
+    // The sprite's +X runs tail -> head and its X scale is set so it spans exactly that distance. It turns
+    // around that line to face the camera (an axial billboard), so the chevrons stay readable from any angle.
+    // The endpoints are functions so the arrow follows entities and tiles as they move or change height.
+    [DefaultExecutionOrder(1000)] // After whatever moves entities and tiles this frame.
     public class SpriteArrowController : MonoBehaviour
     {
-        private const string BorderLayerName = "WorldUI";
+        [Tooltip("The stretched sprite. Defaults to the first SpriteRenderer under this object.")]
+        public SpriteRenderer body;
+        [Tooltip("Camera to face. Defaults to Camera.main.")]
+        public Camera viewCamera;
+        [Tooltip("World units left empty at the tail end.")]
+        public float startPadding;
+        [Tooltip("World units left empty at the head end.")]
+        public float endPadding;
 
-        public float heightScale = 1; 
-        public LineRenderer lineRenderer;
-        public LineRenderer borderLineRenderer;
-        public Transform iconContainer;
-        public Transform arrowHead;
-        public SpriteRenderer arrowHeadRenderer;
-        public Transform arrowHeadBorder;
-        public SpriteRenderer arrowHeadBorderRenderer;
-        public bool createBorderIfMissing = true;
-        public Color borderColor = Color.black;
-        public float lineBorderWidthMultiplier = 1.75f;
-        public float arrowHeadBorderScaleMultiplier = 1.25f;
-        public float startPadding = 0.75f;
-        public float endPadding = 0.75f;
-        public float arrowHeadOffset = 0f;
-        public float arrowHeadAngleOffset = -90f;
-        public float iconHeadOffset = 0f;
-        [Range(0f, 1f)] public float iconHeightLerp = 0.5f;
-        public float zPosition = 0.9601f;
-
-        public Vector2Int Tail
-        {
-            get {return _tail;}
-            set
-            {
-                _tail = value;
-                SetArrowPos(Tail, head);
-            }
-        }
-        private Vector2Int _tail;
-        public Vector2Int head;
-
-        private void Awake()
-        {
-            CacheReferences();
-        }
+        private Func<Vector3> _tail;
+        private Func<Vector3> _head;
+        private Transform _iconContainer;
 
         public Transform IconContainer
         {
             get
             {
                 CacheReferences();
-                return iconContainer;
+                return _iconContainer;
             }
         }
 
-        public void Update()
+        public void SetEndpoints(Func<Vector3> tail, Func<Vector3> head)
         {
-            SetArrowPos(_tail, head);
+            _tail = tail;
+            _head = head;
+            Refresh();
         }
 
-        public void SetColor(Color color)
+        private void LateUpdate()
         {
-            CacheReferences();
-
-            color.a = 1f;
-            if (lineRenderer != null)
-            {
-                lineRenderer.startColor = color * lineRenderer.startColor;
-                lineRenderer.endColor = color * lineRenderer.endColor;
-            }
-
-            SetArrowHeadColor();
+            Refresh();
         }
 
-        private void SetArrowPos(Vector2Int tail, Vector2Int head)
+        public void Refresh()
         {
-            Vector2 tailWorldPos = HexGridManager.GetHexCenter(tail.x, tail.y);
-            Vector2 headWorldPos = HexGridManager.GetHexCenter(head.x, head.y);
-            Vector2 arrowWorldPos2d = (tailWorldPos + headWorldPos)/2.0f;
-
-            float distance = Vector2.Distance(tailWorldPos, headWorldPos);
-            float scaledDistance = distance * heightScale;
-            float lineLength = Mathf.Max(0f, scaledDistance - startPadding - endPadding);
-            Vector2 direction = distance > 0f ? (headWorldPos - tailWorldPos) / distance : Vector2.up;
-            Vector3 centerShift = new Vector3(direction.x, direction.y, 0f) * ((startPadding - endPadding) / 2f);
-            Vector3 center = new Vector3(arrowWorldPos2d.x, arrowWorldPos2d.y, zPosition) + centerShift;
-            Vector3 planarOffset = new Vector3(direction.x, direction.y, 0f) * (lineLength / 2f);
-            Vector3 lineStart = center - planarOffset;
-            Vector3 lineEnd = center + planarOffset;
-
-            int tailHeight = HexGridManager.Instance != null
-                ? HexGridManager.Instance.GetHeight(tail)
-                : 0;
-            int headHeight = HexGridManager.Instance != null
-                ? HexGridManager.Instance.GetHeight(head)
-                : 0;
-            lineStart.z = zPosition + HexGridManager.GetTileHeightWorldOffset(tailHeight);
-            lineEnd.z = zPosition + HexGridManager.GetTileHeightWorldOffset(headHeight);
-
-            center = (lineStart + lineEnd) / 2f;
-            Vector3 offset = (lineEnd - lineStart) / 2f;
-
-            float iconHeight = Mathf.Lerp(lineStart.z, lineEnd.z, iconHeightLerp);
-            SetIconPosition(lineEnd, direction, iconHeight);
-
-            if (lineRenderer == null)
+            if (_tail == null || _head == null)
                 return;
 
-            SetLinePosition(borderLineRenderer, center, offset);
-            SetLinePosition(lineRenderer, center, offset);
+            CacheReferences();
+            if (body == null || body.sprite == null)
+                return;
 
-            SetArrowHeadPosition(lineEnd, direction);
-            SetBorderColor();
-            SetArrowHeadColor();
+            Vector3 tail = _tail();
+            Vector3 toHead = _head() - tail;
+            float distance = toHead.magnitude;
+            float length = distance - startPadding - endPadding;
+            body.enabled = length > 1e-4f;
+            if (!body.enabled)
+                return;
+
+            Vector3 direction = toHead / distance;
+            Vector3 start = tail + direction * startPadding;
+            Vector3 end = start + direction * length;
+
+            transform.SetPositionAndRotation(start, FacingRotation(direction, (start + end) * 0.5f));
+
+            // Stretch along local X. Sprite bounds are in the sprite's own units, so any sprite size or pivot
+            // works; the body is centred on the tail -> head line (its authored X/Y position is replaced).
+            float rootScaleX = Mathf.Abs(transform.lossyScale.x) > 1e-4f ? transform.lossyScale.x : 1f;
+            float localLength = length / rootScaleX;
+            Bounds spriteBounds = body.sprite.bounds;
+            Transform bodyTransform = body.transform;
+
+            Vector3 scale = bodyTransform.localScale;
+            scale.x = localLength / Mathf.Max(spriteBounds.size.x, 1e-4f);
+            bodyTransform.localScale = scale;
+            bodyTransform.localRotation = Quaternion.identity;
+            bodyTransform.localPosition = new Vector3(
+                localLength * 0.5f - spriteBounds.center.x * scale.x,
+                -spriteBounds.center.y * scale.y,
+                0f);
+
+            if (_iconContainer != null)
+                _iconContainer.position = end;
+        }
+
+        // +X along the arrow, rolled about it so the sprite's face points as much at the camera as it can.
+        private Quaternion FacingRotation(Vector3 direction, Vector3 centre)
+        {
+            if (viewCamera == null)
+                viewCamera = Camera.main;
+
+            Vector3 toCamera = viewCamera == null ? Vector3.back
+                : viewCamera.orthographic ? -viewCamera.transform.forward
+                : viewCamera.transform.position - centre;
+
+            Vector3 normal = Vector3.ProjectOnPlane(toCamera, direction);
+            if (normal.sqrMagnitude < 1e-8f) // Looking straight down the arrow: lie flat on the board instead.
+                normal = Vector3.ProjectOnPlane(Vector3.back, direction);
+            if (normal.sqrMagnitude < 1e-8f)
+                normal = Vector3.ProjectOnPlane(Vector3.up, direction);
+
+            // Sprites show their face toward -Z. With right = direction, up = forward x right.
+            Vector3 forward = -normal.normalized;
+            return Quaternion.LookRotation(forward, Vector3.Cross(forward, direction));
         }
 
         private void CacheReferences()
         {
-            if (lineRenderer == null)
-                lineRenderer = GetComponent<LineRenderer>() ?? GetComponentInChildren<LineRenderer>();
+            if (body == null)
+                body = GetComponentInChildren<SpriteRenderer>(true);
 
-            if (borderLineRenderer == null)
-                borderLineRenderer = FindBorderLineRenderer();
-
-            if (iconContainer == null)
-                iconContainer = FindIconContainer();
-
-            if (arrowHead == null)
-                arrowHead = FindArrowHead();
-
-            if (arrowHeadRenderer == null && arrowHead != null)
-                arrowHeadRenderer = arrowHead.GetComponent<SpriteRenderer>();
-
-            if (arrowHeadBorder == null)
-                arrowHeadBorder = FindArrowHeadBorder();
-
-            if (arrowHeadBorderRenderer == null && arrowHeadBorder != null)
-                arrowHeadBorderRenderer = arrowHeadBorder.GetComponent<SpriteRenderer>();
-
-            if (createBorderIfMissing)
-            {
-                EnsureBorderLineRenderer();
-                EnsureArrowHeadBorder();
-            }
-        }
-
-        private void SetLinePosition(LineRenderer targetLineRenderer, Vector3 center, Vector3 offset)
-        {
-            if (targetLineRenderer == null)
-                return;
-
-            targetLineRenderer.positionCount = 2;
-            if (targetLineRenderer.useWorldSpace)
-            {
-                targetLineRenderer.SetPosition(0, center - offset);
-                targetLineRenderer.SetPosition(1, center + offset);
-            }
-            else
-            {
-                targetLineRenderer.transform.position = center;
-                targetLineRenderer.SetPosition(0, -offset);
-                targetLineRenderer.SetPosition(1, offset);
-            }
-        }
-
-        private void SetArrowHeadPosition(Vector3 lineEnd, Vector2 direction)
-        {
-            if (arrowHead == null)
-                return;
-
-            Vector3 direction3 = new Vector3(direction.x, direction.y, 0f);
-            arrowHead.position = lineEnd + direction3 * arrowHeadOffset;
-
-            float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
-            arrowHead.rotation = Quaternion.Euler(0f, 0f, angle + arrowHeadAngleOffset);
-
-            if (arrowHeadBorder == null)
-                return;
-
-            arrowHeadBorder.position = arrowHead.position;
-            arrowHeadBorder.rotation = arrowHead.rotation;
-            arrowHeadBorder.localScale = arrowHead.localScale * arrowHeadBorderScaleMultiplier;
-        }
-
-        private void SetIconPosition(Vector3 lineEnd, Vector2 direction, float midpointHeight)
-        {
-            if (iconContainer == null)
-                return;
-
-            Vector3 direction3 = new Vector3(direction.x, direction.y, 0f);
-            Vector3 iconPosition = lineEnd + direction3 * iconHeadOffset;
-            iconPosition.z = midpointHeight;
-            iconContainer.position = iconPosition;
-        }
-
-        private void SetArrowHeadColor()
-        {
-            if (arrowHeadRenderer == null || lineRenderer == null)
-                return;
-
-            arrowHeadRenderer.color = lineRenderer.endColor;
-        }
-
-        private void SetBorderColor()
-        {
-            if (borderLineRenderer != null)
-            {
-                borderLineRenderer.startColor = borderColor;
-                borderLineRenderer.endColor = borderColor;
-            }
-
-            if (arrowHeadBorderRenderer != null)
-                arrowHeadBorderRenderer.color = borderColor;
-        }
-
-        private LineRenderer FindBorderLineRenderer()
-        {
-            Transform found = transform.Find("LineBorder");
-            if (found == null && transform.parent != null)
-                found = transform.parent.Find("LineBorder");
-
-            return found != null ? found.GetComponent<LineRenderer>() : null;
-        }
-
-        private void EnsureBorderLineRenderer()
-        {
-            if (borderLineRenderer != null || lineRenderer == null)
-                return;
-
-            GameObject borderLine = new GameObject("LineBorder");
-            borderLine.layer = LayerMask.NameToLayer(BorderLayerName);
-            borderLine.transform.SetParent(lineRenderer.transform.parent, false);
-            borderLine.transform.SetSiblingIndex(lineRenderer.transform.GetSiblingIndex());
-
-            borderLineRenderer = borderLine.AddComponent<LineRenderer>();
-            borderLineRenderer.sharedMaterial = lineRenderer.sharedMaterial;
-            borderLineRenderer.useWorldSpace = lineRenderer.useWorldSpace;
-            borderLineRenderer.widthCurve = lineRenderer.widthCurve;
-            borderLineRenderer.widthMultiplier = lineRenderer.widthMultiplier * lineBorderWidthMultiplier;
-            borderLineRenderer.numCornerVertices = lineRenderer.numCornerVertices;
-            borderLineRenderer.numCapVertices = lineRenderer.numCapVertices;
-            borderLineRenderer.alignment = lineRenderer.alignment;
-            borderLineRenderer.textureMode = lineRenderer.textureMode;
-            borderLineRenderer.textureScale = lineRenderer.textureScale;
-            borderLineRenderer.sortingLayerID = lineRenderer.sortingLayerID;
-            borderLineRenderer.sortingOrder = lineRenderer.sortingOrder - 1;
-            SetBorderColor();
-        }
-
-        private void EnsureArrowHeadBorder()
-        {
-            if (arrowHeadBorderRenderer != null || arrowHeadRenderer == null || arrowHead == null)
-                return;
-
-            GameObject borderHead = new GameObject("ArrowHeadBorder");
-            borderHead.layer = LayerMask.NameToLayer(BorderLayerName);
-            borderHead.transform.SetParent(arrowHead.parent, false);
-            borderHead.transform.SetSiblingIndex(arrowHead.GetSiblingIndex());
-
-            arrowHeadBorder = borderHead.transform;
-            arrowHeadBorderRenderer = borderHead.AddComponent<SpriteRenderer>();
-            arrowHeadBorderRenderer.sprite = arrowHeadRenderer.sprite;
-            arrowHeadBorderRenderer.sharedMaterial = arrowHeadRenderer.sharedMaterial;
-            arrowHeadBorderRenderer.sortingLayerID = arrowHeadRenderer.sortingLayerID;
-            arrowHeadBorderRenderer.sortingOrder = arrowHeadRenderer.sortingOrder - 1;
-            SetBorderColor();
-        }
-
-        private Transform FindIconContainer()
-        {
-            Transform found = transform.Find("IconList");
-            if (found != null)
-                return found;
-
-            return transform.parent != null ? transform.parent.Find("IconList") : null;
-        }
-
-        private Transform FindArrowHead()
-        {
-            Transform found = transform.Find("ArrowHead");
-            if (found != null)
-                return found;
-
-            return transform.parent != null ? transform.parent.Find("ArrowHead") : null;
-        }
-
-        private Transform FindArrowHeadBorder()
-        {
-            Transform found = transform.Find("ArrowHeadBorder");
-            if (found != null)
-                return found;
-
-            return transform.parent != null ? transform.parent.Find("ArrowHeadBorder") : null;
+            if (_iconContainer == null)
+                _iconContainer = transform.Find("IconList");
         }
     }
 }

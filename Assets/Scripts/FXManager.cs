@@ -38,7 +38,7 @@ public class FXManager : MonoBehaviour
     [SerializeField] private AudioMixerGroup sfxOutputGroup;
     [SerializeField] private string sfxOutputGroupName = "SFX";
     [Tooltip("How fast every effect plays, before the animation speed setting. 1 is the effects' own speed; 0.25 plays them at a quarter speed.")]
-    [SerializeField, Range(0.05f, 2f)] private float playbackSpeed = 1.2f;
+    private float playbackSpeed = 0.6f;
 
     /// <summary>How fast effects play: the playback speed times the animation speed setting.</summary>
     public static float EffectSpeed =>

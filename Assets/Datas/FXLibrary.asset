@@ -27,6 +27,12 @@ MonoBehaviour:
     lifetime: 2
     usePrefabRotation: 1
     parentToTarget: 0
+  - key: ExplosionNovaSmallFire
+    prefab: {fileID: 103350, guid: 5ea442f5d97b58843a80992f3d61e220, type: 3}
+    spawnOffset: {x: 0, y: 0, z: 0}
+    lifetime: 2
+    usePrefabRotation: 1
+    parentToTarget: 0
   - key: LaserExplosionBlue
     prefab: {fileID: 102984, guid: 63782bd2b5a23754181adaf65653088a, type: 3}
     spawnOffset: {x: 0, y: 0, z: 0}
@@ -83,6 +89,12 @@ MonoBehaviour:
     parentToTarget: 0
   - key: StunExplosion
     prefab: {fileID: 123268, guid: 775fb3e8f5df827428272416a14d9adf, type: 3}
+    spawnOffset: {x: 0, y: 0, z: 0}
+    lifetime: 2
+    usePrefabRotation: 1
+    parentToTarget: 0
+  - key: TargetHitExplosion
+    prefab: {fileID: 1272483159307946, guid: cc0bdc9defd87ef4fba2c3954f1bb0d1, type: 3}
     spawnOffset: {x: 0, y: 0, z: 0}
     lifetime: 2
     usePrefabRotation: 1

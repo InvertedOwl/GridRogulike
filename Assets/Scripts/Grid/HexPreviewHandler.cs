@@ -124,7 +124,7 @@ public class HexPreviewHandler : MonoBehaviour
         }
         catch (Exception) { }
 
-        UpdateAttackEdges(hasAttack);
+        UpdateDanger(hasAttack);
     }
 
     private void UpdateDamageHere(int amountOfDamage)
@@ -316,37 +316,9 @@ public class HexPreviewHandler : MonoBehaviour
         return entity == null || entity.IsPlanPreviewVisible;
     }
 
-    private void UpdateAttackEdges(bool thisHexHasDamage)
+    private void UpdateDanger(bool thisHexHasDamage)
     {
-        foreach (string direction in HexGridManager.HexDirections)
-        {
-            SetEdge(GetEdgeName(direction), thisHexHasDamage);
-        }
-    }
-
-    private string GetEdgeName(string direction)
-    {
-        return direction switch
-        {
-            "e" => "EdgeSEParent",
-            "ne" => "EdgeNEParent",
-            "nw" => "EdgeNParent",
-            "w" => "EdgeNWParent",
-            "sw" => "EdgeSWParent",
-            "se" => "EdgeSParent",
-            _ => ""
-        };
-    }
-
-    private void SetEdge(string edgeName, bool value)
-    {
-        if (string.IsNullOrEmpty(edgeName))
-            return;
-
-        try
-        {
-            GoList.GetValue(edgeName).SetActive(value);
-        }
-        catch (Exception) { }
+        if (GoList != null && GoList.TryGetValue("Danger", out GameObject danger) && danger != null)
+            danger.SetActive(thisHexHasDamage);
     }
 }

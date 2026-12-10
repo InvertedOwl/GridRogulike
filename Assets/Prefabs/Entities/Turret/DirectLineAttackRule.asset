@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: DirectLineAttackRule
   m_EditorClassIdentifier: Assembly-CSharp::Entities.Enemies.DirectLineAttackRule
   alwaysPlan: 0
-  hitVfx: MagicNovaBlue
+  hitVfx: ExplosionNovaSmallFire
   targetSelector: 2
   damage: 3
   range: 3

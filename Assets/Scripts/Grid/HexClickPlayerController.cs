@@ -464,9 +464,9 @@ namespace Grid {
                         .Sum(attack => attack.amount);
 
                     arrowUUID = SpriteArrowManager.Instance.CreateArrow(
-                        targetPreviewState.player.positionRowCol,
-                        hexPosition,
-                        Color.red,
+                        targetPreviewState.player.ArrowOrigin(targetPreviewState.player.positionRowCol),
+                        SpriteArrowManager.TileCenter(hexPosition),
+                        SpriteArrowManager.ArrowKind.Attack,
                         "AttackIcon",
                         amount);
                 }
@@ -501,9 +501,9 @@ namespace Grid {
                     true);
 
                 arrowUUID = SpriteArrowManager.Instance.CreateArrow(
-                    playingState.player.positionRowCol,
-                    hexPosition,
-                    Color.red,
+                    playingState.player.ArrowOrigin(playingState.player.positionRowCol),
+                    SpriteArrowManager.TileCenter(hexPosition),
+                    SpriteArrowManager.ArrowKind.Attack,
                     "AttackIcon",
                     previewAttack.amount);
             }
