@@ -35,6 +35,9 @@ namespace Entities
         // The enemies database entry this was spawned from (like "Turret"), so cards can find every one of a kind.
         public string EntryName { get; set; } = string.Empty;
 
+        // A neutral whose database entry says enemies can't hit it (like a crystal). See EntitySides.IsSpared.
+        public bool ImmuneToEnemies { get; set; }
+
 
         public override void Damage(int damage, bool triggerDamageReceivedStatuses = true)
         {

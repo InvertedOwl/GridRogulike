@@ -21,6 +21,22 @@ namespace Entities
                    (IsPlayerSide(first.entityType) && IsPlayerSide(second.entityType));
         }
 
+        /// <summary>
+        /// Whether an attack from attacker passes over target. The player and allies never hurt each other, and
+        /// enemies can't hurt a neutral that's immune to them (like a crystal). Enemies still hit each other, and an
+        /// attack with no attacker (like an exploding tile) hits everyone.
+        /// </summary>
+        public static bool IsSpared(AbstractEntity attacker, AbstractEntity target)
+        {
+            if (attacker == null || target == null || attacker == target)
+                return false;
+
+            if (IsPlayerSide(attacker.entityType) && IsPlayerSide(target.entityType))
+                return true;
+
+            return attacker.entityType == EntityType.Enemy && target is NonPlayerEntity { ImmuneToEnemies: true };
+        }
+
         /// <summary>On opposite sides: an enemy and the player or one of the player's allies.</summary>
         public static bool AreOpponents(AbstractEntity first, AbstractEntity second)
         {

@@ -152,6 +152,7 @@ MonoBehaviour:
   - enemyName: Crystal
     enemyType: 0
     side: 1
+    immuneToEnemies: 1
     enemyIconPrefab: {fileID: 0}
     maxHealth: 20
     brain: {fileID: 0}

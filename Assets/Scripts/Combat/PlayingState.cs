@@ -1304,8 +1304,8 @@ namespace StateManager
 
         /// <summary>
         /// Damages everyone on a tile and applies the status. The attacker is whoever made the attack, when it's
-        /// known: the player and allies never hurt each other, so a player's area attack passes over allies and an
-        /// ally's attack passes over the player.
+        /// known: an attack passes over anyone <see cref="EntitySides.IsSpared"/> from it, like the player's area
+        /// attack over allies, or an enemy's attack over a crystal.
         /// </summary>
         public WorldEventResult DamageEntities(
             Vector2Int coords,
@@ -1318,7 +1318,7 @@ namespace StateManager
 
             foreach (AbstractEntity entity in entities)
             {
-                if (entity.positionRowCol != coords || IsFriendlyFire(attacker, entity))
+                if (entity.positionRowCol != coords || EntitySides.IsSpared(attacker, entity))
                     continue;
 
                 float healthBeforeDamage = entity.Health;
@@ -1348,16 +1348,6 @@ namespace StateManager
         public void RefreshIntent(AbstractEntity entity)
         {
             EnemyPlanner.QueueIntentRefresh(entity);
-        }
-
-        // Enemies keep hitting each other as before; only the player's side is spared from itself.
-        private static bool IsFriendlyFire(AbstractEntity attacker, AbstractEntity target)
-        {
-            return attacker != null &&
-                   target != null &&
-                   attacker != target &&
-                   EntitySides.IsPlayerSide(attacker.entityType) &&
-                   EntitySides.IsPlayerSide(target.entityType);
         }
 
         /// <summary>Shows a tile's icon: a battle tile's, else a countdown's, else the tile type's own.</summary>

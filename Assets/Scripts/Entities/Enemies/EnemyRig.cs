@@ -48,6 +48,7 @@ namespace Entities.Enemies
         {
             gameObject.name = string.IsNullOrEmpty(entry.enemyName) ? "Enemy" : entry.enemyName;
             entity.EntryName = entry.enemyName ?? string.Empty;
+            entity.ImmuneToEnemies = entry.side == EnemiesData.Side.Neutral && entry.immuneToEnemies;
 
             entity.entityType = entry.EntityType;
             entity.initialHealth = entry.maxHealth;

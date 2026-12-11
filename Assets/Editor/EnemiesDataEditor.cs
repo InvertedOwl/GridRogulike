@@ -248,6 +248,8 @@ namespace GridRoguelike.EditorTools
             DrawNameField(element);
             Field(element, "enemyType", "Type");
             Field(element, "side", "Side");
+            if (IsNeutral(element))
+                Field(element, "immuneToEnemies", "Enemies can't hit it");
             Field(element, "enemyIconPrefab", "Menu icon");
 
             DrawSection("Stats");

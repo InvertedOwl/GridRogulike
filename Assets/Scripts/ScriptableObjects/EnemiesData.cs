@@ -31,6 +31,9 @@ namespace ScriptableObjects
             [Tooltip("Enemies take turns and act. Neutrals never take a turn; they stand on the board and can be hit. " +
                      "Allies fight for the player: the player can't hit them, and they act right after the player's turn.")]
             public Side side = Side.Enemy;
+            [Tooltip("Neutrals only: enemies' attacks pass over it, so it takes no damage or status from them and doesn't " +
+                     "react to them (a crystal doesn't burst). The player, allies and exploding tiles still hit it.")]
+            public bool immuneToEnemies;
             [Tooltip("Small picture for menus such as the encounter builder.")]
             public Sprite enemyIconPrefab;
 

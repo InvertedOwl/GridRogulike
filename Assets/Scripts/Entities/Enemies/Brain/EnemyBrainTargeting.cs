@@ -262,9 +262,12 @@ namespace Entities.Enemies
                    EntitySides.AreAllies(context.Self, entity);
         }
 
+        // Neutrals this brain's attacks would pass over (like a crystal, for an enemy) aren't worth aiming at.
         private static bool IsNeutral(EnemyTurnContext context, AbstractEntity entity)
         {
-            return IsLiving(entity) && entity.entityType == EntityType.Neutral;
+            return IsLiving(entity) &&
+                   entity.entityType == EntityType.Neutral &&
+                   !EntitySides.IsSpared(context.Self, entity);
         }
     }
 }
