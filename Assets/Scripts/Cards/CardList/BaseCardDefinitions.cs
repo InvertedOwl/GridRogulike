@@ -342,7 +342,7 @@ namespace Cards.CardList
         public override string DisplayName => "Crystallize";
         public override Rarity Rarity => Rarity.Common;
         public override CardSet CardSet => CardSet.Base;
-        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.EmptyTile, 2);
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.EmptyTile, 1);
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
             new SpawnCrystalAction(2, "basic", null)

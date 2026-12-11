@@ -22410,7 +22410,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   player: {fileID: 8026772340970594449}
-  gameUI: {fileID: 1366590119}
   enemiesData: {fileID: 11400000, guid: 45b07377f58a1e447ae961790d89f437, type: 2}
   EndTurnButton: {fileID: 1736174615}
   RedrawButton: {fileID: 1967415328}
@@ -22419,11 +22418,12 @@ MonoBehaviour:
   borderColor: {fileID: 2074222288}
   defaultColor: {r: 0, g: 0, b: 0, a: 0.23921569}
   moveColor: {r: 0.7056604, g: 0.7056604, b: 0.7056604, a: 0.3254902}
-  timeoutGoldPenalty: 5
-  timeoutHealthPenalty: 10
-  TurnIndicator: {fileID: 328626457}
   GoList: {fileID: 1327594992}
   turnIndicatorManager: {fileID: 1474974203}
+  playingUI: {fileID: 900554495}
+  playingHealth: {fileID: 6097504617308708764}
+  timeoutGoldPenalty: 5
+  timeoutHealthPenalty: 10
   MovePhaseActivatedEvent:
     m_PersistentCalls:
       m_Calls: []
@@ -22433,7 +22433,6 @@ MonoBehaviour:
   EnemyTurnPhaseActivatedEvent:
     m_PersistentCalls:
       m_Calls: []
-  StepsLeftObject: {fileID: 745759819}
   deadEnemyCleanupScaleDuration: 0.2
   disabledTileOpacity: 0.6
   cameraFollowRig: {fileID: 0}
@@ -22447,8 +22446,6 @@ MonoBehaviour:
   enemyScalingStartLayer: 1
   enemyHealthScalePerMapLayer: 0.05
   enemyDamageScalePerMapLayer: 0.05
-  playingUI: {fileID: 900554495}
-  playingHealth: {fileID: 6097504617308708764}
   initialMapRadius: 4
   generatedTileType: basic
   tileHeightNoiseScale: 0.3
@@ -22480,7 +22477,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: '::'
   isMoving: 0
-  isAttacking: 0
 --- !u!1 &1337083629
 GameObject:
   m_ObjectHideFlags: 0
@@ -23975,11 +23971,11 @@ MonoBehaviour:
   extraEdgeChance: 0.4
   maxOutPerNode: 4
   maxInPerNode: 4
+  numShops: 8
+  encounterDatabase: {fileID: 11400000, guid: e8bf3f90f5954dd14935e6a6c5ba9f99, type: 2}
   mapOffset: 120
   tempMapOffset: 0
   scrollDistance: -60
-  numShops: 8
-  encounterDatabase: {fileID: 11400000, guid: e8bf3f90f5954dd14935e6a6c5ba9f99, type: 2}
   currentNode: {fileID: 0}
 --- !u!114 &1455124042
 MonoBehaviour:
