@@ -146,12 +146,6 @@ namespace StateManager
                 RefreshEndTurnButtonState();
                 RedrawButton.interactable = value;
                 Deck.Instance.UpdatePlayability();
-
-                foreach (Vector2Int hex in HexGridManager.Instance.BoardDictionary.Keys)
-                {
-                    HexGridManager.Instance.GetWorldHexObject(hex).GetComponent<HexPreviewHandler>().DisablePreview =
-                        !value;
-                }
             }
         }
 

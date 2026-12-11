@@ -30,10 +30,14 @@ namespace StateManager.Combat
             _plannedPositions.Clear();
         }
 
-        /// <summary>Hides a moved entity's intent until it's planned again against its new spot.</summary>
+        /// <summary>
+        /// Hides the intent of an entity something else moved (like a push), until it's planned again against its
+        /// new spot. An entity moving on its own turn is following its plan: its tile warnings already allow for the
+        /// move, and each one clears as the attack it warns about lands.
+        /// </summary>
         public void QueueIntentRefreshAfterMove(AbstractEntity movedEntity)
         {
-            if (movedEntity is not NonPlayerEntity entity)
+            if (movedEntity is not NonPlayerEntity entity || _turnOrder.IsTakingTurn(entity))
                 return;
 
             entity.ClearIntentVisuals();

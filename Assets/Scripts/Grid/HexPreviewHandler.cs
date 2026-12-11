@@ -14,8 +14,6 @@ public class HexPreviewHandler : MonoBehaviour
     public Vector2Int currentPos;
 
     private static readonly Dictionary<Vector2Int, HexPreviewHandler> AllHexHandlers = new Dictionary<Vector2Int, HexPreviewHandler>();
-    private static readonly Dictionary<AbstractEntity, List<AbstractCardEvent>> EmptyPreviewEvents =
-        new Dictionary<AbstractEntity, List<AbstractCardEvent>>();
     private static int _globalPreviewRevision;
 
     private bool _forcePreviewRefresh = true;
@@ -26,21 +24,7 @@ public class HexPreviewHandler : MonoBehaviour
     public static void ResetStatics()
     {
         AllHexHandlers.Clear();
-        EmptyPreviewEvents.Clear();
         _globalPreviewRevision = 0;
-    }
-
-    private bool _disablePreview = false;
-    public bool DisablePreview
-    {
-        get => _disablePreview;
-        set
-        {
-            _disablePreview = value;
-            _forcePreviewRefresh = true;
-            UpdatePreview(EmptyPreviewEvents);
-            _lastRenderedGlobalPreviewRevision = _globalPreviewRevision;
-        }
     }
 
     public List<string> arrowUUIDS = new List<string>();
@@ -63,11 +47,10 @@ public class HexPreviewHandler : MonoBehaviour
         }
     }
 
+    // Tile warnings stay up while input is locked (like during the enemies' turns): each one clears when the
+    // attack it warns about lands.
     public void Update()
     {
-        if (DisablePreview)
-            return;
-
         RefreshPreviewIfNeeded();
     }
 

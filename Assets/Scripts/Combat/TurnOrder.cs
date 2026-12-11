@@ -95,6 +95,15 @@ namespace StateManager.Combat
             return false;
         }
 
+        /// <summary>Whether it's this entity's turn right now.</summary>
+        public bool IsTakingTurn(AbstractEntity entity)
+        {
+            return CurrentIndex >= 0 &&
+                   CurrentIndex < Indices.Count &&
+                   Indices[CurrentIndex] < _entities.Count &&
+                   _entities[Indices[CurrentIndex]] == entity;
+        }
+
         public bool IsPlayerTurn()
         {
             if (Indices.Count == 0 || CurrentIndex < 0 || CurrentIndex >= Indices.Count)
