@@ -31,13 +31,13 @@ namespace StateManager.Combat
         }
 
         /// <summary>
-        /// Hides the intent of an entity something else moved (like a push), until it's planned again against its
-        /// new spot. An entity moving on its own turn is following its plan: its tile warnings already allow for the
-        /// move, and each one clears as the attack it warns about lands.
+        /// Hides an entity's intent until it's planned again, after something else changed what its plan would do:
+        /// it was moved (like a push) or given a status (like Buffed). An entity changed during its own turn is
+        /// following its plan: its tile warnings already allow for it, and each clears as its attack lands.
         /// </summary>
-        public void QueueIntentRefreshAfterMove(AbstractEntity movedEntity)
+        public void QueueIntentRefresh(AbstractEntity changedEntity)
         {
-            if (movedEntity is not NonPlayerEntity entity || _turnOrder.IsTakingTurn(entity))
+            if (changedEntity is not NonPlayerEntity entity || _turnOrder.IsTakingTurn(entity))
                 return;
 
             entity.ClearIntentVisuals();
@@ -46,8 +46,9 @@ namespace StateManager.Combat
                 _needingIntentRefresh.Add(entity);
         }
 
-        // Runs every frame. Intents wait until the move phase is over, since the player is still moving.
-        public void RefreshMovedIntents()
+        // Runs every frame: re-plans the entities queued by QueueIntentRefresh. They wait until the move phase is
+        // over, since the player is still moving.
+        public void RefreshQueuedIntents()
         {
             if (_needingIntentRefresh.Count == 0 || _state.IsMovePhaseActive)
                 return;

@@ -19,11 +19,14 @@ namespace Cards.CardList
     {
         public TargetType TargetType;
         public int? MaxRange;
+        // Only entities spawned from this enemies database entry (like "Turret") can be targeted. Null for any.
+        public string EntryName;
 
-        public TargetDefinition(TargetType targetType, int? maxRange = null)
+        public TargetDefinition(TargetType targetType, int? maxRange = null, string entryName = null)
         {
             TargetType = targetType;
             MaxRange = maxRange;
+            EntryName = entryName;
         }
 
         public static TargetDefinition None => new TargetDefinition(TargetType.None);
@@ -43,7 +46,7 @@ namespace Cards.CardList
 
         public TargetDefinition Copy()
         {
-            return new TargetDefinition(TargetType, MaxRange);
+            return new TargetDefinition(TargetType, MaxRange, EntryName);
         }
     }
 }

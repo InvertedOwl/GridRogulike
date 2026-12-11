@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Cards.Actions;
 using Util;
 using Types;
@@ -316,6 +316,21 @@ namespace Cards.CardList
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
             new TriggerTurretsAction(1, "basic", null)
+        );
+    }
+
+    // Buffs one turret next to the player: every shot it fires deals 3 more damage, for the rest of the combat.
+    [CardDefinition("Arm")]
+    public sealed class Arm : CardDefinition
+    {
+        public override string DisplayName => "Arm";
+        public override Rarity Rarity => Rarity.Common;
+        public override CardSet CardSet => CardSet.Base;
+        public override TargetDefinition TargetDefinition =>
+            new TargetDefinition(TargetType.AnyEntity, 1, SpawnTurretAction.DefaultTurretName);
+        public override bool CanShowInShop => true;
+        public override List<AbstractAction> BuildActions() => Actions(
+            new ApplyStatusToEntityAction(1, "basic", null, StatusApplicationType.Buffed, 3)
         );
     }
 

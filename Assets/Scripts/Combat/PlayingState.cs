@@ -475,7 +475,7 @@ namespace StateManager
             if (!GameStateManager.Instance.IsCurrent<PlayingState>())
                 return;
 
-            EnemyPlanner.RefreshMovedIntents();
+            EnemyPlanner.RefreshQueuedIntents();
 
             if (GetFightOutcome() != FightOutcome.Ongoing)
             {
@@ -1221,7 +1221,7 @@ namespace StateManager
                 return false;
 
             entity.MoveEntity(target);
-            EnemyPlanner.QueueIntentRefreshAfterMove(entity);
+            EnemyPlanner.QueueIntentRefresh(entity);
 
             if (entity.entityType == EntityType.Player)
             {
@@ -1259,8 +1259,8 @@ namespace StateManager
             first.MoveEntity(secondPosition);
             second.MoveEntity(firstPosition);
 
-            EnemyPlanner.QueueIntentRefreshAfterMove(first);
-            EnemyPlanner.QueueIntentRefreshAfterMove(second);
+            EnemyPlanner.QueueIntentRefresh(first);
+            EnemyPlanner.QueueIntentRefresh(second);
 
             if (first.entityType == EntityType.Player)
                 RecordPlayerMove(first, secondPosition, 1);
@@ -1339,6 +1339,15 @@ namespace StateManager
                 BattleTiles.RemoveForDeadOwner(defeatedEntity);
 
             return result;
+        }
+
+        /// <summary>
+        /// Re-plans an entity's intent (once the move phase is over) after something changed what its plan would
+        /// do, so its preview stays true.
+        /// </summary>
+        public void RefreshIntent(AbstractEntity entity)
+        {
+            EnemyPlanner.QueueIntentRefresh(entity);
         }
 
         // Enemies keep hitting each other as before; only the player's side is spared from itself.

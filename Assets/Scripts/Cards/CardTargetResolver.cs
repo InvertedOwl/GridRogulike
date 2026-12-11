@@ -227,7 +227,7 @@ namespace Cards
 
             foreach (AbstractEntity entity in playingState.GetEntities())
             {
-                if (!IsValidEntityTarget(targetDefinition.TargetType, sourceEntity, entity, playingState))
+                if (!IsValidEntityTarget(targetDefinition, sourceEntity, entity, playingState))
                     continue;
 
                 if (!IsInRange(targetDefinition, sourceEntity, entity.positionRowCol, playingState, entity))
@@ -271,7 +271,7 @@ namespace Cards
 
             foreach (AbstractEntity entity in playingState.GetEntities())
             {
-                if (!IsValidEntityTarget(targetDefinition.TargetType, sourceEntity, entity, playingState))
+                if (!IsValidEntityTarget(targetDefinition, sourceEntity, entity, playingState))
                     continue;
 
                 if (!areaSet.Contains(entity.positionRowCol))
@@ -329,7 +329,7 @@ namespace Cards
         }
 
         private static bool IsValidEntityTarget(
-            TargetType targetType,
+            TargetDefinition targetDefinition,
             AbstractEntity sourceEntity,
             AbstractEntity candidate,
             PlayingState playingState)
@@ -337,7 +337,14 @@ namespace Cards
             if (candidate == null || candidate.Health <= 0 || candidate == sourceEntity)
                 return false;
 
-            switch (targetType)
+            // A card can be limited to one kind of entity, like Arm to turrets.
+            if (targetDefinition.EntryName != null &&
+                !(candidate is NonPlayerEntity nonPlayer && nonPlayer.EntryName == targetDefinition.EntryName))
+            {
+                return false;
+            }
+
+            switch (targetDefinition.TargetType)
             {
                 case TargetType.AnyEnemy:
                 case TargetType.EveryEnemy:

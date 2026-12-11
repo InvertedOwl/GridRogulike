@@ -1,6 +1,7 @@
 using Cards;
 using System.Collections.Generic;
 using Entities;
+using StateManager;
 using Types.Statuses;
 
 namespace WorldEvents
@@ -32,6 +33,14 @@ namespace WorldEvents
 
             target.ApplyStatus(status);
             StatusApplicationFx.TryPlay(status, target);
+
+            // An ally's planned shot shows its new numbers (like Arm's extra damage) right away, not at its turn.
+            if (target.entityType == EntityType.Friendly &&
+                GameStateManager.Instance != null &&
+                GameStateManager.Instance.GetCurrent<PlayingState>() is { } playingState)
+            {
+                playingState.RefreshIntent(target);
+            }
         }
     }
 }
