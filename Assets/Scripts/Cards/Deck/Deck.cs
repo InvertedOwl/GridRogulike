@@ -668,9 +668,7 @@ public class Deck : MonoBehaviour
             return;
         }
 
-        // With an empty hand the piles are left where they are.
-        if (!LayOutHand(animationDelayFactor))
-            return;
+        LayOutHand(animationDelayFactor);
 
         SendPileTo(_discard, discardTransform);
         SendPileTo(_draw, drawTransform);
@@ -679,12 +677,11 @@ public class Deck : MonoBehaviour
         SendPileTo(_powers, powersTransform != null ? powersTransform : scrapTransform != null ? scrapTransform : discardTransform);
     }
 
-    // False when the hand is empty.
-    private bool LayOutHand(float animationDelayFactor)
+    private void LayOutHand(float animationDelayFactor)
     {
         int cardCount = _hand.Count;
         if (cardCount == 0)
-            return false;
+            return;
 
         if (_handRect == null)
             _handRect = GetComponent<RectTransform>();
@@ -719,8 +716,6 @@ public class Deck : MonoBehaviour
             else
                 MoveCard(card, targetPos, targetRotation);
         }
-
-        return true;
     }
 
     private static void SendPileTo(List<CardMonobehaviour> pile, Transform spot)
