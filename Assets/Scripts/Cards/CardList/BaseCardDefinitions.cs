@@ -330,7 +330,7 @@ namespace Cards.CardList
             new TargetDefinition(TargetType.AnyEntity, 1, SpawnTurretAction.DefaultTurretName);
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
-            new ApplyStatusToEntityAction(1, "basic", null, StatusApplicationType.Buffed, 3)
+            new ArmTurretAction(1, "basic", null, 3)
         );
     }
 
