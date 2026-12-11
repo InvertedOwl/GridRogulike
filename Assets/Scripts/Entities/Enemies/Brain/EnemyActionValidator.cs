@@ -126,20 +126,12 @@ namespace Entities.Enemies
                 state.EntitiesOnHex(tile, out List<AbstractEntity> entitiesOnHex);
                 foreach (AbstractEntity entity in entitiesOnHex)
                 {
-                    if (IsAttackLineBlockedByEntity(entity, self))
+                    if (entity != self && EntitySides.BlocksLineAttacks(entity))
                         return false;
                 }
             }
 
             return true;
-        }
-
-        private static bool IsAttackLineBlockedByEntity(AbstractEntity entity, NonPlayerEntity self)
-        {
-            return entity != null &&
-                   entity != self &&
-                   entity.Health > 0 &&
-                   entity.entityType != EntityType.Player;
         }
 
         private static bool IsValidAttackTile(

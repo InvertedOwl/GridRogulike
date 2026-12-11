@@ -165,7 +165,24 @@ namespace Entities.Enemies
             return IsBoardPosition(position) && !IsOccupied(position);
         }
 
+        /// <summary>Whether a line attack (a shot or beam) stops at this tile. See EntitySides.BlocksLineAttacks.</summary>
         public bool IsAttackLineBlocked(Vector2Int position)
+        {
+            return IsTileHeldBy(position, EntitySides.BlocksLineAttacks);
+        }
+
+        /// <summary>
+        /// Whether something on this tile stops the entity moving through it, like a rush charge. Anyone but the
+        /// player does.
+        /// </summary>
+        public bool IsPathBlocked(Vector2Int position)
+        {
+            return IsTileHeldBy(position, entity => entity.entityType != EntityType.Player);
+        }
+
+        // Whether a living entity other than this one, where it will be by this entity's turn, stands on the tile and
+        // matches. Without a playing state, any occupied tile counts.
+        private bool IsTileHeldBy(Vector2Int position, System.Func<AbstractEntity, bool> matches)
         {
             if (State == null)
                 return IsOccupied(position);
@@ -175,10 +192,7 @@ namespace Entities.Enemies
                 if (entity == null || entity == Self || entity.Health <= 0)
                     continue;
 
-                if (entity.entityType == EntityType.Player)
-                    continue;
-
-                if (GetEntityPosition(entity) == position)
+                if (GetEntityPosition(entity) == position && matches(entity))
                     return true;
             }
 

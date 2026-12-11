@@ -37,6 +37,16 @@ namespace Entities
             return attacker.entityType == EntityType.Enemy && target is NonPlayerEntity { ImmuneToEnemies: true };
         }
 
+        /// <summary>
+        /// Whether this entity stops a line attack (a shot or beam) passing through its tile. Only enemies do: the
+        /// player, allies and neutrals (like turrets and crystals) let it through. Rush charges are different: the
+        /// rusher can't move through anyone (see EnemyTurnContext.IsPathBlocked).
+        /// </summary>
+        public static bool BlocksLineAttacks(AbstractEntity entity)
+        {
+            return entity != null && entity.Health > 0 && entity.entityType == EntityType.Enemy;
+        }
+
         /// <summary>On opposite sides: an enemy and the player or one of the player's allies.</summary>
         public static bool AreOpponents(AbstractEntity first, AbstractEntity second)
         {

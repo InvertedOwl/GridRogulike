@@ -39,7 +39,8 @@ namespace Entities.Enemies
                 if (context.MoveBudget <= 0 && !isTargetTile)
                     break;
 
-                bool lineBlocked = context.IsAttackLineBlocked(attackTile);
+                // The rusher charges along the line itself, so anyone in the way stops it.
+                bool lineBlocked = context.IsPathBlocked(attackTile);
                 if (!TryAddAttack(context, direction, 1, damage, baseCost, color))
                     break;
 
