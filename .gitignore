@@ -43,3 +43,6 @@ Assets/Resources/BuildInfo.json.meta
 
 # Lock files that drawing programs keep beside a file while it is open
 *~lock~
+
+# Rider / IntelliJ project settings, at any depth
+.idea/
