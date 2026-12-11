@@ -1,4 +1,3 @@
-using StateManager;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -184,7 +183,6 @@ namespace Cards
             _farthestPointerDistance = 0f;
             _card.ClearPointerOver();
             _card.ClearHoveredTargetPreview();
-            Deck.Instance?.MarkHandLayoutDirty();
             Deck.Instance?.MarkPlayabilityDirty();
         }
     }

@@ -85,7 +85,8 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
 
     private CardDrag Drag => _drag ??= new CardDrag(this, clickDragGraceDistance);
     private CardEventBuilder Events => _events ??= new CardEventBuilder(this);
-    private float CurrentCost => CostOverride > -1 ? CostOverride : _card.Cost;
+    /// <summary>What the card costs to play: its cost override if it has one.</summary>
+    public float CurrentCost => CostOverride > -1 ? CostOverride : _card.Cost;
 
     private void Update()
     {
@@ -804,8 +805,8 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
         return Events.ForRestrictionCheck();
     }
 
-    // Affordable, the player's card phase, and allowed by every restriction and the card's own rule.
-    private bool CanPlayNow()
+    /// <summary>Affordable, the player's card phase, and allowed by every restriction and the card's own rule.</summary>
+    public bool CanPlayNow()
     {
         return RunInfo.Instance.CurrentEnergy >= CurrentCost &&
                GameStateManager.Instance != null &&

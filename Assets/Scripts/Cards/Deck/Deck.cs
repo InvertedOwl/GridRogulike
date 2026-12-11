@@ -14,85 +14,108 @@ using Types.Statuses;
 using UnityEngine;
 using Util;
 
+/// <summary>
+/// The player's deck and its piles (draw, hand, discard, scrap, and powers played this combat), and the card
+/// objects for them. Lays out the hand each frame and keeps each hand card dimmed when it can't be played.
+/// </summary>
 public class Deck : MonoBehaviour
 {
-    public List<Card> Cards = new List<Card>();
+    private const int HandSize = 5;
+    // How far a selected hand card lifts.
+    private const float SelectedCardLift = 50f;
 
-    private List<CardMonobehaviour> _draw = new List<CardMonobehaviour>();
-    private List<CardMonobehaviour> _discard = new List<CardMonobehaviour>();
-    private List<CardMonobehaviour> _hand = new List<CardMonobehaviour>();
-    private List<CardMonobehaviour> _scrap = new List<CardMonobehaviour>();
-    // Power cards played this combat. Out of the draw and discard piles, so they can't be drawn or
-    // fetched again, and back in the deck once the combat is over (see ResetDeck).
-    private List<CardMonobehaviour> _powers = new List<CardMonobehaviour>();
-
-    public RandomState _randomDeck;
     public static Deck Instance;
+
+    public List<Card> Cards = new List<Card>();
 
     public GameObject actionPrefab;
     public Transform drawTransform;
     public Transform discardTransform;
     public Transform playTransform;
-
     public Transform scrapTransform;
     [Tooltip("Where played power cards sit during combat, like the other pile spots (a sibling of the draw, discard and scrap spots). Uses the scrap spot if empty.")]
     public Transform powersTransform;
 
-    // The hand fans out: a card tilts and dips more the further it sits from the middle of the hand,
-    // so the cards at either end of a full hand get the whole angle and dip, and a small hand barely fans.
+    // The hand fans out: a card tilts and dips more the further it sits from the middle of the hand, so the cards
+    // at either end of a full hand get the whole angle and dip, and a small hand barely fans.
     [Header("Hand fan")]
     [Tooltip("Tilt of a card at either end of the hand, in degrees.")]
     [SerializeField, Range(0f, 20f)] private float handFanAngle = 4f;
     [Tooltip("How far a card at either end of the hand sits below the middle, in the same units as a selected card's lift (50).")]
     [SerializeField, Min(0f)] private float handFanDip = 20f;
 
-    public List<CardMonobehaviour> Draw { get { return _draw; } }
-    public List<CardMonobehaviour> Discard { get { return _discard; } }
-    public List<CardMonobehaviour> Hand { get { return _hand; } }
-    public List<CardMonobehaviour> Scrap { get { return _scrap; } }
-    public List<CardMonobehaviour> Powers { get { return _powers; } }
+    private readonly List<CardMonobehaviour> _draw = new List<CardMonobehaviour>();
+    private readonly List<CardMonobehaviour> _discard = new List<CardMonobehaviour>();
+    private readonly List<CardMonobehaviour> _hand = new List<CardMonobehaviour>();
+    private readonly List<CardMonobehaviour> _scrap = new List<CardMonobehaviour>();
+    // Power cards played this combat. Out of the draw and discard piles, so they can't be drawn or fetched
+    // again, and back in the deck once the combat is over (see ReturnHandDiscardAndPowersToDraw).
+    private readonly List<CardMonobehaviour> _powers = new List<CardMonobehaviour>();
 
-    // A card that gives a power goes to the powers pile when played, not the discard.
-    public static bool IsPowerCard(CardMonobehaviour card)
-    {
-        return card != null && card.Card.Actions != null && card.Card.Actions.Any(action => action is GainPowerAction);
-    }
-
+    private RandomState _randomDeck;
     private RectTransform _handRect;
-    private bool _layoutDirty = true;
+
+    // Playability is only rechecked when something it depends on changed, since checking a card's play
+    // restrictions builds its events.
     private bool _playabilityDirty = true;
-    private bool _hasLayoutSignature;
     private bool _hasPlayabilitySignature;
-    private int _lastLayoutSignature;
     private int _lastPlayabilitySignature;
 
     // Card statuses waiting for the next hand to be drawn (an enemy gave them while the hand was discarded).
     private readonly List<(string statusKey, RandomState random)> _pendingHandCardStatuses = new();
     private bool _drawingFirstPartOfHand;
 
+    public List<CardMonobehaviour> Draw => _draw;
+    public List<CardMonobehaviour> Discard => _discard;
+    public List<CardMonobehaviour> Hand => _hand;
+    public List<CardMonobehaviour> Scrap => _scrap;
+    public List<CardMonobehaviour> Powers => _powers;
+
+    private IEnumerable<CardMonobehaviour> AllPiles => _draw.Concat(_discard).Concat(_hand).Concat(_scrap).Concat(_powers);
+
     public static void ResetStatics()
     {
         Instance = null;
     }
 
-    public void Awake ()
+    private void Awake()
     {
         Instance = this;
     }
 
-    public void Start()
+    private void Start()
     {
         _randomDeck = RunInfo.NewRandom("deck");
-        
-        
         Debug.Log("SEED: " + RunInfo.seed);
     }
 
-    private void EnsureDeckRandom()
+    private void Update()
     {
-        if (_randomDeck == null)
-            _randomDeck = RunInfo.NewRandom("deck");
+        for (int i = _hand.Count - 1; i >= 0; i--)
+        {
+            if (_hand[i].played)
+                MovePlayedCardOutOfHand(_hand[i]);
+        }
+
+        PositionHandCards(0);
+        UpdatePlayability();
     }
+
+    // Builds the starting deck for a new run. A loaded run already has its cards.
+    public void StartGame()
+    {
+        if (Cards.Count != 0)
+            return;
+
+        StartingDecks startingDeck = DevTools.DeveloperMode.Enabled ? StartingDecks.developer : StartingDecks.basic;
+        foreach (Card startingCard in CardData.GetStarter(startingDeck))
+            _draw.Add(CreateCard(startingCard));
+
+        ShuffleDrawPile();
+        MarkPlayabilityDirty();
+    }
+
+    #region Playability
 
     public void SetInactive(bool inactive)
     {
@@ -101,126 +124,10 @@ public class Deck : MonoBehaviour
 
     public void SetInactive(bool inactive, bool darken)
     {
-        foreach (var card in _draw) card.SetInactive(inactive, darken);
-        foreach (var card in _discard) card.SetInactive(inactive, darken);
-        foreach (var card in _hand) card.SetInactive(inactive, darken);
-        foreach (var card in _scrap) card.SetInactive(inactive, darken);
-        foreach (var card in _powers) card.SetInactive(inactive, darken);
+        foreach (CardMonobehaviour card in AllPiles)
+            card.SetInactive(inactive, darken);
+
         MarkPlayabilityDirty();
-    }
-
-    // TODO: Parameterize this
-    public void StartGame()
-    {
-        
-        // Dont duplicate cards when loading saved
-        if (Cards.Count != 0)
-        {
-            return;
-        }
-        
-        StartingDecks startingDeck = DevTools.DeveloperMode.Enabled ? StartingDecks.developer : StartingDecks.basic;
-        foreach (Card startingCard in CardData.GetStarter(startingDeck))
-        {
-            _draw.Add(CreateCard(startingCard));
-        }
-
-        ShuffleDrawPile();
-        MarkHandLayoutDirty();
-        MarkPlayabilityDirty();
-    }
-
-    public void UpdatePlayability()
-    {
-        if (GameStateManager.Instance == null)
-        {
-            RememberPlayabilitySignature();
-            return;
-        }
-        if (!GameStateManager.Instance.IsCurrent<PlayingState>())
-        {
-            RememberPlayabilitySignature();
-            return;
-        }
-        if (RunInfo.Instance == null)
-        {
-            RememberPlayabilitySignature();
-            return;
-        }
-        if (!ShouldRefreshPlayability())
-            return;
-
-        var playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
-        foreach (CardMonobehaviour card in Hand)
-        {
-            bool canPlay = CanPlayCardNow(card, playingState);
-            bool isResolvingManualAttack = IsCardResolvingManualAttack(card, playingState);
-            card.SetInactive(!canPlay && !isResolvingManualAttack);
-        }
-
-        RememberPlayabilitySignature();
-    }
-
-    private bool CanPlayCardNow(CardMonobehaviour card, PlayingState playingState)
-    {
-        return IsPlayable(card, playingState) && !card.IsWaitingForTarget;
-    }
-
-    /// <summary>Whether any card in hand could be played right now (auto end turn waits while one can).</summary>
-    public bool HasPlayableCard(PlayingState playingState)
-    {
-        return Hand.Any(card => card != null && !card.onlyDisplay && IsPlayable(card, playingState));
-    }
-
-    // Affordable, allowed, has a target, and it's the card phase. Ignores whether it's mid manual attack.
-    private bool IsPlayable(CardMonobehaviour card, PlayingState playingState)
-    {
-        return card != null &&
-               playingState != null &&
-               playingState.CanPlayerPlayCards &&
-               !card.played &&
-               !IsCardTooExpensive(card) &&
-               !IsCardBlockedByRule(card) &&
-               card.HasPlayableTarget();
-    }
-
-    private bool IsCardResolvingManualAttack(CardMonobehaviour card, PlayingState playingState)
-    {
-        return card != null &&
-               playingState != null &&
-               playingState.CanPlayerPlayCards &&
-               !card.played &&
-               card.IsWaitingForTarget;
-    }
-
-    private bool IsCardTooExpensive(CardMonobehaviour card)
-    {
-        return RunInfo.Instance != null &&
-               (int)(card.CostOverride > -1 ? card.CostOverride : card.Card.Cost) > RunInfo.Instance.CurrentEnergy;
-    }
-
-    private bool IsCardBlockedByRule(CardMonobehaviour card)
-    {
-        return card != null && !card.CanPlayByRules(out _);
-    }
-
-    public void SetHandToUnused()
-    {
-        if (HexClickPlayerController.instance != null)
-            HexClickPlayerController.instance.ClearPendingCardActions();
-
-        foreach (CardMonobehaviour card in Hand)
-        {
-            card.used = false;
-        }
-
-        MarkHandLayoutDirty();
-        MarkPlayabilityDirty();
-    }
-
-    public void MarkHandLayoutDirty()
-    {
-        _layoutDirty = true;
     }
 
     public void MarkPlayabilityDirty()
@@ -228,35 +135,55 @@ public class Deck : MonoBehaviour
         _playabilityDirty = true;
     }
 
-    private bool ShouldRefreshHandLayout()
+    /// <summary>Deselects every hand card and drops any pending target pick or attack preview.</summary>
+    public void SetHandToUnused()
     {
-        int signature = GetLayoutSignature();
-        if (!_layoutDirty && _hasLayoutSignature && signature == _lastLayoutSignature)
-            return false;
+        if (HexClickPlayerController.instance != null)
+            HexClickPlayerController.instance.ClearPendingCardActions();
 
-        _lastLayoutSignature = signature;
-        _hasLayoutSignature = true;
-        _layoutDirty = false;
-        return true;
+        foreach (CardMonobehaviour card in _hand)
+            card.used = false;
+
+        MarkPlayabilityDirty();
     }
 
-    private bool ShouldRefreshPlayability()
+    // Dims every hand card that can't be played now. A card waiting for its target stays lit.
+    public void UpdatePlayability()
     {
+        if (GameStateManager.Instance == null ||
+            !GameStateManager.Instance.IsCurrent<PlayingState>() ||
+            RunInfo.Instance == null)
+        {
+            RememberPlayabilitySignature();
+            return;
+        }
+
         int signature = GetPlayabilitySignature();
         if (!_playabilityDirty && _hasPlayabilitySignature && signature == _lastPlayabilitySignature)
-            return false;
+            return;
 
-        _lastPlayabilitySignature = signature;
-        _hasPlayabilitySignature = true;
-        _playabilityDirty = false;
-        return true;
+        PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
+        foreach (CardMonobehaviour card in _hand)
+        {
+            bool lit = card.IsWaitingForTarget
+                ? !card.played && playingState.CanPlayerPlayCards
+                : IsPlayable(card);
+            card.SetInactive(!lit);
+        }
+
+        RememberPlayabilitySignature();
     }
 
-    private void RememberLayoutSignature()
+    /// <summary>Whether any card in hand could be played right now (auto end turn waits while one can).</summary>
+    public bool HasPlayableCard()
     {
-        _lastLayoutSignature = GetLayoutSignature();
-        _hasLayoutSignature = true;
-        _layoutDirty = false;
+        return _hand.Any(card => card != null && !card.onlyDisplay && IsPlayable(card));
+    }
+
+    // Affordable, allowed, has a target, and it's the card phase.
+    private static bool IsPlayable(CardMonobehaviour card)
+    {
+        return card != null && !card.played && card.CanPlayNow() && card.HasPlayableTarget();
     }
 
     private void RememberPlayabilitySignature()
@@ -266,42 +193,13 @@ public class Deck : MonoBehaviour
         _playabilityDirty = false;
     }
 
-    private RectTransform GetHandRect()
-    {
-        if (_handRect == null)
-            _handRect = GetComponent<RectTransform>();
-
-        return _handRect;
-    }
-
-    private int GetLayoutSignature()
-    {
-        unchecked
-        {
-            int hash = 17;
-            hash = hash * 31 + GetGameStateSignature();
-            hash = hash * 31 + GetRoundedVectorHash(drawTransform != null ? drawTransform.localPosition : Vector3.zero);
-            hash = hash * 31 + GetRoundedVectorHash(discardTransform != null ? discardTransform.localPosition : Vector3.zero);
-            hash = hash * 31 + GetRoundedVectorHash(scrapTransform != null ? scrapTransform.localPosition : Vector3.zero);
-            hash = hash * 31 + GetRoundedVectorHash(powersTransform != null ? powersTransform.localPosition : Vector3.zero);
-
-            RectTransform handRect = GetHandRect();
-            hash = hash * 31 + (handRect != null ? Mathf.RoundToInt(handRect.rect.width * 100f) : 0);
-            hash = AppendPileSignature(hash, _draw, false);
-            hash = AppendPileSignature(hash, _discard, true);
-            hash = AppendPileSignature(hash, _hand, true);
-            hash = AppendPileSignature(hash, _scrap, false);
-            hash = AppendPileSignature(hash, _powers, false);
-            return hash;
-        }
-    }
-
+    // Changes whenever anything a hand card's playability depends on might have changed.
     private int GetPlayabilitySignature()
     {
         unchecked
         {
             int hash = 17;
-            hash = hash * 31 + GetGameStateSignature();
+            hash = hash * 31 + (GameStateManager.Instance == null ? 0 : GameStateManager.Instance.IsCurrent<PlayingState>() ? 1 : 2);
 
             if (RunInfo.Instance != null)
                 hash = hash * 31 + RunInfo.Instance.CurrentEnergy;
@@ -309,35 +207,20 @@ public class Deck : MonoBehaviour
             if (GameStateManager.Instance != null && GameStateManager.Instance.IsCurrent<PlayingState>())
             {
                 PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
-                hash = hash * 31 + (playingState != null && playingState.AllowUserInput ? 1 : 0);
-                hash = hash * 31 + (playingState != null ? playingState.GetTurnPhaseSignature() : 0);
-                hash = hash * 31 + (playingState != null ? playingState.PlayerRestrictions.GetSignature() : 0);
-                hash = AppendCombatTargetSignature(hash, playingState);
+                if (playingState != null)
+                {
+                    hash = hash * 31 + (playingState.AllowUserInput ? 1 : 0);
+                    hash = hash * 31 + playingState.GetTurnPhaseSignature();
+                    hash = hash * 31 + playingState.PlayerRestrictions.GetSignature();
+                    hash = AppendCombatSignature(hash, playingState);
+                }
             }
 
-            hash = AppendPileSignature(hash, _hand, true);
-            return hash;
-        }
-    }
-
-    private int GetGameStateSignature()
-    {
-        if (GameStateManager.Instance == null)
-            return 0;
-
-        return GameStateManager.Instance.IsCurrent<PlayingState>() ? 1 : 2;
-    }
-
-    private int AppendPileSignature(int hash, List<CardMonobehaviour> pile, bool includePlayState)
-    {
-        unchecked
-        {
-            hash = hash * 31 + pile.Count;
-            foreach (CardMonobehaviour card in pile)
+            hash = hash * 31 + _hand.Count;
+            foreach (CardMonobehaviour card in _hand)
             {
                 hash = hash * 31 + (card != null ? card.GetInstanceID() : 0);
-
-                if (card == null || !includePlayState)
+                if (card == null)
                     continue;
 
                 hash = hash * 31 + (card.used ? 1 : 0);
@@ -353,11 +236,9 @@ public class Deck : MonoBehaviour
         }
     }
 
-    private int AppendCombatTargetSignature(int hash, PlayingState playingState)
+    // Where everyone stands, their health, and the player's statuses: targets and conditions depend on them.
+    private static int AppendCombatSignature(int hash, PlayingState playingState)
     {
-        if (playingState == null)
-            return hash;
-
         unchecked
         {
             if (playingState.player != null)
@@ -391,192 +272,82 @@ public class Deck : MonoBehaviour
         }
     }
 
-    private int GetRoundedVectorHash(Vector3 vector)
-    {
-        unchecked
-        {
-            int hash = 17;
-            hash = hash * 31 + Mathf.RoundToInt(vector.x * 100f);
-            hash = hash * 31 + Mathf.RoundToInt(vector.y * 100f);
-            hash = hash * 31 + Mathf.RoundToInt(vector.z * 100f);
-            return hash;
-        }
-    }
+    #endregion
 
-    private HashSet<CardMonobehaviour> _removingPlayed = new HashSet<CardMonobehaviour>();
+    #region Creating and removing cards
 
-    public void Update()
-    {
-        for (int i = _hand.Count - 1; i >= 0; i--)
-        {
-            CardMonobehaviour card = _hand[i];
-            if (card.played && !_removingPlayed.Contains(card))
-            {
-                _removingPlayed.Add(card);
-                RemovePlayed(card);
-                MarkHandLayoutDirty();
-                MarkPlayabilityDirty();
-            }
-        }
-
-        PositionHandCards(0);
-        UpdatePlayability();
-        
-    }
-
-    private void RemovePlayed(CardMonobehaviour cardMonobehaviour)
-    {
-        cardMonobehaviour.ResetPlayState();
-        if (IsPowerCard(cardMonobehaviour))
-            _powers.Add(cardMonobehaviour);
-        else
-            _discard.Add(cardMonobehaviour);
-        _hand.Remove(cardMonobehaviour);
-        _removingPlayed.Remove(cardMonobehaviour);
-        MarkHandLayoutDirty();
-        MarkPlayabilityDirty();
-        PositionHandCards();
-    }
-
-
-    public void DiscardRandomFromHand()
-    {
-        if (Hand.Count == 0) return;
-
-        CardMonobehaviour chosen = Hand[_randomDeck.Next(0, Hand.Count)];
-
-        if (chosen.CardStatus?.OnDiscard != null && !chosen.CardStatus.OnDiscard(chosen.Card))
-        {
-            return;
-        }
-
-        DiscardCard(chosen.Card.UniqueId);
-    }
-    
-    public void DiscardCard(String cardId)
-    {
-        CardMonobehaviour cardToDiscard = null;
-
-        // Find the card in hand with matching ID
-        foreach (CardMonobehaviour card in _hand)
-        {
-            if (card.Card.UniqueId == cardId)
-            {
-                cardToDiscard = card;
-                break;
-            }
-        }
-
-        if (cardToDiscard == null)
-        {
-            return;
-        }
-        
-        if (cardToDiscard.CardStatus?.OnDiscard != null && !cardToDiscard.CardStatus.OnDiscard(cardToDiscard.Card))
-        {
-            return;
-        }
-
-        cardToDiscard.ResetPlayState();
-        SendToPile(cardToDiscard, discardTransform.localPosition);
-
-        _discard.Add(cardToDiscard);
-        _hand.Remove(cardToDiscard);
-        MarkHandLayoutDirty();
-        MarkPlayabilityDirty();
-        PositionHandCards(0);
-    }
-
+    /// <summary>Adds a card to the deck and makes its card object.</summary>
     public CardMonobehaviour CreateCard(Card card)
     {
         Cards.Add(card);
-        MarkHandLayoutDirty();
-        MarkPlayabilityDirty();
         return CreateCardMono(card);
     }
 
+    /// <summary>Makes a card object at the draw pile, without adding the card to the deck.</summary>
     public CardMonobehaviour CreateCardMono(Card card)
     {
         GameObject cardObject = Instantiate(actionPrefab, transform);
         cardObject.transform.position = drawTransform.position;
-        cardObject.GetComponentInChildren<CardMonobehaviour>().SetCard(card);
-        cardObject.GetComponentInChildren<CardMonobehaviour>().CardClickedCallback = () =>
+
+        CardMonobehaviour cardMono = cardObject.GetComponentInChildren<CardMonobehaviour>();
+        cardMono.SetCard(card);
+        // A card that kills the last enemy ends the fight.
+        cardMono.CardClickedCallback = () =>
         {
-            if (GameStateManager.Instance.IsCurrent<PlayingState>())
-            {
-                PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
-                if (playingState.GetFightOutcome() == FightOutcome.PlayerWon)
-                {
-                    playingState.CaptureFinish();
-                }
-            }
+            if (!GameStateManager.Instance.IsCurrent<PlayingState>())
+                return;
+
+            PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
+            if (playingState.GetFightOutcome() == FightOutcome.PlayerWon)
+                playingState.CaptureFinish();
         };
-        MarkHandLayoutDirty();
+
         MarkPlayabilityDirty();
-        return cardObject.GetComponent<CardMonobehaviour>();
+        return cardMono;
     }
 
     // TODO: Add destroying animation
     public void DestroyCard(string cardId)
     {
-        Card card = Deck.Instance.Cards.Find(c => c.UniqueId == cardId);
         Cards.RemoveAll(c => c.UniqueId == cardId);
-
-        Purge(_hand, card);
-        Purge(_draw, card);
-        Purge(_discard, card);
-        Purge(_scrap, card);
-        Purge(_powers, card);
+        foreach (List<CardMonobehaviour> pile in new[] { _hand, _draw, _discard, _scrap, _powers })
+            DestroyCardObjects(pile, cardId);
 
         PositionHandCards(0);
         MarkPlayabilityDirty();
     }
 
-    public void Purge(List<CardMonobehaviour> pile, Card card)
+    private void DestroyCardObjects(List<CardMonobehaviour> pile, string cardId)
     {
-        bool removed = false;
         for (int i = pile.Count - 1; i >= 0; i--)
         {
-            var cardMono = pile[i];
-            var cardMonoCard = cardMono.Card;
+            if (pile[i].Card.UniqueId != cardId)
+                continue;
 
-            if (cardMonoCard.UniqueId == card.UniqueId)
-            {
-                pile.RemoveAt(i);
-                Destroy(cardMono.gameObject);
-                removed = true;
-            }
-        }
-
-        if (removed)
-        {
-            MarkHandLayoutDirty();
+            Destroy(pile[i].gameObject);
+            pile.RemoveAt(i);
             MarkPlayabilityDirty();
         }
     }
 
+    /// <summary>Rebuilds every card object from the deck's cards, all in a freshly shuffled draw pile.</summary>
     public void UpdateDeck()
     {
-        ResetDeck();
-        _draw.ForEach(card => { Destroy(card.gameObject); });
+        ReturnHandDiscardAndPowersToDraw();
+        _draw.ForEach(card => Destroy(card.gameObject));
         _draw.Clear();
-        Cards.ForEach(card =>
-        {
-            _draw.Add(CreateCardMono(card));
-        });
+        Cards.ForEach(card => _draw.Add(CreateCardMono(card)));
         ShuffleDrawPile();
-        MarkHandLayoutDirty();
         MarkPlayabilityDirty();
     }
 
-    // Swaps the whole deck for these cards and rebuilds every pile, scrap included. The hand ends up
-    // empty, so draw a new one if it's the player's turn.
+    // Swaps the whole deck for these cards and rebuilds every pile, scrap included. The hand ends up empty, so
+    // draw a new one if it's the player's turn.
     public void ReplaceCards(IEnumerable<Card> cards)
     {
         if (HexClickPlayerController.instance != null)
             HexClickPlayerController.instance.ClearPendingCardActions();
 
-        _removingPlayed.Clear();
         _scrap.ForEach(card => { if (card != null) Destroy(card.gameObject); });
         _scrap.Clear();
         Cards.Clear();
@@ -585,9 +356,9 @@ public class Deck : MonoBehaviour
         PositionHandCards(0);
     }
 
-    public void ResetDeck()
+    // Scrapped cards stay out. Played powers come back: they're only out for one combat.
+    private void ReturnHandDiscardAndPowersToDraw()
     {
-        // IMPORTANT: Scrap does NOT get returned to draw. Played powers do: they're only out for one combat.
         _draw.AddRange(_hand);
         _draw.AddRange(_discard);
         _draw.AddRange(_powers);
@@ -595,19 +366,246 @@ public class Deck : MonoBehaviour
         _discard.Clear();
         _powers.Clear();
         _pendingHandCardStatuses.Clear();
-        MarkHandLayoutDirty();
         MarkPlayabilityDirty();
     }
 
-    /// <summary>
-    /// Gives a random card in the next hand drawn the card status, once that hand is in.
-    /// </summary>
-    public void QueueCardStatusForNextHand(string statusKey, RandomState random = null)
+    #endregion
+
+    #region Moving cards between piles
+
+    // A card that gives a power goes to the powers pile when played, not the discard.
+    private void MovePlayedCardOutOfHand(CardMonobehaviour card)
     {
-        if (string.IsNullOrWhiteSpace(statusKey))
+        card.ResetPlayState();
+        bool givesPower = card.Card.Actions != null && card.Card.Actions.Any(action => action is GainPowerAction);
+        (givesPower ? _powers : _discard).Add(card);
+        _hand.Remove(card);
+        MarkPlayabilityDirty();
+        PositionHandCards();
+    }
+
+    public void DiscardRandomFromHand()
+    {
+        if (_hand.Count > 0)
+            DiscardCard(_hand[_randomDeck.Next(0, _hand.Count)].Card.UniqueId);
+    }
+
+    // Discards the hand card unless its card status keeps it in hand (like Sticky).
+    public void DiscardCard(string cardId)
+    {
+        CardMonobehaviour card = _hand.Find(handCard => handCard.Card.UniqueId == cardId);
+        if (card == null || StaysInHandOnDiscard(card))
             return;
 
-        _pendingHandCardStatuses.Add((statusKey, random));
+        card.ResetPlayState();
+        SendToPile(card, discardTransform.localPosition);
+        _discard.Add(card);
+        _hand.Remove(card);
+        MarkPlayabilityDirty();
+        PositionHandCards(0);
+    }
+
+    /// <summary>The end turn's discard: every hand card goes to the discard, except ones their status keeps.</summary>
+    public void DiscardHand()
+    {
+        if (HexClickPlayerController.instance != null)
+            HexClickPlayerController.instance.ClearPendingCardActions();
+
+        List<CardMonobehaviour> kept = new List<CardMonobehaviour>();
+        foreach (CardMonobehaviour card in _hand)
+        {
+            bool keep = StaysInHandOnDiscard(card);
+            card.ResetPlayState();
+
+            if (keep)
+            {
+                kept.Add(card);
+                continue;
+            }
+
+            SendToPile(card, discardTransform.localPosition);
+            _discard.Add(card);
+        }
+
+        _hand.Clear();
+        _hand.AddRange(kept);
+        MarkPlayabilityDirty();
+        PositionHandCards(0);
+    }
+
+    private static bool StaysInHandOnDiscard(CardMonobehaviour card)
+    {
+        return card.CardStatus?.OnDiscard != null && !card.CardStatus.OnDiscard(card.Card);
+    }
+
+    // The discard button: a fresh hand, after a short pause to see the old one go.
+    public void DiscardButton()
+    {
+        StartCoroutine(DiscardThenDrawHand());
+    }
+
+    private IEnumerator DiscardThenDrawHand()
+    {
+        DiscardHand();
+        yield return new WaitForSeconds(0.25f / GameSettings.AnimationSpeed);
+        DrawHand();
+    }
+
+    public void DrawHand()
+    {
+        FullDrawHand(GetModifiedHandDrawCount(HandSize));
+        PositionHandCards(0);
+    }
+
+    // Statuses like Haste change how many cards a hand draws.
+    private static int GetModifiedHandDrawCount(int baseDrawCount)
+    {
+        if (Player.Instance?.statusManager == null)
+            return baseDrawCount;
+
+        int drawCount = baseDrawCount;
+        foreach (AbstractStatus status in Player.Instance.statusManager.statusList.ToList())
+            drawCount = status.ModifyDrawCount(drawCount);
+
+        return Mathf.Max(0, drawCount);
+    }
+
+    /// <summary>Draws a specific card from the draw pile, if it's there.</summary>
+    public void DrawCard(Card card)
+    {
+        int index = _draw.FindIndex(drawCard => drawCard.Card.Equals(card));
+        if (index >= 0)
+        {
+            CardMonobehaviour drawnCard = _draw[index];
+            _draw.RemoveAt(index);
+            MoveToHand(drawnCard, index);
+        }
+
+        MarkPlayabilityDirty();
+        PositionHandCards(0);
+    }
+
+    /// <summary>
+    /// Draws cards from the top of the draw pile. When it runs out, the discard is shuffled in and the rest are
+    /// drawn a frame later. Never draws more cards than the deck has.
+    /// </summary>
+    public void FullDrawHand(int numToDraw)
+    {
+        numToDraw = Mathf.Min(numToDraw, Cards.Count);
+
+        if (_draw.Count < numToDraw)
+        {
+            int firstPart = _draw.Count;
+            // The rest of the hand arrives after the shuffle, so hold pending card statuses until then.
+            _drawingFirstPartOfHand = true;
+            FullDrawHand(firstPart);
+            _drawingFirstPartOfHand = false;
+
+            foreach (CardMonobehaviour card in _discard)
+            {
+                card.transform.localPosition = drawTransform.localPosition;
+                card.GetComponent<LerpPosition>().targetLocation = drawTransform.localPosition;
+            }
+
+            _draw.AddRange(_discard);
+            _discard.Clear();
+            ShuffleDrawPile();
+            MarkPlayabilityDirty();
+            StartCoroutine(DrawNextFrame(numToDraw - firstPart));
+            return;
+        }
+
+        for (int i = 0; i < numToDraw; i++)
+        {
+            CardMonobehaviour drawnCard = _draw[0];
+            _draw.RemoveAt(0);
+            MoveToHand(drawnCard, i);
+        }
+
+        if (!_drawingFirstPartOfHand)
+            ApplyPendingHandCardStatuses();
+
+        MarkPlayabilityDirty();
+        PositionHandCards(0);
+    }
+
+    private IEnumerator DrawNextFrame(int numToDraw)
+    {
+        yield return null;
+        FullDrawHand(numToDraw);
+    }
+
+    // The card flies from the draw pile into the hand, fresh (not selected or played).
+    private void MoveToHand(CardMonobehaviour card, int siblingIndex)
+    {
+        _hand.Add(card);
+        card.transform.position = drawTransform.position;
+        card.GetComponent<LerpPosition>().targetLocation = drawTransform.localPosition;
+        card.ResetPlayState();
+        card.transform.SetSiblingIndex(siblingIndex);
+        card.siblingIndex = siblingIndex;
+    }
+
+    private void ShuffleDrawPile()
+    {
+        _randomDeck ??= RunInfo.NewRandom("deck");
+
+        for (int i = _draw.Count - 1; i > 0; i--)
+        {
+            int swapIndex = _randomDeck.Next(0, i + 1);
+            (_draw[i], _draw[swapIndex]) = (_draw[swapIndex], _draw[i]);
+        }
+
+        for (int i = 0; i < _draw.Count; i++)
+        {
+            if (_draw[i] == null)
+                continue;
+
+            _draw[i].transform.SetSiblingIndex(i);
+            _draw[i].siblingIndex = i;
+        }
+    }
+
+    public void ScrapCard(string cardId)
+    {
+        CardMonobehaviour card =
+            _hand.Find(c => c.Card.UniqueId == cardId) ??
+            _draw.Find(c => c.Card.UniqueId == cardId) ??
+            _discard.Find(c => c.Card.UniqueId == cardId) ??
+            _scrap.Find(c => c.Card.UniqueId == cardId);
+
+        if (card == null)
+            return;
+
+        ScrapCard(card);
+        PositionHandCards(0);
+    }
+
+    // Moves the card to the scrap pile from wherever it is. Scrapped cards don't come back this run.
+    public void ScrapCard(CardMonobehaviour card)
+    {
+        _hand.Remove(card);
+        _draw.Remove(card);
+        _discard.Remove(card);
+
+        if (!_scrap.Contains(card))
+            _scrap.Add(card);
+
+        if (scrapTransform != null)
+            SendToPile(card, scrapTransform.localPosition);
+
+        MarkPlayabilityDirty();
+    }
+
+    #endregion
+
+    #region Card statuses for the next hand
+
+    /// <summary>Gives a random card in the next hand drawn the card status, once that hand is in.</summary>
+    public void QueueCardStatusForNextHand(string statusKey, RandomState random = null)
+    {
+        if (!string.IsNullOrWhiteSpace(statusKey))
+            _pendingHandCardStatuses.Add((statusKey, random));
     }
 
     private void ApplyPendingHandCardStatuses()
@@ -649,288 +647,60 @@ public class Deck : MonoBehaviour
         MarkPlayabilityDirty();
     }
 
-    public void DiscardButton()
-    {
-        StartCoroutine(DiscardButtonPatient());
-    }
+    #endregion
 
-    private IEnumerator DiscardButtonPatient()
-    {
-        DiscardHand();
-        yield return new WaitForSeconds(0.25f * (1/GameSettings.AnimationSpeed));
-        DrawHand();
-    }
+    #region Layout
 
-    public void DiscardHand()
-    {
-        if (HexClickPlayerController.instance != null)
-            HexClickPlayerController.instance.ClearPendingCardActions();
-
-        _removingPlayed.Clear();
-        List<CardMonobehaviour> toKeep = new List<CardMonobehaviour>();
-
-        foreach (CardMonobehaviour card in _hand)
-        {
-            bool keepCard = card.CardStatus?.OnDiscard != null && !card.CardStatus.OnDiscard(card.Card);
-            card.ResetPlayState();
-
-            if (keepCard)
-            {
-                toKeep.Add(card);
-                continue;
-            }
-
-            SendToPile(card, discardTransform.localPosition);
-            _discard.Add(card);
-        }
-
-        _hand.Clear();
-        _hand.AddRange(toKeep);
-        MarkHandLayoutDirty();
-        MarkPlayabilityDirty();
-        PositionHandCards(0);
-    }
-
-    public void ScrapHand()
-    {
-        foreach (CardMonobehaviour card in _hand)
-        {
-            ScrapCard(card);
-        }
-        _hand.Clear();
-        PositionHandCards(0);
-    }
-
-    public void DrawHand()
-    {
-        _removingPlayed.Clear();
-        FullDrawHand(GetModifiedHandDrawCount(5));
-        PositionHandCards(0);
-        Debug.Log("Cards in hand: " + _hand.Count);
-    }
-
-    private int GetModifiedHandDrawCount(int baseDrawCount)
-    {
-        int drawCount = baseDrawCount;
-        if (Player.Instance?.statusManager == null)
-            return drawCount;
-
-        foreach (AbstractStatus status in Player.Instance.statusManager.statusList.ToList())
-        {
-            drawCount = status.ModifyDrawCount(drawCount);
-        }
-
-        return Mathf.Max(0, drawCount);
-    }
-
-    public void DrawCard(Card card)
-    {
-        for (int i = 0; i < _draw.Count; i++)
-        {
-            CardMonobehaviour drawnCard = _draw[i];
-            if (!drawnCard.Card.Equals(card))
-            {
-                continue;
-            }
-            Debug.Log("Drawing single card: " + card.CardName);
-            _draw.RemoveAt(i);
-            _hand.Add(drawnCard);
-
-            LerpPosition drawnLerp = drawnCard.GetComponent<LerpPosition>();
-            drawnCard.transform.position = drawTransform.position;
-            drawnLerp.targetLocation = drawTransform.localPosition;
-            drawnCard.ResetPlayState();
-            drawnCard.transform.SetSiblingIndex(i);
-            drawnCard.siblingIndex = i;
-            break;
-        }
-
-        MarkHandLayoutDirty();
-        MarkPlayabilityDirty();
-        PositionHandCards(0);
-    }
-    
-    public void FullDrawHand(int numToDraw)
-    {
-        // If amount to draw is more than is in the deck, just draw the amount of cards.
-        if (Cards.Count < numToDraw)
-        {
-            FullDrawHand(Cards.Count);
-            return;
-        }
-
-        // Recursive case (Have to deal the amount possible, shuffle, and then deal the rest)
-        if (_draw.Count < numToDraw)
-        {
-            int partHand = _draw.Count;
-            // The rest of the hand arrives after the shuffle, so hold pending card statuses until then.
-            _drawingFirstPartOfHand = true;
-            FullDrawHand(partHand);
-            _drawingFirstPartOfHand = false;
-
-            foreach (CardMonobehaviour card in _discard)
-            {
-                LerpPosition lerp = card.GetComponent<LerpPosition>();
-                card.transform.localPosition = drawTransform.localPosition;
-                lerp.targetLocation = drawTransform.localPosition;
-            }
-
-            _draw.AddRange(_discard);
-            _discard.Clear();
-            ShuffleDrawPile();
-            MarkHandLayoutDirty();
-            MarkPlayabilityDirty();
-            StartCoroutine(WaitToDrawHand(numToDraw - partHand));
-            return;
-        }
-
-        // Base case (normal deck)
-        for (int i = 0; i < numToDraw; i++)
-        {
-            CardMonobehaviour drawnCard = _draw[0];
-            _draw.RemoveAt(0);
-            _hand.Add(drawnCard);
-
-            LerpPosition drawnLerp = drawnCard.GetComponent<LerpPosition>();
-            drawnCard.transform.position = drawTransform.position;
-            drawnLerp.targetLocation = drawTransform.localPosition;
-            drawnCard.ResetPlayState();
-            drawnCard.transform.SetSiblingIndex(i);
-            drawnCard.siblingIndex = i;
-        }
-
-        if (!_drawingFirstPartOfHand)
-            ApplyPendingHandCardStatuses();
-
-        MarkHandLayoutDirty();
-        MarkPlayabilityDirty();
-        PositionHandCards(0);
-    }
-
-    private void ShuffleDrawPile()
-    {
-        EnsureDeckRandom();
-
-        for (int i = _draw.Count - 1; i > 0; i--)
-        {
-            int swapIndex = _randomDeck.Next(0, i + 1);
-            CardMonobehaviour temp = _draw[i];
-            _draw[i] = _draw[swapIndex];
-            _draw[swapIndex] = temp;
-        }
-
-        for (int i = 0; i < _draw.Count; i++)
-        {
-            if (_draw[i] == null)
-                continue;
-
-            _draw[i].transform.SetSiblingIndex(i);
-            _draw[i].siblingIndex = i;
-        }
-    }
-
-    IEnumerator WaitToDrawHand(int numToDraw)
-    {
-        yield return new WaitForSeconds(0f * (1/GameSettings.AnimationSpeed));
-        FullDrawHand(numToDraw);
-        yield break;
-    }
-
-    public void ScrapCard(string cardId)
-    {
-        // Find it in any pile and move it to scrap
-        CardMonobehaviour cardMono =
-            _hand.Find(c => c.Card.UniqueId == cardId) ??
-            _draw.Find(c => c.Card.UniqueId == cardId) ??
-            _discard.Find(c => c.Card.UniqueId == cardId) ??
-            _scrap.Find(c => c.Card.UniqueId == cardId);
-
-        if (cardMono == null) return;
-
-        ScrapCard(cardMono);
-        PositionHandCards(0);
-    }
-
-    public void ScrapCard(CardMonobehaviour cardMono)
-    {
-        // Remove from any pile it might be in
-        _hand.Remove(cardMono);
-        _draw.Remove(cardMono);
-        _discard.Remove(cardMono);
-
-        // Don't double-add
-        if (!_scrap.Contains(cardMono))
-        {
-            _scrap.Add(cardMono);
-        }
-
-        // Visually move it if we have a transform
-        if (scrapTransform != null)
-        {
-            SendToPile(cardMono, scrapTransform.localPosition);
-        }
-
-        MarkHandLayoutDirty();
-        MarkPlayabilityDirty();
-    }
-
+    /// <summary>
+    /// Fans the hand across the hand area and sends every other card to its pile's spot. Outside fights every
+    /// card but scrapped ones waits at the draw pile. animationDelayFactor staggers the hand cards' moves.
+    /// </summary>
     public void PositionHandCards(float animationDelayFactor = 0.2f)
     {
         if (!GameStateManager.Instance.IsCurrent<PlayingState>())
         {
-            foreach (CardMonobehaviour card in _draw)
-                SendToPile(card, drawTransform.localPosition);
-
-            foreach (CardMonobehaviour card in _discard)
-                SendToPile(card, drawTransform.localPosition);
-
-            foreach (CardMonobehaviour card in _hand)
-                SendToPile(card, drawTransform.localPosition);
-
-            // Out of combat, played powers are back in the deck.
-            foreach (CardMonobehaviour card in _powers)
+            foreach (CardMonobehaviour card in _draw.Concat(_discard).Concat(_hand).Concat(_powers))
                 SendToPile(card, drawTransform.localPosition);
 
             if (scrapTransform != null)
-            {
-                foreach (CardMonobehaviour card in _scrap)
-                    SendToPile(card, scrapTransform.localPosition);
-            }
+                SendPileTo(_scrap, scrapTransform);
 
-            MarkHandLayoutDirty();
             return;
         }
-        
-        RectTransform handRect = GetHandRect();
-        float fullWidth = handRect.rect.width;
-        float width = (_hand.Count <= 3) ? fullWidth * 0.65f : fullWidth;
 
+        // With an empty hand the piles are left where they are.
+        if (!LayOutHand(animationDelayFactor))
+            return;
+
+        SendPileTo(_discard, discardTransform);
+        SendPileTo(_draw, drawTransform);
+        if (scrapTransform != null)
+            SendPileTo(_scrap, scrapTransform);
+        SendPileTo(_powers, powersTransform != null ? powersTransform : scrapTransform != null ? scrapTransform : discardTransform);
+    }
+
+    // False when the hand is empty.
+    private bool LayOutHand(float animationDelayFactor)
+    {
         int cardCount = _hand.Count;
         if (cardCount == 0)
-        {
-            RememberLayoutSignature();
-            return;
-        }
+            return false;
+
+        if (_handRect == null)
+            _handRect = GetComponent<RectTransform>();
+
+        float fullWidth = _handRect.rect.width;
+        // A small hand bunches toward the middle instead of spreading edge to edge.
+        float width = cardCount <= 3 ? fullWidth * 0.65f : fullWidth;
 
         for (int i = 0; i < cardCount; i++)
         {
             CardMonobehaviour card = _hand[i];
+            float xHandLocal = cardCount == 1 ? 0f : Mathf.Lerp(-width / 2f, width / 2f, i / (float)(cardCount - 1));
 
-            float xHandLocal;
-            if (cardCount == 1)
-            {
-                xHandLocal = 0f;
-            }
-            else
-            {
-                float t = i / (float)(cardCount - 1);          // 0..1
-                xHandLocal = Mathf.Lerp(-width / 2f, width / 2f, t); // edge to edge
-            }
-
-            // Convert hand-local -> world -> card parent local (prevents off-screen issues)
-            Vector3 worldPoint = handRect.TransformPoint(new Vector3(xHandLocal, 0f, 0f));
+            // Convert hand-local -> world -> card parent local (prevents off-screen issues).
+            Vector3 worldPoint = _handRect.TransformPoint(new Vector3(xHandLocal, 0f, 0f));
             Vector3 parentLocal = card.transform.parent.InverseTransformPoint(worldPoint);
-
             Vector2 targetPos = new Vector2(parentLocal.x, parentLocal.y);
 
             // -1 at the left end of a full hand, 0 in the middle, 1 at the right end.
@@ -939,35 +709,30 @@ public class Deck : MonoBehaviour
             Quaternion targetRotation = Quaternion.Euler(0f, 0f, -handFanAngle * fromMiddle);
 
             if (card.used)
-            {
-                targetPos += new Vector2(0, 50);
-            }
-
-            float delay = i * animationDelayFactor;
+                targetPos += new Vector2(0, SelectedCardLift);
 
             card.transform.SetAsLastSibling();
 
+            float delay = i * animationDelayFactor;
             if (delay > 0f)
-                StartCoroutine(DelayedAnimation(delay, card, targetPos, targetRotation));
+                StartCoroutine(MoveCardAfter(delay, card, targetPos, targetRotation));
             else
                 MoveCard(card, targetPos, targetRotation);
         }
 
-        foreach (CardMonobehaviour card in _discard)
-            SendToPile(card, discardTransform.localPosition);
+        return true;
+    }
 
-        foreach (CardMonobehaviour card in _draw)
-            SendToPile(card, drawTransform.localPosition);
+    private static void SendPileTo(List<CardMonobehaviour> pile, Transform spot)
+    {
+        foreach (CardMonobehaviour card in pile)
+            SendToPile(card, spot.localPosition);
+    }
 
-        if (scrapTransform != null)
-            foreach (CardMonobehaviour card in _scrap)
-                SendToPile(card, scrapTransform.localPosition);
-
-        Transform powersPile = powersTransform != null ? powersTransform : scrapTransform != null ? scrapTransform : discardTransform;
-        foreach (CardMonobehaviour card in _powers)
-            SendToPile(card, powersPile.localPosition);
-
-        RememberLayoutSignature();
+    private IEnumerator MoveCardAfter(float delaySeconds, CardMonobehaviour card, Vector2 position, Quaternion rotation)
+    {
+        yield return new WaitForSeconds(delaySeconds / GameSettings.AnimationSpeed);
+        MoveCard(card, position, rotation);
     }
 
     private static void MoveCard(CardMonobehaviour card, Vector3 position, Quaternion rotation)
@@ -983,21 +748,5 @@ public class Deck : MonoBehaviour
         MoveCard(card, position, Quaternion.identity);
     }
 
-
-    
-    public string GetRandomHandCardId()
-    {
-        if (_hand.Count == 0)
-            return null;
-
-        int index = _randomDeck.Next(0, _hand.Count);
-        return _hand[index].Card.UniqueId;
-    }
-
-
-    IEnumerator DelayedAnimation(float delaySecs, CardMonobehaviour card, Vector2 vector, Quaternion rotation)
-    {
-        yield return new WaitForSeconds(delaySecs * (1/GameSettings.AnimationSpeed));
-        MoveCard(card, vector, rotation);
-    }
+    #endregion
 }

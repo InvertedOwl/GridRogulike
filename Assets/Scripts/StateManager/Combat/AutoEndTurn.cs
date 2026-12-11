@@ -48,7 +48,7 @@ namespace StateManager.Combat
 
             if (!_state.IsCardPhaseActive ||
                 Deck.Instance.Hand.Any(card => card != null && card.played) ||
-                Deck.Instance.HasPlayableCard(_state))
+                Deck.Instance.HasPlayableCard())
             {
                 ResetTimer();
                 return;
