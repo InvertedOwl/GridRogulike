@@ -31,6 +31,13 @@ namespace GridRoguelike.EditorTools
         private const string AnimatePref = "GridRoguelike.EnemiesDataEditor.Animate";
         private const string GuidesPref = "GridRoguelike.EnemiesDataEditor.Guides";
 
+        // Below this much room the fields stay in one column.
+        private const float TwoColumnMinWidth = 700f;
+        private const float ColumnGap = 16f;
+        // Labels in a column take this share of it, but never less than the minimum, so long labels still fit.
+        private const float ColumnLabelFraction = 0.4f;
+        private const float MinColumnLabelWidth = 130f;
+
         private DataListView _view;
         private List<SerializedObject> _encounterDatabases = new List<SerializedObject>();
         private readonly Dictionary<string, int> _encountersUsing = new Dictionary<string, int>();
@@ -200,8 +207,43 @@ namespace GridRoguelike.EditorTools
         private void DrawBody(SerializedProperty element)
         {
             DrawPreview(element);
-
             EditorGUILayout.Space(4);
+
+            // Layout needs the widths before it hands out rects, so work them out from the inspector's width minus
+            // its margins, the box padding and the scrollbar, the same way DataListView's grid does.
+            float available = EditorGUIUtility.currentViewWidth - 56f;
+            if (available < TwoColumnMinWidth)
+            {
+                DrawIdentityAndStats(element);
+                DrawLookAndUi(element);
+                return;
+            }
+
+            // A wide inspector shows who the enemy is and its stats on the left, and its look and UI on the right.
+            float columnWidth = (available - ColumnGap) / 2f;
+            float inspectorLabelWidth = EditorGUIUtility.labelWidth;
+            EditorGUIUtility.labelWidth = Mathf.Max(MinColumnLabelWidth, columnWidth * ColumnLabelFraction);
+            try
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    using (new EditorGUILayout.VerticalScope(GUILayout.Width(columnWidth)))
+                        DrawIdentityAndStats(element);
+
+                    GUILayout.Space(ColumnGap);
+
+                    using (new EditorGUILayout.VerticalScope(GUILayout.Width(columnWidth)))
+                        DrawLookAndUi(element);
+                }
+            }
+            finally
+            {
+                EditorGUIUtility.labelWidth = inspectorLabelWidth;
+            }
+        }
+
+        private void DrawIdentityAndStats(SerializedProperty element)
+        {
             DrawSection("Who it is");
             DrawNameField(element);
             Field(element, "enemyType", "Type");
@@ -217,20 +259,22 @@ namespace GridRoguelike.EditorTools
                 using (new EditorGUI.DisabledScope(element.FindPropertyRelative("brain").objectReferenceValue == null))
                     Field(element, "moveBudget", "Move budget");
             }
-            if (neutral)
-                EditorGUILayout.LabelField(" ", "Neutrals never take a turn, so they don't use a brain.", EditorStyles.miniLabel);
-            else if (IsAlly(element))
-                EditorGUILayout.LabelField(" ",
-                    "Allies act right after the player. Aim their brain at Closest Opponent, not Player.",
-                    EditorStyles.miniLabel);
 
+            if (neutral)
+                DrawHint("Neutrals never take a turn, so they don't use a brain.");
+            else if (IsAlly(element))
+                DrawHint("Allies act right after the player. Aim their brain at Closest Opponent, not Player.");
+        }
+
+        private static void DrawLookAndUi(SerializedProperty element)
+        {
             DrawSection("Look");
             Field(element, "skeleton", "Spine character");
             bool animated = element.FindPropertyRelative("skeleton").objectReferenceValue != null;
             using (new EditorGUI.DisabledScope(animated))
                 Field(element, "sprite", "Sprite");
             if (animated)
-                EditorGUILayout.LabelField(" ", "The sprite is only used when there's no Spine character.", EditorStyles.miniLabel);
+                DrawHint("The sprite is only used when there's no Spine character.");
             Field(element, "characterOffset", "Offset");
             Field(element, "characterScale", "Scale");
             Field(element, "turnOrderIcon", "Turn order face");
@@ -239,6 +283,16 @@ namespace GridRoguelike.EditorTools
             Field(element, "healthBarHeight", "Health bar height");
             Field(element, "statusIconsHeight", "Status icons height");
             Field(element, "intentHeight", "Intent bubble height");
+        }
+
+        // A small note under a field, lined up with the field values and wrapping to fit a column.
+        private static void DrawHint(string text)
+        {
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.Space(EditorGUIUtility.labelWidth + 2f);
+                GUILayout.Label(text, EditorStyles.wordWrappedMiniLabel);
+            }
         }
 
         private void DrawPreview(SerializedProperty element)
