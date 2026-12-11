@@ -243,14 +243,42 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
         UpdateConditionGlow();
     }
 
-    // Attack cards show their range with an icon: a bow for one enemy, "within" for every enemy in range.
+    // How a card's target band looks.
+    private enum RangeStyle
+    {
+        // The band keeps its prefab color and shows no range.
+        None,
+        // Green.
+        Self,
+        // A bow, the range, and red: one enemy, an empty tile, or one kind of entity (like Arm's turrets).
+        Single,
+        // "Within", the range, and purple: every enemy in range.
+        Area
+    }
+
+    private static RangeStyle GetRangeStyle(TargetDefinition target)
+    {
+        // A card limited to one kind of entity picks one of them, so it looks like a single-target card.
+        if (target.EntryName != null)
+            return RangeStyle.Single;
+
+        return target.TargetType switch
+        {
+            TargetType.Self => RangeStyle.Self,
+            TargetType.EveryEnemy => RangeStyle.Area,
+            TargetType.AnyEnemy or TargetType.RandomEnemy or TargetType.EmptyTile => RangeStyle.Single,
+            _ => RangeStyle.None
+        };
+    }
+
     private void SetCardRange()
     {
         TargetDefinition target = _card.TargetDefinition;
-        string icon = target.TargetType switch
+        RangeStyle style = GetRangeStyle(target);
+        string icon = style switch
         {
-            TargetType.AnyEnemy or TargetType.RandomEnemy => "BowAndArrow",
-            TargetType.EveryEnemy => "Within",
+            RangeStyle.Single => "BowAndArrow",
+            RangeStyle.Area => "Within",
             _ => null
         };
 
@@ -261,12 +289,12 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
             rangeText.text = target.MaxRange.ToString();
         }
 
-        SetRangeBackgroundColor(target.TargetType);
+        SetRangeBackgroundColor(style);
     }
 
-    // Self is green, an area (every enemy in range) is purple, a single enemy is red. Any other target type keeps
-    // the band's color from the prefab, so a reused card object resets properly.
-    private void SetRangeBackgroundColor(TargetType targetType)
+    // Any style without a color of its own keeps the band's color from the prefab, so a reused card object resets
+    // properly.
+    private void SetRangeBackgroundColor(RangeStyle style)
     {
         if (!GoList.HasValue("RangeBG"))
             return;
@@ -277,11 +305,11 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
             return;
 
         _rangeBgDefaultColor ??= rangeBg.color;
-        rangeBg.color = targetType switch
+        rangeBg.color = style switch
         {
-            TargetType.Self => selfTargetColor,
-            TargetType.EveryEnemy => areaTargetColor,
-            TargetType.AnyEnemy or TargetType.RandomEnemy => singleTargetColor,
+            RangeStyle.Self => selfTargetColor,
+            RangeStyle.Area => areaTargetColor,
+            RangeStyle.Single => singleTargetColor,
             _ => _rangeBgDefaultColor.Value
         };
     }
