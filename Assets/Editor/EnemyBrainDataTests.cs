@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Cards;
 using Cards.Actions;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using Entities.Enemies;
 using NUnit.Framework;
@@ -321,11 +321,11 @@ namespace GridRoguelike.EditorTools.Tests
                 target,
                 7);
 
-            List<AbstractCardEvent> events = action.Activate(CardPlayContext.ForEntity(source, previewMode: false));
+            List<AbstractWorldEvent> events = action.Activate(CardPlayContext.ForEntity(source, previewMode: false));
 
             Assert.That(events, Has.Count.EqualTo(1));
-            Assert.That(events[0], Is.TypeOf<ShieldCardEvent>());
-            ShieldCardEvent shieldEvent = (ShieldCardEvent)events[0];
+            Assert.That(events[0], Is.TypeOf<ShieldWorldEvent>());
+            ShieldWorldEvent shieldEvent = (ShieldWorldEvent)events[0];
             Assert.That(shieldEvent.target, Is.SameAs(target));
             Assert.That(shieldEvent.amount, Is.EqualTo(7));
         }
@@ -343,12 +343,12 @@ namespace GridRoguelike.EditorTools.Tests
                 7,
                 selectedVfx);
 
-            List<AbstractCardEvent> events = action.Activate(CardPlayContext.ForEntity(null, previewMode: true));
+            List<AbstractWorldEvent> events = action.Activate(CardPlayContext.ForEntity(null, previewMode: true));
 
             Assert.That(action, Is.InstanceOf<AttackAction>());
             Assert.That(events, Has.Count.EqualTo(1));
-            Assert.That(events[0], Is.TypeOf<AttackCardEvent>());
-            AttackCardEvent attackEvent = (AttackCardEvent)events[0];
+            Assert.That(events[0], Is.TypeOf<AttackWorldEvent>());
+            AttackWorldEvent attackEvent = (AttackWorldEvent)events[0];
             Assert.That(attackEvent.usePosition, Is.False);
             Assert.That(attackEvent.direction, Is.EqualTo("ne"));
             Assert.That(attackEvent.distance, Is.EqualTo(2));
@@ -376,10 +376,10 @@ namespace GridRoguelike.EditorTools.Tests
                 null,
                 previewMode: true);
 
-            List<AbstractCardEvent> events = action.Activate(context);
+            List<AbstractWorldEvent> events = action.Activate(context);
 
             Assert.That(events, Has.Count.EqualTo(1));
-            AttackCardEvent attackEvent = events[0] as AttackCardEvent;
+            AttackWorldEvent attackEvent = events[0] as AttackWorldEvent;
             Assert.That(attackEvent, Is.Not.Null);
             Assert.That(attackEvent.usePosition, Is.False);
             Assert.That(attackEvent.direction, Is.EqualTo("sw"));
@@ -395,12 +395,12 @@ namespace GridRoguelike.EditorTools.Tests
             Vector2Int[] tiles = { new Vector2Int(1, 1), new Vector2Int(1, 2), new Vector2Int(3, 0) };
             AreaAttackAction action = new AreaAttackAction(1, "basic", null, tiles, 8, selectedVfx);
 
-            List<AbstractCardEvent> events = action.Activate(CardPlayContext.ForEntity(null, previewMode: true));
+            List<AbstractWorldEvent> events = action.Activate(CardPlayContext.ForEntity(null, previewMode: true));
 
             Assert.That(action, Is.InstanceOf<AttackAction>());
             Assert.That(events, Has.Count.EqualTo(tiles.Length));
-            Assert.That(events, Is.All.TypeOf<AttackCardEvent>());
-            List<AttackCardEvent> attacks = events.Cast<AttackCardEvent>().ToList();
+            Assert.That(events, Is.All.TypeOf<AttackWorldEvent>());
+            List<AttackWorldEvent> attacks = events.Cast<AttackWorldEvent>().ToList();
             Assert.That(attacks.Select(attack => attack.position), Is.EqualTo(tiles));
             Assert.That(attacks.All(attack => attack.usePosition), Is.True);
             Assert.That(attacks.All(attack => !attack.manual), Is.True);
@@ -430,11 +430,11 @@ namespace GridRoguelike.EditorTools.Tests
                 null,
                 previewMode: true);
 
-            List<AbstractCardEvent> events = action.Activate(context);
+            List<AbstractWorldEvent> events = action.Activate(context);
 
             Assert.That(events, Has.Count.EqualTo(1));
-            Assert.That(events[0], Is.TypeOf<AttackCardEvent>());
-            AttackCardEvent attackEvent = (AttackCardEvent)events[0];
+            Assert.That(events[0], Is.TypeOf<AttackWorldEvent>());
+            AttackWorldEvent attackEvent = (AttackWorldEvent)events[0];
             Assert.That(attackEvent.usePosition, Is.True);
             Assert.That(attackEvent.position, Is.EqualTo(new Vector2Int(2, 3)));
             Assert.That(attackEvent.hitFxKey, Is.EqualTo(selectedVfx));
