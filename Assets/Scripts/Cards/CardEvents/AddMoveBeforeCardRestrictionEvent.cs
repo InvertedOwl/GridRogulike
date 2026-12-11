@@ -31,9 +31,9 @@ namespace Cards.CardEvents
             if (GameStateManager.Instance.GetCurrent<PlayingState>() is not { } playingState)
                 return;
 
-            playingState.AddTemporaryCardPlayRestriction(
+            playingState.PlayerRestrictions.AddTemporary(
                 new MoveBeforeCardsRestriction(
-                    playingState.PlayerMovesThisTurn,
+                    playingState.PlayerRestrictions.PlayerMovesThisTurn,
                     _attackCardsOnly,
                     _reason));
         }

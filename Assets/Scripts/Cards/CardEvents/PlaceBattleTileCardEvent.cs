@@ -29,7 +29,7 @@ namespace Cards.CardEvents
                 return;
 
             PlayingState state = GameStateManager.Instance.GetCurrent<PlayingState>();
-            state?.TryPlaceBattleTile(
+            state?.BattleTiles.TryPlace(
                 DefinitionId,
                 TargetPosition,
                 entity,

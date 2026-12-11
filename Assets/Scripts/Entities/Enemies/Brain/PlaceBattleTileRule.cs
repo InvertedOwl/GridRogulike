@@ -46,7 +46,7 @@ namespace Entities.Enemies
 
         private bool CanPlaceAt(EnemyTurnContext context, Vector2Int tile)
         {
-            if (!context.State.CanPlaceBattleTile(battleTileId, tile, context.Self, replaceExisting))
+            if (!context.State.BattleTiles.CanPlace(battleTileId, tile, context.Self, replaceExisting))
                 return false;
 
             // Entity targets keep their tile even when another placement is planned there.

@@ -36,7 +36,7 @@ namespace Types.Statuses
 
             if (GameStateManager.Instance != null &&
                 GameStateManager.Instance.IsCurrent<PlayingState>() &&
-                GameStateManager.Instance.GetCurrent<PlayingState>().IsPlayerMovementBlocked)
+                GameStateManager.Instance.GetCurrent<PlayingState>().PlayerRestrictions.MovementBlocked)
             {
                 return;
             }

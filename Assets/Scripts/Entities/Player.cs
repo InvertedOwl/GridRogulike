@@ -5,6 +5,7 @@ using DevTools;
 using Grid;
 using Serializer;
 using StateManager;
+using Types.Tiles;
 using UnityEngine;
 using Util;
 
@@ -40,8 +41,8 @@ namespace Entities
             PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
             playingState.AllowUserInput = true;
             
-            playingState.ResetTurnTileTriggers();
-            playingState.TriggerPlayerTileStart(positionRowCol, this);
+            playingState.ResetForPlayerTurn();
+            playingState.TileTriggers.TriggerPlayerTile(positionRowCol, this, TriggerEventTime.StartTurn);
 
             // Gain movement at start of turn
             int stepsToGain = 3;
@@ -73,7 +74,7 @@ namespace Entities
                 GameStateManager.Instance.GetCurrent<PlayingState>().AllowUserInput = false;
             RunInfo.Instance.CurrentSteps = 0;
             PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
-            playingState.TriggerPlayerTileEnd(positionRowCol, this);
+            playingState.TileTriggers.TriggerPlayerTile(positionRowCol, this, TriggerEventTime.EndTurn);
 
         }
         

@@ -59,7 +59,7 @@ namespace Cards.CardEvents
                     sourceEntity,
                     previewMode);
                 PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
-                if (playingState.CanTriggerTile(sourceEntity.positionRowCol, tile))
+                if (playingState.TileTriggers.CanTrigger(sourceEntity.positionRowCol, tile))
                 {
                     if (card != null)
                     {
@@ -68,7 +68,7 @@ namespace Cards.CardEvents
                             tile.shouldMarkAsTriggered != null &&
                             tile.shouldMarkAsTriggered.Invoke(modifiedEvents, card.Value, tileContext))
                         {
-                            playingState.MarkTileTriggered(sourceEntity.positionRowCol, tile);     
+                            playingState.TileTriggers.MarkTriggered(sourceEntity.positionRowCol, tile);     
                         }
                     }
 
@@ -82,7 +82,7 @@ namespace Cards.CardEvents
             {
                 modifiedEvents = GameStateManager.Instance
                     .GetCurrent<PlayingState>()
-                    .ApplyEnemyDamageScaling(modifiedEvents);
+                    .EnemyScaling.ApplyDamage(modifiedEvents);
             }
 
             modifiedEvents = ApplyIncomingTileModifiers(modifiedEvents, sourceEntity, previewMode);

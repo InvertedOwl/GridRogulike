@@ -353,7 +353,7 @@ namespace Grid {
             
             foreach (var key in currentMap.Keys)
             {
-                if (!playingState.IsPlayerMovementBlocked &&
+                if (!playingState.PlayerRestrictions.MovementBlocked &&
                     playingState.CanPlayerMove &&
                     currentMap[key] <= RunInfo.Instance.CurrentSteps &&
                     currentMap[key] > 0 &&
@@ -520,7 +520,7 @@ namespace Grid {
         {
             if (playingState == null ||
                 !playingState.CanPlayerMove ||
-                playingState.IsPlayerMovementBlocked)
+                playingState.PlayerRestrictions.MovementBlocked)
             {
                 return;
             }
@@ -663,7 +663,7 @@ namespace Grid {
             }
             
             // If player exists, and has enough steps, and is not already moving
-            if (!playingState.IsPlayerMovementBlocked &&
+            if (!playingState.PlayerRestrictions.MovementBlocked &&
                 playingState.CanPlayerMove &&
                 distanceMap.ContainsKey(playingState.player.positionRowCol) &&
                 distanceMap[playingState.player.positionRowCol] <= RunInfo.Instance.CurrentSteps && !isMoving)

@@ -17,7 +17,7 @@ namespace Cards.CardEvents
                 return;
 
             if (GameStateManager.Instance.GetCurrent<PlayingState>() is { } playingState)
-                playingState.BlockPlayerMovementForTurn();
+                playingState.PlayerRestrictions.BlockMovementForTurn();
         }
     }
 }

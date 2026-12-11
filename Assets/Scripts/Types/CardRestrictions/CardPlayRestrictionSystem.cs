@@ -21,7 +21,7 @@ namespace Types.CardRestrictions
             if (playingState == null)
                 return true;
 
-            List<ICardPlayRestriction> restrictions = playingState.GetActiveCardPlayRestrictions();
+            List<ICardPlayRestriction> restrictions = playingState.PlayerRestrictions.GetActive();
             if (restrictions.Count == 0)
                 return true;
 

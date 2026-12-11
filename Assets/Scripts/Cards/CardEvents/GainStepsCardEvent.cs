@@ -26,7 +26,7 @@ namespace Cards.CardEvents
         {
             if (GameStateManager.Instance.GetCurrent<PlayingState>() is { } playing && entity.entityType == EntityType.Player)
             {
-                if (playing.IsPlayerMovementBlocked)
+                if (playing.PlayerRestrictions.MovementBlocked)
                     return;
 
                 RunInfo.Instance.CurrentSteps += _stepsToAdd;

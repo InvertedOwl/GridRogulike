@@ -9,6 +9,7 @@ using Cards.CardStatuses;
 using Entities;
 using Grid;
 using StateManager;
+using StateManager.Combat;
 using Types.Statuses;
 using UnityEngine;
 using Util;
@@ -162,11 +163,22 @@ public class Deck : MonoBehaviour
 
     private bool CanPlayCardNow(CardMonobehaviour card, PlayingState playingState)
     {
+        return IsPlayable(card, playingState) && !card.IsResolvingManualAttack;
+    }
+
+    /// <summary>Whether any card in hand could be played right now (auto end turn waits while one can).</summary>
+    public bool HasPlayableCard(PlayingState playingState)
+    {
+        return Hand.Any(card => card != null && !card.onlyDisplay && IsPlayable(card, playingState));
+    }
+
+    // Affordable, allowed, has a target, and it's the card phase. Ignores whether it's mid manual attack.
+    private bool IsPlayable(CardMonobehaviour card, PlayingState playingState)
+    {
         return card != null &&
                playingState != null &&
                playingState.CanPlayerPlayCards &&
                !card.played &&
-               !card.IsResolvingManualAttack &&
                !IsCardTooExpensive(card) &&
                !IsCardBlockedByRule(card) &&
                card.HasPlayableTarget();
@@ -299,7 +311,7 @@ public class Deck : MonoBehaviour
                 PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
                 hash = hash * 31 + (playingState != null && playingState.AllowUserInput ? 1 : 0);
                 hash = hash * 31 + (playingState != null ? playingState.GetTurnPhaseSignature() : 0);
-                hash = hash * 31 + (playingState != null ? playingState.GetCardPlayRestrictionSignature() : 0);
+                hash = hash * 31 + (playingState != null ? playingState.PlayerRestrictions.GetSignature() : 0);
                 hash = AppendCombatTargetSignature(hash, playingState);
             }
 
@@ -493,7 +505,7 @@ public class Deck : MonoBehaviour
             if (GameStateManager.Instance.IsCurrent<PlayingState>())
             {
                 PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
-                if (playingState.CheckForFinish() == "player")
+                if (playingState.GetFightOutcome() == FightOutcome.PlayerWon)
                 {
                     playingState.CaptureFinish();
                 }

@@ -38,7 +38,7 @@ namespace Entities.Enemies
 
             if (action is PlaceBattleTileAction placeBattleTileAction)
             {
-                return state.CanPlaceBattleTile(
+                return state.BattleTiles.CanPlace(
                     placeBattleTileAction.DefinitionId,
                     placeBattleTileAction.TargetPosition,
                     self,
@@ -72,7 +72,7 @@ namespace Entities.Enemies
 
             if (cardEvent is PlaceBattleTileCardEvent placeBattleTileEvent)
             {
-                return state.CanPlaceBattleTile(
+                return state.BattleTiles.CanPlace(
                     placeBattleTileEvent.DefinitionId,
                     placeBattleTileEvent.TargetPosition,
                     self,

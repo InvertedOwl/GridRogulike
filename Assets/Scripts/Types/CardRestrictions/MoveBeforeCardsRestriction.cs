@@ -22,7 +22,7 @@ namespace Types.CardRestrictions
 
         public bool Blocks(Card card, List<AbstractCardEvent> previewEvents, PlayingState playingState)
         {
-            if (playingState == null || playingState.PlayerMovesThisTurn > _moveCountWhenCreated)
+            if (playingState == null || playingState.PlayerRestrictions.PlayerMovesThisTurn > _moveCountWhenCreated)
                 return false;
 
             if (!_attackCardsOnly)

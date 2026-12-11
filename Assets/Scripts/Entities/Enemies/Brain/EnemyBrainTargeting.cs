@@ -101,7 +101,7 @@ namespace Entities.Enemies
             return context.IsBoardPosition(tile) &&
                    tile != context.SimulatedPosition &&
                    !context.IsOccupied(tile) &&
-                   !context.State.HasBattleTile(tile);
+                   !context.State.BattleTiles.Has(tile);
         }
 
         public static bool TrySelectTarget(

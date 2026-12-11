@@ -168,7 +168,7 @@ public class ZoomCamera : MonoBehaviour
             ? GameStateManager.Instance.GetCurrent<PlayingState>()
             : null;
 
-        return playingState != null && playingState.TryGetCameraAnchorWorldPosition(out anchorPosition);
+        return playingState != null && playingState.CombatCamera.TryGetAnchorWorldPosition(out anchorPosition);
     }
 
     private float GetEaseT()

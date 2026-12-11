@@ -44,9 +44,9 @@ namespace Cards.CardEvents
                 new GeneratedEventCardPlayRestriction(_eventKind, _reason);
 
             if (_duration == CardPlayRestrictionDuration.Combat)
-                playingState.AddCombatCardPlayRestriction(restriction);
+                playingState.PlayerRestrictions.AddForCombat(restriction);
             else
-                playingState.AddTemporaryCardPlayRestriction(restriction);
+                playingState.PlayerRestrictions.AddTemporary(restriction);
         }
     }
 }
