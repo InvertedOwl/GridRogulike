@@ -47,6 +47,7 @@ namespace Entities.Enemies
         public void Apply(EnemiesData.EnemyEntry entry)
         {
             gameObject.name = string.IsNullOrEmpty(entry.enemyName) ? "Enemy" : entry.enemyName;
+            entity.EntryName = entry.enemyName ?? string.Empty;
 
             entity.entityType = entry.EntityType;
             entity.initialHealth = entry.maxHealth;

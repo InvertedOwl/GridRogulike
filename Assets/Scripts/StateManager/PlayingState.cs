@@ -141,6 +141,9 @@ namespace StateManager
         private readonly HashSet<Vector2Int> _tilesUsedThisTurn = new();
         private readonly HashSet<Vector2Int> _tilesUsedThisCombat = new();
         private readonly HashSet<NonPlayerEntity> _enemiesNeedingIntentRefresh = new();
+        // Allies a card told to take an extra turn now (see TriggerAllies), and the routine running them.
+        private readonly Queue<NonPlayerEntity> _alliesToTrigger = new();
+        private Coroutine _triggerAlliesCoroutine;
         private readonly Dictionary<AbstractEntity, Vector2Int> _enemyPlanningPositions = new();
         private readonly List<ICardPlayRestriction> _temporaryCardPlayRestrictions = new();
         private readonly List<ICardPlayRestriction> _combatCardPlayRestrictions = new();
@@ -230,6 +233,8 @@ namespace StateManager
             SubscribeToRunInfoEvents();
             _enemyPlanningPositions.Clear();
             _currentTurnEntity = null;
+            _alliesToTrigger.Clear();
+            _triggerAlliesCoroutine = null;
             SetupEntities();
             RestoreBattleTiles();
             RebuildTurnOrder();
@@ -2123,6 +2128,78 @@ namespace StateManager
             entities.Add(ally);
             RefreshTurnOrderAfterEntitySpawn();
             return true;
+        }
+
+        /// <summary>
+        /// Every living ally spawned from the named enemies database entry (like "Turret") takes an extra
+        /// turn right now, one after another in turn order. It still takes its own turn later. Each plans
+        /// against the board as it is, so it does what its intent showed. The player can't act until
+        /// they're all done. Allies triggered while others are still going join the end of the line.
+        /// </summary>
+        public void TriggerAllies(string allyName)
+        {
+            foreach (NonPlayerEntity ally in LivingNonPlayersInTurnOrder())
+            {
+                if (ally.entityType == EntityType.Friendly &&
+                    ally.behavior != null &&
+                    ally.EntryName == allyName)
+                {
+                    _alliesToTrigger.Enqueue(ally);
+                }
+            }
+
+            if (_alliesToTrigger.Count > 0 && _triggerAlliesCoroutine == null)
+                _triggerAlliesCoroutine = StartCoroutine(TriggerQueuedAllies());
+        }
+
+        private IEnumerator TriggerQueuedAllies()
+        {
+            bool inputWasAllowed = AllowUserInput;
+            AllowUserInput = false;
+            AbstractEntity cameraEntityBefore = cameraFollowEntity;
+
+            while (_alliesToTrigger.Count > 0)
+            {
+                NonPlayerEntity ally = _alliesToTrigger.Dequeue();
+                if (ally == null || ally.Health <= 0 || ally.behavior == null || !entities.Contains(ally))
+                    continue;
+
+                if (!Manager.IsCurrent<PlayingState>() || _finishCoroutine != null || CheckForFinish() != "none")
+                    break;
+
+                // Nothing to do (say, no one in its line): skip it without moving the camera over.
+                PlanEnemyNextTurn(ally, showIntent: true, actingNow: true);
+                if (ally.plannedAction == null || ally.plannedAction.Count == 0)
+                    continue;
+
+                cameraFollowEntity = ally;
+                RefreshSelectedEntityCircle();
+
+                yield return new WaitForSeconds(0.25f * (1 / GameSettings.AnimationSpeed));
+                yield return ally.behavior.MakeTurn();
+                ally.ClearNextTurnActionPreviews();
+
+                // Plan its real turn again, so its intent shows what it'll do at the end of the player's turn.
+                if (ally != null && ally.Health > 0)
+                    PlanEnemyNextTurn(ally, showIntent: IsPlayerTurnActive());
+            }
+
+            _alliesToTrigger.Clear();
+            _triggerAlliesCoroutine = null;
+
+            if (!Manager.IsCurrent<PlayingState>())
+                yield break;
+
+            cameraFollowEntity = cameraEntityBefore != null ? cameraEntityBefore : player;
+            RefreshSelectedEntityCircle();
+
+            // The allies may have killed the last enemy (or something killed the player).
+            CaptureFinish();
+            if (_finishCoroutine != null || !Manager.IsCurrent<PlayingState>())
+                yield break;
+
+            if (inputWasAllowed && IsPlayerTurnActive())
+                AllowUserInput = true;
         }
 
         // A board tile (not a wall or a hole) that no living entity stands on.

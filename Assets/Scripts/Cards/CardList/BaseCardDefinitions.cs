@@ -305,6 +305,20 @@ namespace Cards.CardList
         );
     }
 
+    // Every turret fires now, as an extra shot on top of its own turn.
+    [CardDefinition("Volley")]
+    public sealed class Volley : CardDefinition
+    {
+        public override string DisplayName => "Volley";
+        public override Rarity Rarity => Rarity.Common;
+        public override CardSet CardSet => CardSet.Base;
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.Self);
+        public override bool CanShowInShop => true;
+        public override List<AbstractAction> BuildActions() => Actions(
+            new TriggerTurretsAction(1, "basic", null)
+        );
+    }
+
     // -- Powers --
     // A power lasts the rest of the combat and shows on the power shelf (see PowerStatus).
     [CardDefinition("Static Field")]

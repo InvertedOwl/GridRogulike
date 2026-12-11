@@ -31,7 +31,10 @@ namespace Entities
         private bool? _intentHovered;
         
         public List<AbstractAction> AvailableActions = new List<AbstractAction>();
-        
+
+        // The enemies database entry this was spawned from (like "Turret"), so cards can find every one of a kind.
+        public string EntryName { get; set; } = string.Empty;
+
 
         public override void Damage(int damage, bool triggerDamageReceivedStatuses = true)
         {
