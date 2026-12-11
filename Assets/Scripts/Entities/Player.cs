@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using DevTools;
 using Grid;
 using Serializer;
@@ -50,9 +50,9 @@ namespace Entities
             {
                 stepsToGain = DeveloperMode.StepsPerTurn;
             }
-            foreach (AbstractCardEvent cardEvent in ModifyEvents(new List<AbstractCardEvent> { new GainStepsCardEvent(stepsToGain) }, false))
+            foreach (AbstractWorldEvent worldEvent in ModifyEvents(new List<AbstractWorldEvent> { new GainStepsWorldEvent(stepsToGain) }, false))
             {
-                cardEvent.Activate(this);
+                worldEvent.Activate(this);
             }
 
             HexClickPlayerController.instance?.UpdateMovableParticles(playingState);

@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using StateManager;
 using UnityEngine;
@@ -29,7 +29,7 @@ namespace Types.Tiles
 
     public sealed class BattleTileDefinition
     {
-        private readonly Func<BattleTileTriggerContext, List<AbstractCardEvent>> _landEventFactory;
+        private readonly Func<BattleTileTriggerContext, List<AbstractWorldEvent>> _landEventFactory;
 
         public string Id { get; }
         public string Name { get; }
@@ -47,7 +47,7 @@ namespace Types.Tiles
             int defaultPower,
             int defaultTriggerCount,
             bool removeWhenOwnerDies,
-            Func<BattleTileTriggerContext, List<AbstractCardEvent>> landEventFactory)
+            Func<BattleTileTriggerContext, List<AbstractWorldEvent>> landEventFactory)
         {
             Id = id;
             Name = name;
@@ -59,9 +59,9 @@ namespace Types.Tiles
             _landEventFactory = landEventFactory;
         }
 
-        public List<AbstractCardEvent> CreateLandEvents(BattleTileTriggerContext context)
+        public List<AbstractWorldEvent> CreateLandEvents(BattleTileTriggerContext context)
         {
-            return _landEventFactory?.Invoke(context) ?? new List<AbstractCardEvent>();
+            return _landEventFactory?.Invoke(context) ?? new List<AbstractWorldEvent>();
         }
     }
 

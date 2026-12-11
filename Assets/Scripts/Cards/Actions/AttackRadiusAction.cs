@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using Grid;
 using StateManager;
@@ -27,7 +27,7 @@ namespace Cards.Actions
             AbstractEntity entity,
             int radius,
             int amount,
-            string hitFxKey = AttackCardEvent.DefaultAttackHitFxKey)
+            string hitFxKey = AttackWorldEvent.DefaultAttackHitFxKey)
             : base(baseCost, color, entity)
         {
             Radius = radius;
@@ -35,12 +35,12 @@ namespace Cards.Actions
             HitFxKey = hitFxKey;
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
-            List<AbstractCardEvent> cardEvents = new List<AbstractCardEvent>();
+            List<AbstractWorldEvent> worldEvents = new List<AbstractWorldEvent>();
 
             if (context?.PlayingState == null || context.SourceEntity == null || HexGridManager.Instance == null)
-                return cardEvents;
+                return worldEvents;
 
             Dictionary<Vector2Int, int> distanceMap =
                 HexGridManager.Instance.CalculateDistanceMap(context.SourceEntity.positionRowCol, new List<Vector2Int>());
@@ -54,22 +54,22 @@ namespace Cards.Actions
                     continue;
 
                 if (distance >= 0 && distance <= Radius)
-                    cardEvents.Add(
-                        new AttackCardEvent(ent.positionRowCol, Amount, manual: false, hitFxKey: HitFxKey));
+                    worldEvents.Add(
+                        new AttackWorldEvent(ent.positionRowCol, Amount, manual: false, hitFxKey: HitFxKey));
             }
 
-            return cardEvents;
+            return worldEvents;
         }
 
-        public override List<AbstractCardEvent> Preview(CardPlayContext context)
+        public override List<AbstractWorldEvent> Preview(CardPlayContext context)
         {
-            List<AbstractCardEvent> cardEvents = new List<AbstractCardEvent>();
+            List<AbstractWorldEvent> worldEvents = new List<AbstractWorldEvent>();
 
             if (context?.SourceEntity == null ||
                 context.PlayingState == null ||
                 HexGridManager.Instance == null)
             {
-                return cardEvents;
+                return worldEvents;
             }
 
             Dictionary<Vector2Int, int> distanceMap =
@@ -78,11 +78,11 @@ namespace Cards.Actions
             foreach (KeyValuePair<Vector2Int, int> entry in distanceMap)
             {
                 if (entry.Value >= 0 && entry.Value <= Radius)
-                    cardEvents.Add(
-                        new AttackCardEvent(entry.Key, Amount, manual: false, hitFxKey: HitFxKey));
+                    worldEvents.Add(
+                        new AttackWorldEvent(entry.Key, Amount, manual: false, hitFxKey: HitFxKey));
             }
 
-            return cardEvents;
+            return worldEvents;
         }
 
         public override void HoverOn()

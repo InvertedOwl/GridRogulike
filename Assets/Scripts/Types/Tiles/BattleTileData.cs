@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 
 namespace Types.Tiles
 {
@@ -22,9 +22,9 @@ namespace Types.Tiles
                 10,
                 1,
                 true,
-                context => new List<AbstractCardEvent>
+                context => new List<AbstractWorldEvent>
                 {
-                    new AttackCardEvent(context.Position, context.Power, manual: false)
+                    new AttackWorldEvent(context.Position, context.Power, manual: false)
                 }));
         }
 

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Cards;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using Grid;
 using StateManager;
@@ -26,11 +26,11 @@ namespace Types.Tiles
                 Rarity.Common,
                 TileType.Good,
                 (e, card, context) => e,
-                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractCardEvent>>>
+                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractWorldEvent>>>
                 {
-                    [TriggerEventTime.Land] = (context) => new List<AbstractCardEvent>
+                    [TriggerEventTime.Land] = (context) => new List<AbstractWorldEvent>
                     {
-                        new SeeCardsThenPickCardEvent(3)
+                        new SeeCardsThenPickWorldEvent(3)
                     }
                 },
                 icon: "foresight",
@@ -44,12 +44,12 @@ namespace Types.Tiles
                 Rarity.Common,
                 TileType.Good,
                 (e, card, context) => e,
-                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractCardEvent>>>
+                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractWorldEvent>>>
                 {
-                    [TriggerEventTime.Land] = (context) => new List<AbstractCardEvent>
+                    [TriggerEventTime.Land] = (context) => new List<AbstractWorldEvent>
                     {
-                        new GainStepsCardEvent(2),
-                        new RandomMoveCardEvent(1, context.GetRandom("randomdir"))
+                        new GainStepsWorldEvent(2),
+                        new RandomMoveWorldEvent(1, context.GetRandom("randomdir"))
                     }
                 },
                 icon: "stumble", triggerLimit: TileTriggerLimit.OncePerTurn),
@@ -65,13 +65,13 @@ namespace Types.Tiles
                 {
                     if (card.Cost >= 2)
                     {
-                        e.Add(new GainEnergyCardEvent(1));
+                        e.Add(new GainEnergyWorldEvent(1));
                         PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
                     }
 
                     return e;
                 },
-                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractCardEvent>>> {},
+                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractWorldEvent>>> {},
                 icon: "refund",
                 triggerLimit: TileTriggerLimit.OncePerTurn,
                 shouldMarkAsTriggered: (e, card, context) => { return card.Cost >= 3; }),
@@ -84,11 +84,11 @@ namespace Types.Tiles
                 Rarity.Common,
                 TileType.Good,
                 (e, card, context) => e,
-                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractCardEvent>>>
+                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractWorldEvent>>>
                 {
-                    [TriggerEventTime.Land] = (context) => new List<AbstractCardEvent>
+                    [TriggerEventTime.Land] = (context) => new List<AbstractWorldEvent>
                     {
-                        new DrawCardEvent(BattleStats.TilesMovedThisTurn + 1)
+                        new DrawCardWorldEvent(BattleStats.TilesMovedThisTurn + 1)
                     }
                 },
                 icon: "stride"),
@@ -101,7 +101,7 @@ namespace Types.Tiles
                 Rarity.Common,
                 TileType.Good,
                 (e, card, context) => e,
-                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractCardEvent>>>
+                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractWorldEvent>>>
                 {
                     [TriggerEventTime.Land] = (context) =>
                     {
@@ -117,9 +117,9 @@ namespace Types.Tiles
                             }
                         }
 
-                        return new List<AbstractCardEvent>
+                        return new List<AbstractWorldEvent>
                         {
-                            new ShieldCardEvent(numberOfAdjacentEnemies * 5)
+                            new ShieldWorldEvent(numberOfAdjacentEnemies * 5)
                         };
                     }
                 },
@@ -134,13 +134,13 @@ namespace Types.Tiles
                 Rarity.Common,
                 TileType.Good,
                 (e, card, context) => e,
-                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractCardEvent>>>
+                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractWorldEvent>>>
                 {
                     [TriggerEventTime.StartTurn] = (context) =>
                     {
-                        return new List<AbstractCardEvent>
+                        return new List<AbstractWorldEvent>
                         {
-                            new GainStepsCardEvent(1)
+                            new GainStepsWorldEvent(1)
                         };
                     }
                 },
@@ -155,17 +155,17 @@ namespace Types.Tiles
                 TileType.Good,
                 (e, card, context) =>
                 {
-                    foreach (AbstractCardEvent cardEvent in e)
+                    foreach (AbstractWorldEvent worldEvent in e)
                     {
-                        if (cardEvent is AttackCardEvent attackCardEvent)
+                        if (worldEvent is AttackWorldEvent attackWorldEvent)
                         {
-                            attackCardEvent.amount += BattleStats.TilesMovedThisBattle;
+                            attackWorldEvent.amount += BattleStats.TilesMovedThisBattle;
                         }
                     }
 
                     return e;
                 },
-                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractCardEvent>>>
+                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractWorldEvent>>>
                 {},
                 icon: "momentum"),
 
@@ -179,17 +179,17 @@ namespace Types.Tiles
                 TileType.Good,
                 (e, card, context) =>
                 {
-                    foreach (AbstractCardEvent cardEvent in e)
+                    foreach (AbstractWorldEvent worldEvent in e)
                     {
-                        if (cardEvent is DrawCardEvent attackCardEvent)
+                        if (worldEvent is DrawCardWorldEvent attackWorldEvent)
                         {
-                            attackCardEvent._cardsToDraw += 1;
+                            attackWorldEvent._cardsToDraw += 1;
                         }
                     }
 
                     return e;
                 },
-                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractCardEvent>>>
+                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractWorldEvent>>>
                     {},
                 icon: "stacked"),
 
@@ -201,14 +201,14 @@ namespace Types.Tiles
                 Rarity.Common,
                 TileType.Good,
                 (e, card, context) => e,
-                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractCardEvent>>>
+                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractWorldEvent>>>
                 {
                     [TriggerEventTime.Land] = (context) =>
                     {
-                        return new List<AbstractCardEvent>
+                        return new List<AbstractWorldEvent>
                         {
-                            new GainStepsCardEvent(1),
-                            new AddMoveBeforeCardRestrictionEvent()
+                            new GainStepsWorldEvent(1),
+                            new AddMoveBeforeCardRestrictionWorldEvent()
                         };
                     }
                 },
@@ -222,14 +222,14 @@ namespace Types.Tiles
                 Rarity.Common,
                 TileType.Good,
                 (e, card, context) => e,
-                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractCardEvent>>>
+                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractWorldEvent>>>
                 {
                     [TriggerEventTime.Land] = (context) =>
                     {
-                        return new List<AbstractCardEvent>
+                        return new List<AbstractWorldEvent>
                         {
-                            new GainEnergyCardEvent(1),
-                            new AddCardStatusToRandomHandCardEvent("burning")
+                            new GainEnergyWorldEvent(1),
+                            new AddCardStatusToRandomHandWorldEvent("burning")
                         };
                     }
                 },
@@ -243,7 +243,7 @@ namespace Types.Tiles
                 Rarity.Common,
                 TileType.Bad,
                 (e, card, context) => e,
-                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractCardEvent>>>(),
+                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractWorldEvent>>>(),
                 icon: "countdown3",
                 triggerLimit: TileTriggerLimit.None,
                 shouldMarkAsTriggered: null,
@@ -262,14 +262,14 @@ namespace Types.Tiles
                 Rarity.Common,
                 TileType.Good,
                 (e, card, context) => e,
-                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractCardEvent>>>
+                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractWorldEvent>>>
                 {
                     [TriggerEventTime.Land] = (context) =>
                     {
-                        return new List<AbstractCardEvent>
+                        return new List<AbstractWorldEvent>
                         {
-                            new GainEnergyCardEvent(1),
-                            new DamageSelfCardEvent(5)
+                            new GainEnergyWorldEvent(1),
+                            new DamageSelfWorldEvent(5)
                         };
                     }
                 },
@@ -297,10 +297,10 @@ namespace Types.Tiles
                     }
                     else
                     {
-                        return new List<AbstractCardEvent>();
+                        return new List<AbstractWorldEvent>();
                     }
                 },
-                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractCardEvent>>> {},
+                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractWorldEvent>>> {},
                 icon: "houseedge"),
 
             ["GlassEdge"] = new (
@@ -312,17 +312,17 @@ namespace Types.Tiles
                 TileType.Good,
                 (e, card, context) =>
                 {
-                    foreach (AbstractCardEvent cardEvent in e)
+                    foreach (AbstractWorldEvent worldEvent in e)
                     {
-                        if (cardEvent is AttackCardEvent attackCardEvent)
+                        if (worldEvent is AttackWorldEvent attackWorldEvent)
                         {
-                            attackCardEvent.amount *= 2;
+                            attackWorldEvent.amount *= 2;
                         }
                     }
 
                     return e;
                 },
-                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractCardEvent>>> {},
+                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractWorldEvent>>> {},
                 icon: "glassedge",
                 incomingEventModifier: (e, context) =>
                 {
@@ -331,11 +331,11 @@ namespace Types.Tiles
                         return e;
                     }
 
-                    foreach (AbstractCardEvent cardEvent in e)
+                    foreach (AbstractWorldEvent worldEvent in e)
                     {
-                        if (cardEvent is AttackCardEvent attackCardEvent)
+                        if (worldEvent is AttackWorldEvent attackWorldEvent)
                         {
-                            attackCardEvent.amount = Mathf.CeilToInt(attackCardEvent.amount * 1.5f);
+                            attackWorldEvent.amount = Mathf.CeilToInt(attackWorldEvent.amount * 1.5f);
                         }
                     }
 
@@ -350,20 +350,20 @@ namespace Types.Tiles
                 Rarity.Common,
                 TileType.Good,
                 (e, card, context) => e,
-                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractCardEvent>>>
+                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractWorldEvent>>>
                 {
                     [TriggerEventTime.Land] = (context) =>
                     {
-                        return new List<AbstractCardEvent>
+                        return new List<AbstractWorldEvent>
                         {
-                            new GainMoneyCardEvent(5),
+                            new GainMoneyWorldEvent(5),
                         };
                     },
                     [TriggerEventTime.EndTurn] = (context) =>
                     {
-                        return new List<AbstractCardEvent>
+                        return new List<AbstractWorldEvent>
                         {
-                            new GainMoneyCardEvent(-7),
+                            new GainMoneyWorldEvent(-7),
                         };
                     }
                 },
@@ -377,7 +377,7 @@ namespace Types.Tiles
             //     Rarity.Common,
             //     TileType.Good,
             //     (e, card) => e,
-            //     new SerializedDictionary<TriggerEventTime, Func<List<AbstractCardEvent>>>
+            //     new SerializedDictionary<TriggerEventTime, Func<List<AbstractWorldEvent>>>
             //     {
             //         [TriggerEventTime.Land] = () =>
             //         {
@@ -385,9 +385,9 @@ namespace Types.Tiles
             //         },
             //         [TriggerEventTime.EndTurn] = () =>
             //         {
-            //             return new List<AbstractCardEvent>
+            //             return new List<AbstractWorldEvent>
             //             {
-            //                 new GainMoneyCardEvent(-7),
+            //                 new GainMoneyWorldEvent(-7),
             //             };
             //         }
             //     },
@@ -401,22 +401,22 @@ namespace Types.Tiles
                 TileType.Good,
                 (e, card, context) =>
                 {
-                    foreach (AbstractCardEvent cardEvent in e)
+                    foreach (AbstractWorldEvent worldEvent in e)
                     {
-                        if (cardEvent is AttackCardEvent attackCardEvent)
+                        if (worldEvent is AttackWorldEvent attackWorldEvent)
                         {
-                            attackCardEvent.amount *= 2;
+                            attackWorldEvent.amount *= 2;
                         }
 
-                        if (cardEvent is ShieldCardEvent shieldCardEvent)
+                        if (worldEvent is ShieldWorldEvent shieldWorldEvent)
                         {
-                            shieldCardEvent.amount = 0;
+                            shieldWorldEvent.amount = 0;
                         }
                     }
 
                     return e;
                 },
-                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractCardEvent>>>
+                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractWorldEvent>>>
                 {},
                 icon: "recklessstrike"),
             ["Overcharge"] = new (
@@ -427,20 +427,20 @@ namespace Types.Tiles
                 Rarity.Common,
                 TileType.Good,
                 (e, card, context) => e,
-                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractCardEvent>>>
+                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractWorldEvent>>>
                 {
                     [TriggerEventTime.Land] = (context) =>
                     {
-                        return new List<AbstractCardEvent>
+                        return new List<AbstractWorldEvent>
                         {
-                            new GainEnergyCardEvent(2),
+                            new GainEnergyWorldEvent(2),
                         };
                     },
                     [TriggerEventTime.EndTurn] = (context) =>
                     {
-                        return new List<AbstractCardEvent>
+                        return new List<AbstractWorldEvent>
                         {
-                            new DamageSelfCardEvent(RunInfo.Instance.CurrentEnergy * 5)
+                            new DamageSelfWorldEvent(RunInfo.Instance.CurrentEnergy * 5)
                         };
                     }
                 },
@@ -455,7 +455,7 @@ namespace Types.Tiles
                 Rarity.Common,
                 TileType.Neutral,
                 (e, card, context) => e,
-                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractCardEvent>>>()),
+                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractWorldEvent>>>()),
 
             ["basic"] = new (
                 "Basic",
@@ -465,7 +465,7 @@ namespace Types.Tiles
                 Rarity.Common,
                 TileType.Good,
                 (e, card, context) => e,
-                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractCardEvent>>>()),
+                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractWorldEvent>>>()),
 
             ["start"] = new (
                 "Start",
@@ -475,7 +475,7 @@ namespace Types.Tiles
                 Rarity.Common,
                 TileType.Good,
                 (e, card, context) => e,
-                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractCardEvent>>>(),
+                new SerializedDictionary<TriggerEventTime, Func<TileContext, List<AbstractWorldEvent>>>(),
                 icon: "House"
                 ),
 
@@ -488,29 +488,29 @@ namespace Types.Tiles
             return tiles.Values.Where(tile => tile.tileType == tileType);
         }
 
-        private static List<AbstractCardEvent> CopyEventsForRepeat(List<AbstractCardEvent> events)
+        private static List<AbstractWorldEvent> CopyEventsForRepeat(List<AbstractWorldEvent> events)
         {
             return events.Select(CopyEventForRepeat).ToList();
         }
 
-        private static AbstractCardEvent CopyEventForRepeat(AbstractCardEvent cardEvent)
+        private static AbstractWorldEvent CopyEventForRepeat(AbstractWorldEvent worldEvent)
         {
-            switch (cardEvent)
+            switch (worldEvent)
             {
-                case AttackCardEvent attackCardEvent:
-                    return attackCardEvent.Copy();
-                case ApplyStatusToEntityCardEvent applyStatusEvent:
+                case AttackWorldEvent attackWorldEvent:
+                    return attackWorldEvent.Copy();
+                case ApplyStatusToEntityWorldEvent applyStatusEvent:
                     return CopyPreviewSource(
-                        new ApplyStatusToEntityCardEvent(applyStatusEvent.target, applyStatusEvent.status),
+                        new ApplyStatusToEntityWorldEvent(applyStatusEvent.target, applyStatusEvent.status),
                         applyStatusEvent);
-                case PushEntityAwayCardEvent pushEvent:
+                case PushEntityAwayWorldEvent pushEvent:
                     return pushEvent.Copy();
                 default:
-                    return cardEvent;
+                    return worldEvent;
             }
         }
 
-        private static T CopyPreviewSource<T>(T copy, AbstractCardEvent original) where T : AbstractCardEvent
+        private static T CopyPreviewSource<T>(T copy, AbstractWorldEvent original) where T : AbstractWorldEvent
         {
             copy.PreviewSourceActionIndex = original.PreviewSourceActionIndex;
             return copy;

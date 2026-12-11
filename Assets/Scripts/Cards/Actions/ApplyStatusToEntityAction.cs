@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using Cards.Actions;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using Types.Statuses;
 using UnityEngine;
@@ -46,18 +46,18 @@ namespace Cards.Actions
             this.amount = amount;
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
             if (context?.Targets == null || !context.Targets.HasTargets)
             {
-                return new List<AbstractCardEvent>();
+                return new List<AbstractWorldEvent>();
             }
 
-            List<AbstractCardEvent> events = new List<AbstractCardEvent>();
+            List<AbstractWorldEvent> events = new List<AbstractWorldEvent>();
 
             foreach (AbstractEntity entity in context.Targets.TargetEntities)
             {
-                events.Add(new ApplyStatusToEntityCardEvent(entity, CreateStatus(context)));
+                events.Add(new ApplyStatusToEntityWorldEvent(entity, CreateStatus(context)));
             }
 
             return events;

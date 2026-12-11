@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Entities;
-using Cards.CardEvents;
+using WorldEvents;
 using Grid;
 using UnityEngine;
 
@@ -29,35 +29,35 @@ namespace Cards.Actions
             string color,
             AbstractEntity entity,
             int amount,
-            string hitFxKey = AttackCardEvent.DefaultAttackHitFxKey) : base(baseCost, color, entity)
+            string hitFxKey = AttackWorldEvent.DefaultAttackHitFxKey) : base(baseCost, color, entity)
         {
             _amount = amount;
             HitFxKey = hitFxKey;
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
-            List<AbstractCardEvent> cardEvents = new List<AbstractCardEvent>();
+            List<AbstractWorldEvent> worldEvents = new List<AbstractWorldEvent>();
             if (context?.Targets == null || context.SourceEntity == null)
-                return cardEvents;
+                return worldEvents;
 
             Vector2Int source = context.SourceEntity.positionRowCol;
 
             if (context.Targets.TryGetFirstEntity(out AbstractEntity target))
             {
                 if (IsNotAdjacent(source, target.positionRowCol))
-                    cardEvents.Add(new AttackCardEvent(target.positionRowCol, _amount, manual: false, hitFxKey: HitFxKey));
+                    worldEvents.Add(new AttackWorldEvent(target.positionRowCol, _amount, manual: false, hitFxKey: HitFxKey));
 
-                return cardEvents;
+                return worldEvents;
             }
 
             if (context.Targets.TryGetFirstPosition(out Vector2Int targetPosition) &&
                 IsNotAdjacent(source, targetPosition))
             {
-                cardEvents.Add(new AttackCardEvent(targetPosition, _amount, manual: false, hitFxKey: HitFxKey));
+                worldEvents.Add(new AttackWorldEvent(targetPosition, _amount, manual: false, hitFxKey: HitFxKey));
             }
 
-            return cardEvents;
+            return worldEvents;
         }
 
         // Drives the card's condition glow. With a hovered or chosen target, check that one;

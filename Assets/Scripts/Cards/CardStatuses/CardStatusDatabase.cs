@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Cards.CardEvents;
+using WorldEvents;
 using StateManager;
 using UnityEngine;
 
@@ -16,7 +16,7 @@ namespace Cards.CardStatuses
             public string key;
             public Sprite sprite;
             public Color color;
-            [NonSerialized] public Func<List<AbstractCardEvent>, Card, List<AbstractCardEvent>> ModifyPlay;
+            [NonSerialized] public Func<List<AbstractWorldEvent>, Card, List<AbstractWorldEvent>> ModifyPlay;
             [NonSerialized] public Func<Card, bool> OnDiscard;
             [NonSerialized] public Action<Card> NotPlayed;
 
@@ -26,7 +26,7 @@ namespace Cards.CardStatuses
                 string key,
                 Sprite sprite,
                 Color color,
-                Func<List<AbstractCardEvent>, Card, List<AbstractCardEvent>> modifyPlay = null,
+                Func<List<AbstractWorldEvent>, Card, List<AbstractWorldEvent>> modifyPlay = null,
                 Func<Card, bool> onDiscard = null,
                 Action<Card> notPlayed = null)
             {
@@ -51,9 +51,9 @@ namespace Cards.CardStatuses
             },
             ["bramble"] = s =>
             {
-                s.ModifyPlay = (List<AbstractCardEvent> events, Card card) =>
+                s.ModifyPlay = (List<AbstractWorldEvent> events, Card card) =>
                 {
-                    events.Add(new DamageSelfCardEvent(2));
+                    events.Add(new DamageSelfWorldEvent(2));
                     return events;
                 };
             }

@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using Entities;
-using Cards.CardEvents;
+using WorldEvents;
 using UnityEngine;
 using Util;
 
@@ -26,34 +26,34 @@ namespace Cards.Actions
             string color,
             AbstractEntity entity,
             int amount,
-            string hitFxKey = AttackCardEvent.DefaultAttackHitFxKey) : base(baseCost, color, entity)
+            string hitFxKey = AttackWorldEvent.DefaultAttackHitFxKey) : base(baseCost, color, entity)
         {
             _amount = amount;
             HitFxKey = hitFxKey;
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
             if (context?.Targets == null)
-                return new List<AbstractCardEvent>();
+                return new List<AbstractWorldEvent>();
 
             TryEvaluateCurrentCondition(context, out bool conditionIsMet);
             if (!conditionIsMet)
-                return new List<AbstractCardEvent>();
+                return new List<AbstractWorldEvent>();
             
             if (context.Targets.TryGetFirstEntity(out AbstractEntity target))
-                return new List<AbstractCardEvent>
+                return new List<AbstractWorldEvent>
                 {
-                    new AttackCardEvent(target.positionRowCol, _amount, manual: false, hitFxKey: HitFxKey)
+                    new AttackWorldEvent(target.positionRowCol, _amount, manual: false, hitFxKey: HitFxKey)
                 };
 
             if (context.Targets.TryGetFirstPosition(out Vector2Int targetPosition))
-                return new List<AbstractCardEvent>
+                return new List<AbstractWorldEvent>
                 {
-                    new AttackCardEvent(targetPosition, _amount, manual: false, hitFxKey: HitFxKey)
+                    new AttackWorldEvent(targetPosition, _amount, manual: false, hitFxKey: HitFxKey)
                 };
 
-            return new List<AbstractCardEvent>();
+            return new List<AbstractWorldEvent>();
         }
 
         public override bool TryEvaluateCurrentCondition(CardPlayContext context, out bool isMet)

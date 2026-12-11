@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using Entities;
-using Cards.CardEvents;
+using WorldEvents;
 using UnityEngine;
 
 namespace Cards.Actions
@@ -13,9 +13,9 @@ namespace Cards.Actions
             this._amount = amount;
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
-            return new List<AbstractCardEvent> { new DrawCardEvent(_amount) };
+            return new List<AbstractWorldEvent> { new DrawCardWorldEvent(_amount) };
         }
 
         public override List<RectTransform> UpdateGraphic(GameObject diagram, GameObject tilePrefab,

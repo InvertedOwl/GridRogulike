@@ -1,5 +1,5 @@
 using Cards.Actions;
-using Cards.CardEvents;
+using WorldEvents;
 using Grid;
 using UnityEngine;
 
@@ -51,7 +51,7 @@ namespace Entities.Enemies
             int damage,
             int baseCost,
             string color,
-            string hitFxKey = AttackCardEvent.DefaultAttackHitFxKey)
+            string hitFxKey = AttackWorldEvent.DefaultAttackHitFxKey)
         {
             if (context == null || string.IsNullOrEmpty(direction))
                 return 0;

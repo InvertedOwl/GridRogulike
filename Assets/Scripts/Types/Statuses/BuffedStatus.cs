@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Cards.Actions;
-using Cards.CardEvents;
+using WorldEvents;
 using UnityEngine;
 
 namespace Types.Statuses
@@ -13,17 +13,17 @@ namespace Types.Statuses
             this.Amount = amount;
         }
         
-        public override List<AbstractCardEvent> Modify(List<AbstractCardEvent> cardEvents)
+        public override List<AbstractWorldEvent> Modify(List<AbstractWorldEvent> worldEvents)
         {
-            foreach (AbstractCardEvent cardEvent in cardEvents)
+            foreach (AbstractWorldEvent worldEvent in worldEvents)
             {
-                if (cardEvent is AttackCardEvent attackCardEvent)
+                if (worldEvent is AttackWorldEvent attackWorldEvent)
                 {
-                    attackCardEvent.amount += Amount;
+                    attackWorldEvent.amount += Amount;
                 }
             }
             
-            return cardEvents;
+            return worldEvents;
         }
 
         public override void OnEndTurn()

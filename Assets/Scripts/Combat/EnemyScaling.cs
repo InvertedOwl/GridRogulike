@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using UnityEngine;
 
@@ -46,15 +46,15 @@ namespace StateManager.Combat
         }
 
         /// <summary>Scales the damage of an enemy's attacks, in place. Returns the same list.</summary>
-        public List<AbstractCardEvent> ApplyDamage(List<AbstractCardEvent> events)
+        public List<AbstractWorldEvent> ApplyDamage(List<AbstractWorldEvent> events)
         {
             float multiplier = DamageMultiplier;
             if (Mathf.Approximately(multiplier, 1f))
                 return events;
 
-            foreach (AbstractCardEvent cardEvent in events)
+            foreach (AbstractWorldEvent worldEvent in events)
             {
-                if (cardEvent is AttackCardEvent attack)
+                if (worldEvent is AttackWorldEvent attack)
                     attack.amount = Mathf.RoundToInt(Scale(attack.amount, multiplier));
             }
 

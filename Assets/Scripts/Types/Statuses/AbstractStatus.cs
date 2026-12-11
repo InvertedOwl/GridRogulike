@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Cards;
 using Cards.CardList;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using UnityEngine;
 
@@ -11,10 +11,10 @@ namespace Types.Statuses
     {
         public AbstractEntity Entity;
         public int Amount;
-        public abstract List<AbstractCardEvent> Modify(List<AbstractCardEvent> cardEvent);
-        public virtual List<AbstractCardEvent> Modify(List<AbstractCardEvent> cardEvent, bool previewMode)
+        public abstract List<AbstractWorldEvent> Modify(List<AbstractWorldEvent> worldEvent);
+        public virtual List<AbstractWorldEvent> Modify(List<AbstractWorldEvent> worldEvent, bool previewMode)
         {
-            return Modify(cardEvent);
+            return Modify(worldEvent);
         }
 
         public virtual int ModifyDrawCount(int drawCount)
@@ -33,7 +33,7 @@ namespace Types.Statuses
 
         // Changes an attack landing on this status's entity. Return true if the attack was changed.
         // In preview mode, only change the attack; never change the status itself.
-        public virtual bool ModifyIncomingAttack(AttackCardEvent attackEvent, bool previewMode)
+        public virtual bool ModifyIncomingAttack(AttackWorldEvent attackEvent, bool previewMode)
         {
             return false;
         }
@@ -41,9 +41,9 @@ namespace Types.Statuses
         /// <summary>
         /// Called on every status of every entity once a play has fully resolved: a card, an enemy
         /// action, a battle tile or a tile trigger. <paramref name="context"/> holds the results of
-        /// that play's events. See <see cref="CardEventPipeline.NotifyCardResolved"/>.
+        /// that play's events. See <see cref="WorldEventPipeline.NotifyCardResolved"/>.
         /// </summary>
-        public virtual void OnCardResolved(CardEventContext context)
+        public virtual void OnCardResolved(WorldEventContext context)
         {
         }
 

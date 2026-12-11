@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using Entities;
 using Grid;
 using StateManager;
-using Cards.CardEvents;
+using WorldEvents;
 using Types.Statuses;
 using UnityEngine;
 using UnityEngine.UI;
@@ -19,9 +19,9 @@ namespace Cards.Actions
             this.buffAmount = buffAmount;
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
-            return new List<AbstractCardEvent> { new ApplyStatusSelfCardEvent(new BuffedStatus(buffAmount)) };
+            return new List<AbstractWorldEvent> { new ApplyStatusSelfWorldEvent(new BuffedStatus(buffAmount)) };
         }
 
         public override List<RectTransform> UpdateGraphic(GameObject diagram, GameObject tilePrefab, GameObject arrowPrefab)

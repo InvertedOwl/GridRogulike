@@ -3,7 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Text;
 using Cards.Actions;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities.Enemies;
 using Grid;
 using ScriptableObjects;
@@ -121,7 +121,7 @@ namespace Entities
 
             foreach (AbstractAction action in plannedAction)
             {
-                List<AbstractCardEvent> modifiedEvents = ModifyEvents(
+                List<AbstractWorldEvent> modifiedEvents = ModifyEvents(
                     action.Activate(Cards.CardPlayContext.ForEntity(this, previewMode: true)),
                     previewMode: true
                 );
@@ -131,19 +131,19 @@ namespace Entities
                     modifiedEvents = plannedSelfStatus.Modify(modifiedEvents, previewMode: true);
                 }
 
-                foreach (AbstractCardEvent cardEvent in modifiedEvents)
+                foreach (AbstractWorldEvent worldEvent in modifiedEvents)
                 {
-                    if (cardEvent is ApplyStatusToEntityCardEvent applyStatusEvent &&
+                    if (worldEvent is ApplyStatusToEntityWorldEvent applyStatusEvent &&
                         applyStatusEvent.target == this &&
                         applyStatusEvent.status != null)
                     {
                         plannedSelfStatuses.Add(applyStatusEvent.status);
                     }
 
-                    if (cardEvent is not AttackCardEvent attackCardEvent)
+                    if (worldEvent is not AttackWorldEvent attackWorldEvent)
                         continue;
 
-                    amount = Mathf.Max(amount, attackCardEvent.amount);
+                    amount = Mathf.Max(amount, attackWorldEvent.amount);
                     foundAttack = true;
                 }
             }

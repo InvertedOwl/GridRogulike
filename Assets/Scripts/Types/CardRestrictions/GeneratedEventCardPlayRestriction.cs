@@ -1,12 +1,12 @@
 using System.Collections.Generic;
 using System.Linq;
 using Cards;
-using Cards.CardEvents;
+using WorldEvents;
 using StateManager;
 
 namespace Types.CardRestrictions
 {
-    public enum RestrictedCardEventKind
+    public enum RestrictedWorldEventKind
     {
         Attack,
         Shield,
@@ -15,9 +15,9 @@ namespace Types.CardRestrictions
 
     public class GeneratedEventCardPlayRestriction : ICardPlayRestriction
     {
-        private readonly RestrictedCardEventKind _eventKind;
+        private readonly RestrictedWorldEventKind _eventKind;
 
-        public GeneratedEventCardPlayRestriction(RestrictedCardEventKind eventKind, string reason)
+        public GeneratedEventCardPlayRestriction(RestrictedWorldEventKind eventKind, string reason)
         {
             _eventKind = eventKind;
             Reason = reason;
@@ -25,22 +25,22 @@ namespace Types.CardRestrictions
 
         public string Reason { get; }
 
-        public bool Blocks(Card card, List<AbstractCardEvent> previewEvents, PlayingState playingState)
+        public bool Blocks(Card card, List<AbstractWorldEvent> previewEvents, PlayingState playingState)
         {
             return previewEvents != null && previewEvents.Any(BlocksEvent);
         }
 
-        private bool BlocksEvent(AbstractCardEvent cardEvent)
+        private bool BlocksEvent(AbstractWorldEvent worldEvent)
         {
             return _eventKind switch
             {
-                RestrictedCardEventKind.Attack => cardEvent is AttackCardEvent,
-                RestrictedCardEventKind.Shield => cardEvent is ShieldCardEvent shieldCardEvent &&
-                                                  shieldCardEvent.amount > 0,
-                RestrictedCardEventKind.Movement => cardEvent is GainStepsCardEvent or
-                                                    MoveCardEvent or
-                                                    RandomMoveCardEvent or
-                                                    TeleportPlayerToStartingTileCardEvent,
+                RestrictedWorldEventKind.Attack => worldEvent is AttackWorldEvent,
+                RestrictedWorldEventKind.Shield => worldEvent is ShieldWorldEvent shieldWorldEvent &&
+                                                  shieldWorldEvent.amount > 0,
+                RestrictedWorldEventKind.Movement => worldEvent is GainStepsWorldEvent or
+                                                    MoveWorldEvent or
+                                                    RandomMoveWorldEvent or
+                                                    TeleportPlayerToStartingTileWorldEvent,
                 _ => false
             };
         }

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using Entities;
 using Grid;
 using StateManager;
-using Cards.CardEvents;
+using WorldEvents;
 using Passives;
 using Types.Statuses;
 using UnityEngine;
@@ -18,9 +18,9 @@ namespace Cards.Actions
             this._passive = passive;
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
-            return new List<AbstractCardEvent> { new SpawnPassiveEvent(_passive) };
+            return new List<AbstractWorldEvent> { new SpawnPassiveWorldEvent(_passive) };
         }
 
         

@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using Grid;
 using StateManager;
@@ -9,7 +9,7 @@ using UnityEngine;
 
 public class HexPreviewHandler : MonoBehaviour
 {
-    public Dictionary<AbstractEntity, List<AbstractCardEvent>> eventsOnThisHex = new Dictionary<AbstractEntity, List<AbstractCardEvent>>();
+    public Dictionary<AbstractEntity, List<AbstractWorldEvent>> eventsOnThisHex = new Dictionary<AbstractEntity, List<AbstractWorldEvent>>();
     public GOList GoList;
     public Vector2Int currentPos;
 
@@ -79,7 +79,7 @@ public class HexPreviewHandler : MonoBehaviour
         arrowUUIDS.Clear();
     }
 
-    public void UpdatePreview(Dictionary<AbstractEntity, List<AbstractCardEvent>> localEvents)
+    public void UpdatePreview(Dictionary<AbstractEntity, List<AbstractWorldEvent>> localEvents)
     {
         int amountOfDamage = GetDamageAmount(localEvents);
         bool hasAttack = amountOfDamage > 0;
@@ -192,10 +192,10 @@ public class HexPreviewHandler : MonoBehaviour
 
     public void RemoveEventsForEntityAction(AbstractEntity entity, int actionIndex)
     {
-        if (!eventsOnThisHex.TryGetValue(entity, out List<AbstractCardEvent> entityEvents))
+        if (!eventsOnThisHex.TryGetValue(entity, out List<AbstractWorldEvent> entityEvents))
             return;
 
-        bool removed = entityEvents.RemoveAll(cardEvent => cardEvent.PreviewSourceActionIndex == actionIndex) > 0;
+        bool removed = entityEvents.RemoveAll(worldEvent => worldEvent.PreviewSourceActionIndex == actionIndex) > 0;
         if (entityEvents.Count == 0)
             eventsOnThisHex.Remove(entity);
 
@@ -203,12 +203,12 @@ public class HexPreviewHandler : MonoBehaviour
             MarkPreviewDirty();
     }
 
-    public void AddPreviewEvent(AbstractEntity entity, AbstractCardEvent cardEvent)
+    public void AddPreviewEvent(AbstractEntity entity, AbstractWorldEvent worldEvent)
     {
         if (eventsOnThisHex.ContainsKey(entity))
-            eventsOnThisHex[entity].Add(cardEvent);
+            eventsOnThisHex[entity].Add(worldEvent);
         else
-            eventsOnThisHex[entity] = new List<AbstractCardEvent> { cardEvent };
+            eventsOnThisHex[entity] = new List<AbstractWorldEvent> { worldEvent };
 
         MarkPreviewDirty();
     }
@@ -242,12 +242,12 @@ public class HexPreviewHandler : MonoBehaviour
         _forcePreviewRefresh = false;
     }
 
-    private int GetPreviewSignature(Dictionary<AbstractEntity, List<AbstractCardEvent>> localEvents)
+    private int GetPreviewSignature(Dictionary<AbstractEntity, List<AbstractWorldEvent>> localEvents)
     {
         unchecked
         {
             int hash = 17;
-            foreach (KeyValuePair<AbstractEntity, List<AbstractCardEvent>> entry in localEvents)
+            foreach (KeyValuePair<AbstractEntity, List<AbstractWorldEvent>> entry in localEvents)
             {
                 // Hovering an ally on or off changes the signature, so the tile shows or hides its attack.
                 if (!IsShown(entry.Key))
@@ -259,11 +259,11 @@ public class HexPreviewHandler : MonoBehaviour
                 if (entry.Value == null)
                     continue;
 
-                foreach (AbstractCardEvent cardEvent in entry.Value)
+                foreach (AbstractWorldEvent worldEvent in entry.Value)
                 {
-                    if (cardEvent is AttackCardEvent attackCardEvent)
+                    if (worldEvent is AttackWorldEvent attackWorldEvent)
                     {
-                        hash = hash * 31 + attackCardEvent.amount;
+                        hash = hash * 31 + attackWorldEvent.amount;
                     }
                 }
             }
@@ -272,7 +272,7 @@ public class HexPreviewHandler : MonoBehaviour
         }
     }
 
-    private int GetDamageAmount(Dictionary<AbstractEntity, List<AbstractCardEvent>> localEvents)
+    private int GetDamageAmount(Dictionary<AbstractEntity, List<AbstractWorldEvent>> localEvents)
     {
         int amountOfDamage = 0;
 
@@ -281,11 +281,11 @@ public class HexPreviewHandler : MonoBehaviour
             if (!IsShown(entity))
                 continue;
 
-            foreach (AbstractCardEvent cardEvent in localEvents[entity])
+            foreach (AbstractWorldEvent worldEvent in localEvents[entity])
             {
-                if (cardEvent is AttackCardEvent attackCardEvent)
+                if (worldEvent is AttackWorldEvent attackWorldEvent)
                 {
-                    amountOfDamage += attackCardEvent.amount;
+                    amountOfDamage += attackWorldEvent.amount;
                 }
             }
         }

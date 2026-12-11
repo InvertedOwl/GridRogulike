@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Entities;
 using Grid;
-using Cards.CardEvents;
+using WorldEvents;
 using UnityEngine;
 using Util;
 
@@ -17,15 +17,15 @@ namespace Cards.Actions
 
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
             if (BattleStats.CardsPlayedThisTurn == 1)
             {
-                return new List<AbstractCardEvent> { new GainEnergyCardEvent(_amount) };
+                return new List<AbstractWorldEvent> { new GainEnergyWorldEvent(_amount) };
             }
             else
             {
-                return new List<AbstractCardEvent>();
+                return new List<AbstractWorldEvent>();
             }
         }
 

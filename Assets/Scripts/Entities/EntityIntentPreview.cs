@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Cards;
 using Cards.Actions;
-using Cards.CardEvents;
+using WorldEvents;
 using Grid;
 using Types.Statuses;
 using UnityEngine;
@@ -44,25 +44,25 @@ namespace Entities
                     source = plannedSource;
                 }
 
-                List<AbstractCardEvent> events = _entity.ModifyEvents(
+                List<AbstractWorldEvent> events = _entity.ModifyEvents(
                     action.Activate(CardPlayContext.ForEntity(_entity, previewMode: true)),
                     previewMode: true);
                 foreach (AbstractStatus plannedSelfStatus in plannedSelfStatuses)
                     events = plannedSelfStatus.Modify(events, previewMode: true);
 
-                foreach (AbstractCardEvent cardEvent in events)
+                foreach (AbstractWorldEvent worldEvent in events)
                 {
-                    if (cardEvent.PreviewSourceActionIndex < 0)
-                        cardEvent.PreviewSourceActionIndex = actionIndex;
+                    if (worldEvent.PreviewSourceActionIndex < 0)
+                        worldEvent.PreviewSourceActionIndex = actionIndex;
 
-                    if (cardEvent is ApplyStatusToEntityCardEvent applyStatus &&
+                    if (worldEvent is ApplyStatusToEntityWorldEvent applyStatus &&
                         applyStatus.target == _entity &&
                         applyStatus.status != null)
                     {
                         plannedSelfStatuses.Add(applyStatus.status);
                     }
 
-                    ShowEventOnTile(cardEvent, actionIndex, source);
+                    ShowEventOnTile(worldEvent, actionIndex, source);
                 }
             }
         }
@@ -124,16 +124,16 @@ namespace Entities
         }
 
         // An attack or move lands on a tile: warn on the tile and draw an arrow to it.
-        private void ShowEventOnTile(AbstractCardEvent cardEvent, int actionIndex, Vector2Int source)
+        private void ShowEventOnTile(AbstractWorldEvent worldEvent, int actionIndex, Vector2Int source)
         {
             Vector2Int target;
-            if (cardEvent is AttackCardEvent attack)
+            if (worldEvent is AttackWorldEvent attack)
             {
                 target = attack.usePosition
                     ? attack.position
                     : HexGridManager.MoveHex(source, attack.direction, attack.distance);
             }
-            else if (cardEvent is MoveCardEvent move)
+            else if (worldEvent is MoveWorldEvent move)
             {
                 target = HexGridManager.MoveHex(source, move.direction, move.distance);
             }
@@ -146,9 +146,9 @@ namespace Entities
                 return;
 
             HexGridManager.Instance.GetWorldHexObject(target).GetComponent<HexPreviewHandler>()
-                .AddPreviewEvent(_entity, cardEvent);
+                .AddPreviewEvent(_entity, worldEvent);
 
-            if (cardEvent is AttackCardEvent attackEvent)
+            if (worldEvent is AttackWorldEvent attackEvent)
                 AddArrow(actionIndex, source, target, SpriteArrowManager.ArrowKind.Attack, "AttackIcon", attackEvent.amount);
             else
                 AddArrow(actionIndex, source, target, SpriteArrowManager.ArrowKind.Move, "", 0);

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Entities;
 using StateManager;
-using Cards.CardEvents;
+using WorldEvents;
 using Newtonsoft.Json;
 using UnityEngine;
 
@@ -90,7 +90,7 @@ namespace Cards.Actions
         /// Builds this action's events. Card plays pass the card, its targets and the player;
         /// enemies pass a context from <see cref="CardPlayContext.ForEntity"/> with no card or targets.
         /// </summary>
-        public abstract List<AbstractCardEvent> Activate(CardPlayContext context);
+        public abstract List<AbstractWorldEvent> Activate(CardPlayContext context);
 
         /// <summary>
         /// Reports whether this action has a condition that can be evaluated before the card is played,
@@ -121,9 +121,9 @@ namespace Cards.Actions
         /// Events to show in a card's preview. Returning an empty list makes the preview fall back
         /// to <see cref="Activate"/> with a preview context.
         /// </summary>
-        public virtual List<AbstractCardEvent> Preview(CardPlayContext context)
+        public virtual List<AbstractWorldEvent> Preview(CardPlayContext context)
         {
-            return new List<AbstractCardEvent>();
+            return new List<AbstractWorldEvent>();
         }
 
         public bool hovering = false;

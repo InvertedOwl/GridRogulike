@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using Cards.CardEvents;
+using WorldEvents;
 using UnityEngine;
 
 namespace Types.Statuses
@@ -17,22 +17,22 @@ namespace Types.Statuses
 
         protected abstract int MissChancePercent { get; }
 
-        public override List<AbstractCardEvent> Modify(List<AbstractCardEvent> cardEvents)
+        public override List<AbstractWorldEvent> Modify(List<AbstractWorldEvent> worldEvents)
         {
-            return Modify(cardEvents, false);
+            return Modify(worldEvents, false);
         }
 
-        public override List<AbstractCardEvent> Modify(List<AbstractCardEvent> cardEvents, bool previewMode)
+        public override List<AbstractWorldEvent> Modify(List<AbstractWorldEvent> worldEvents, bool previewMode)
         {
             if (previewMode || Amount <= 0)
-                return cardEvents;
+                return worldEvents;
 
-            List<AbstractCardEvent> modifiedEvents = new List<AbstractCardEvent>(cardEvents);
+            List<AbstractWorldEvent> modifiedEvents = new List<AbstractWorldEvent>(worldEvents);
             int missChance = Mathf.Clamp(MissChancePercent, 0, 100);
-            foreach (AttackCardEvent attackCardEvent in cardEvents.OfType<AttackCardEvent>())
+            foreach (AttackWorldEvent attackWorldEvent in worldEvents.OfType<AttackWorldEvent>())
             {
                 if (_random.Next(100) < missChance)
-                    modifiedEvents.Remove(attackCardEvent);
+                    modifiedEvents.Remove(attackWorldEvent);
             }
 
             return modifiedEvents;

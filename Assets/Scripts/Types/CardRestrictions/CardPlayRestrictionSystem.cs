@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using StateManager;
 
 namespace Types.CardRestrictions
@@ -25,7 +25,7 @@ namespace Types.CardRestrictions
             if (restrictions.Count == 0)
                 return true;
 
-            List<AbstractCardEvent> previewEvents = cardMono.BuildRestrictionPreviewEvents();
+            List<AbstractWorldEvent> previewEvents = cardMono.BuildRestrictionPreviewEvents();
 
             foreach (ICardPlayRestriction restriction in restrictions)
             {

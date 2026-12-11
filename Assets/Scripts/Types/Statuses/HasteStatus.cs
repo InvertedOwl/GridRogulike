@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using StateManager;
 using UnityEngine;
@@ -13,9 +13,9 @@ namespace Types.Statuses
             Amount = amount;
         }
 
-        public override List<AbstractCardEvent> Modify(List<AbstractCardEvent> cardEvent)
+        public override List<AbstractWorldEvent> Modify(List<AbstractWorldEvent> worldEvent)
         {
-            return cardEvent;
+            return worldEvent;
         }
 
         public override void OnApply(AbstractEntity entity, int amountAdded)

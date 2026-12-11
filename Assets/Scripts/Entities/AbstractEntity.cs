@@ -3,7 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Cards.Actions;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities.Enemies;
 using Grid;
 using Spine.Unity;
@@ -192,11 +192,11 @@ namespace Entities
 
             foreach (AbstractAction action in nextTurnActions)
             {
-                CardEventContext context = new CardEventContext();
-                foreach (AbstractCardEvent cardEvent in ModifyEvents(action.Activate(Cards.CardPlayContext.ForEntity(this, previewMode: false))))
-                    context.Record(cardEvent.ActivateWithResult(this, context));
+                WorldEventContext context = new WorldEventContext();
+                foreach (AbstractWorldEvent worldEvent in ModifyEvents(action.Activate(Cards.CardPlayContext.ForEntity(this, previewMode: false))))
+                    context.Record(worldEvent.ActivateWithResult(this, context));
 
-                CardEventPipeline.NotifyCardResolved(context);
+                WorldEventPipeline.NotifyCardResolved(context);
             }
 
             nextTurnActions.Clear();
@@ -219,9 +219,9 @@ namespace Entities
             return preserving != null;
         }
 
-        public List<AbstractCardEvent> ModifyEvents(List<AbstractCardEvent> events, bool previewMode = false)
+        public List<AbstractWorldEvent> ModifyEvents(List<AbstractWorldEvent> events, bool previewMode = false)
         {
-            return CardEventPipeline.Apply(events, this, previewMode: previewMode);
+            return WorldEventPipeline.Apply(events, this, previewMode: previewMode);
         }
 
         /// <summary>Adds the status, stacking onto one of the same type if the entity already has it.</summary>

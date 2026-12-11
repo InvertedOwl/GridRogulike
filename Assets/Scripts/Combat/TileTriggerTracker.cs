@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using Grid;
 using Types.Tiles;
@@ -52,7 +52,7 @@ namespace StateManager.Combat
 
             MarkTriggered(position, tile);
             TileContext context = new TileContext(position, tileId, entity, false);
-            CardEventPipeline.Activate(tile.triggerEvents[time].Invoke(context), entity);
+            WorldEventPipeline.Activate(tile.triggerEvents[time].Invoke(context), entity);
         }
 
         public bool CanTrigger(Vector2Int position, TileEntry tile)

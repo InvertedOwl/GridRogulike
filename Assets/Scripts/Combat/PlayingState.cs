@@ -1,7 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using Entities.Enemies;
 using Grid;
@@ -1307,14 +1307,14 @@ namespace StateManager
         /// known: the player and allies never hurt each other, so a player's area attack passes over allies and an
         /// ally's attack passes over the player.
         /// </summary>
-        public CardEventResult DamageEntities(
+        public WorldEventResult DamageEntities(
             Vector2Int coords,
             int dmg,
             AbstractStatus status,
-            AbstractCardEvent sourceEvent = null,
+            AbstractWorldEvent sourceEvent = null,
             AbstractEntity attacker = null)
         {
-            CardEventResult result = new CardEventResult(sourceEvent);
+            WorldEventResult result = new WorldEventResult(sourceEvent);
 
             foreach (AbstractEntity entity in entities)
             {

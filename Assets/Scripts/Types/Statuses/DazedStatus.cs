@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using Cards.CardEvents;
+using WorldEvents;
 
 namespace Types.Statuses
 {
@@ -13,52 +13,52 @@ namespace Types.Statuses
             this.random = random;
         }
         
-        public override List<AbstractCardEvent> Modify(List<AbstractCardEvent> cardEvents)
+        public override List<AbstractWorldEvent> Modify(List<AbstractWorldEvent> worldEvents)
         {
-            return Modify(cardEvents, false);
+            return Modify(worldEvents, false);
         }
 
-        public override List<AbstractCardEvent> Modify(List<AbstractCardEvent> cardEvents, bool previewMode)
+        public override List<AbstractWorldEvent> Modify(List<AbstractWorldEvent> worldEvents, bool previewMode)
         {
-            List<AbstractCardEvent> gainStepsCardEvents = new List<AbstractCardEvent>();
+            List<AbstractWorldEvent> gainStepsWorldEvents = new List<AbstractWorldEvent>();
             RandomState modifyRandom = GetModifyRandom(previewMode);
 
             int amounttodaze = Amount;
             
-            foreach (AbstractCardEvent cardEvent in cardEvents)
+            foreach (AbstractWorldEvent worldEvent in worldEvents)
             {
                 if (amounttodaze == 0)
                 {
                     continue;
                 }
                 
-                if (cardEvent is GainStepsCardEvent gainStepsCardEvent)
+                if (worldEvent is GainStepsWorldEvent gainStepsWorldEvent)
                 {
-                    gainStepsCardEvents.Add(gainStepsCardEvent);
+                    gainStepsWorldEvents.Add(gainStepsWorldEvent);
                     amounttodaze--;
 
                 }
-                if (cardEvent is MoveCardEvent || cardEvent is RandomMoveCardEvent)
+                if (worldEvent is MoveWorldEvent || worldEvent is RandomMoveWorldEvent)
                 {
-                    gainStepsCardEvents.Add(cardEvent);
+                    gainStepsWorldEvents.Add(worldEvent);
                     amounttodaze--;
                 }
             }
 
-            foreach (AbstractCardEvent blockedEvent in gainStepsCardEvents)
+            foreach (AbstractWorldEvent blockedEvent in gainStepsWorldEvents)
             {
-                cardEvents.Add(new RandomMoveCardEvent(1, modifyRandom)
+                worldEvents.Add(new RandomMoveWorldEvent(1, modifyRandom)
                 {
                     PreviewSourceActionIndex = blockedEvent.PreviewSourceActionIndex
                 });
             }
 
-            if (gainStepsCardEvents.Count > 0)
-                cardEvents.Add(new ModifyStatusAmountCardEvent(this, -gainStepsCardEvents.Count));
+            if (gainStepsWorldEvents.Count > 0)
+                worldEvents.Add(new ModifyStatusAmountWorldEvent(this, -gainStepsWorldEvents.Count));
             
-            cardEvents = cardEvents.Except(gainStepsCardEvents).ToList();
+            worldEvents = worldEvents.Except(gainStepsWorldEvents).ToList();
             
-            return cardEvents;
+            return worldEvents;
         }
 
         private RandomState GetModifyRandom(bool previewMode)

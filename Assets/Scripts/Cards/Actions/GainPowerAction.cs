@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using Types.Statuses;
 using UnityEngine;
@@ -25,13 +25,13 @@ namespace Cards.Actions
         /// <summary>A copy of the power this gives, for the card's text. Never applied.</summary>
         public PowerStatus ShownPower => _shownPower ??= _createPower?.Invoke();
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
             PowerStatus power = _createPower?.Invoke();
             if (power == null)
-                return new List<AbstractCardEvent>();
+                return new List<AbstractWorldEvent>();
 
-            return new List<AbstractCardEvent> { new ApplyStatusSelfCardEvent(power) };
+            return new List<AbstractWorldEvent> { new ApplyStatusSelfWorldEvent(power) };
         }
 
         public override List<RectTransform> UpdateGraphic(GameObject diagram, GameObject tilePrefab, GameObject arrowPrefab)

@@ -57,7 +57,7 @@ namespace StateManager.Combat
         {
             MovementBlockedThisTurn = true;
             AddTemporary(new GeneratedEventCardPlayRestriction(
-                RestrictedCardEventKind.Movement,
+                RestrictedWorldEventKind.Movement,
                 "Cannot move this turn."));
             OnMovementBlocked();
         }
@@ -66,7 +66,7 @@ namespace StateManager.Combat
         {
             MovementBlockedThisCombat = true;
             AddForCombat(new GeneratedEventCardPlayRestriction(
-                RestrictedCardEventKind.Movement,
+                RestrictedWorldEventKind.Movement,
                 "Cannot move this combat."));
             OnMovementBlocked();
         }

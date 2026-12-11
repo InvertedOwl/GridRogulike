@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Entities;
 using StateManager;
-using Cards.CardEvents;
+using WorldEvents;
 using UnityEngine;
 
 namespace Cards.Actions
@@ -26,33 +26,33 @@ namespace Cards.Actions
             string color,
             AbstractEntity entity,
             int amount,
-            string hitFxKey = AttackCardEvent.DefaultAttackHitFxKey) : base(baseCost, color, entity)
+            string hitFxKey = AttackWorldEvent.DefaultAttackHitFxKey) : base(baseCost, color, entity)
         {
             _amount = amount;
             HitFxKey = hitFxKey;
             this.entity = entity;
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
-            List<AbstractCardEvent> cardEvents = new List<AbstractCardEvent>();
+            List<AbstractWorldEvent> worldEvents = new List<AbstractWorldEvent>();
             if (context?.Targets == null)
                 return AttackEveryEnemyOnBoard();
 
             foreach (AbstractEntity target in context.Targets.TargetEntities)
             {
                 if (target != null && target.Health > 0)
-                    cardEvents.Add(
-                        new AttackCardEvent(target.positionRowCol, _amount, manual: false, hitFxKey: HitFxKey));
+                    worldEvents.Add(
+                        new AttackWorldEvent(target.positionRowCol, _amount, manual: false, hitFxKey: HitFxKey));
             }
 
-            return cardEvents;
+            return worldEvents;
         }
 
         // Fallback when there is no target list at all: hit everything the player can attack.
-        private List<AbstractCardEvent> AttackEveryEnemyOnBoard()
+        private List<AbstractWorldEvent> AttackEveryEnemyOnBoard()
         {
-            List<AbstractCardEvent> cardEvents = new List<AbstractCardEvent>();
+            List<AbstractWorldEvent> worldEvents = new List<AbstractWorldEvent>();
             if (GameStateManager.Instance.IsCurrent<PlayingState>())
             {
                 PlayingState playing = GameStateManager.Instance.GetCurrent<PlayingState>();
@@ -61,16 +61,16 @@ namespace Cards.Actions
                     if (!playing.IsPlayerAttackTarget(ent))
                         continue;
 
-                    cardEvents.Add(
-                        new AttackCardEvent(ent.positionRowCol, _amount, manual: false, hitFxKey: HitFxKey));
+                    worldEvents.Add(
+                        new AttackWorldEvent(ent.positionRowCol, _amount, manual: false, hitFxKey: HitFxKey));
 
                 }
             }
 
-            return cardEvents;
+            return worldEvents;
         }
 
-        public override List<AbstractCardEvent> Preview(CardPlayContext context)
+        public override List<AbstractWorldEvent> Preview(CardPlayContext context)
         {
             return Activate(context);
         }

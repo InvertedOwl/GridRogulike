@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 
 namespace Types.Statuses
@@ -11,9 +11,9 @@ namespace Types.Statuses
             Amount = amount;
         }
 
-        public override List<AbstractCardEvent> Modify(List<AbstractCardEvent> cardEvent)
+        public override List<AbstractWorldEvent> Modify(List<AbstractWorldEvent> worldEvent)
         {
-            return cardEvent;
+            return worldEvent;
         }
 
         public override bool PreservesShieldOnStartTurn(AbstractEntity entity)

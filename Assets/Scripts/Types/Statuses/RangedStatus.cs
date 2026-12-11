@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Cards;
 using Cards.CardList;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 
 namespace Types.Statuses
@@ -13,19 +13,19 @@ namespace Types.Statuses
             Amount = amount;
         }
 
-        public override List<AbstractCardEvent> Modify(List<AbstractCardEvent> cardEvents)
+        public override List<AbstractWorldEvent> Modify(List<AbstractWorldEvent> worldEvents)
         {
-            foreach (AbstractCardEvent cardEvent in cardEvents)
+            foreach (AbstractWorldEvent worldEvent in worldEvents)
             {
-                if (cardEvent is AttackCardEvent attackCardEvent &&
-                    !attackCardEvent.usePosition &&
-                    attackCardEvent.distance > 0)
+                if (worldEvent is AttackWorldEvent attackWorldEvent &&
+                    !attackWorldEvent.usePosition &&
+                    attackWorldEvent.distance > 0)
                 {
-                    attackCardEvent.distance += Amount;
+                    attackWorldEvent.distance += Amount;
                 }
             }
 
-            return cardEvents;
+            return worldEvents;
         }
 
         public override void OnEndTurn()

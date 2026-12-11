@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using Types.Tiles;
 using UnityEngine;
@@ -40,11 +40,11 @@ namespace Cards.Actions
             ReplaceExisting = replaceExisting;
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
-            return new List<AbstractCardEvent>
+            return new List<AbstractWorldEvent>
             {
-                new PlaceBattleTileCardEvent(DefinitionId, TargetPosition, Power, ReplaceExisting)
+                new PlaceBattleTileWorldEvent(DefinitionId, TargetPosition, Power, ReplaceExisting)
             };
         }
 

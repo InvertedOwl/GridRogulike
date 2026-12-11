@@ -1,4 +1,4 @@
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using Types.Statuses;
 
@@ -18,16 +18,16 @@ namespace Cards.Actions
             int amount,
             StatusApplicationType statusType,
             int statusAmount,
-            string hitFxKey = AttackCardEvent.DefaultAttackHitFxKey)
+            string hitFxKey = AttackWorldEvent.DefaultAttackHitFxKey)
             : base(baseCost, color, entity, direction, distance, amount, hitFxKey)
         {
             this.statusType = statusType;
             this.statusAmount = statusAmount;
         }
 
-        protected override AttackCardEvent CreateAttackEvent(bool previewMode)
+        protected override AttackWorldEvent CreateAttackEvent(bool previewMode)
         {
-            return new AttackCardEvent(
+            return new AttackWorldEvent(
                 Distance,
                 Direction,
                 Amount,

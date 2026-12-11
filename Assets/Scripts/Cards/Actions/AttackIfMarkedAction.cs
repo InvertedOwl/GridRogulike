@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Entities;
-using Cards.CardEvents;
+using WorldEvents;
 using Types.Statuses;
 using UnityEngine;
 
@@ -29,26 +29,26 @@ namespace Cards.Actions
             string color,
             AbstractEntity entity,
             int amount,
-            string hitFxKey = AttackCardEvent.DefaultAttackHitFxKey) : base(baseCost, color, entity)
+            string hitFxKey = AttackWorldEvent.DefaultAttackHitFxKey) : base(baseCost, color, entity)
         {
             _amount = amount;
             HitFxKey = hitFxKey;
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
-            List<AbstractCardEvent> cardEvents = new List<AbstractCardEvent>();
+            List<AbstractWorldEvent> worldEvents = new List<AbstractWorldEvent>();
             if (context?.Targets == null)
-                return cardEvents;
+                return worldEvents;
 
             foreach (AbstractEntity target in context.Targets.TargetEntities)
             {
                 if (IsMarked(target))
-                    cardEvents.Add(
-                        new AttackCardEvent(target.positionRowCol, _amount, manual: false, hitFxKey: HitFxKey));
+                    worldEvents.Add(
+                        new AttackWorldEvent(target.positionRowCol, _amount, manual: false, hitFxKey: HitFxKey));
             }
 
-            return cardEvents;
+            return worldEvents;
         }
 
         // Drives the card's condition glow. When the context already has targets (a hovered or

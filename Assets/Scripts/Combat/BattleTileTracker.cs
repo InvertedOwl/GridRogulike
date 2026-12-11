@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using Serializer;
 using Types.Tiles;
@@ -123,7 +123,7 @@ namespace StateManager.Combat
             if (!battleTile.CanTrigger)
                 return;
 
-            List<AbstractCardEvent> events = definition.CreateLandEvents(
+            List<AbstractWorldEvent> events = definition.CreateLandEvents(
                 new BattleTileTriggerContext(_state, battleTile, enteringEntity));
             if (events.Count == 0)
                 return;
@@ -132,7 +132,7 @@ namespace StateManager.Combat
             if (!battleTile.CanTrigger)
                 Remove(position);
 
-            CardEventPipeline.Activate(events, battleTile.Owner);
+            WorldEventPipeline.Activate(events, battleTile.Owner);
         }
 
         /// <summary>Puts back a saved fight's tiles. Call once the fight's entities are in place.</summary>

@@ -1,19 +1,19 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Cards.CardEvents;
+using WorldEvents;
 
 namespace Cards.Actions
 {
-    public readonly struct CardEventPreviewSnapshot
+    public readonly struct WorldEventPreviewSnapshot
     {
         public readonly int SourceActionIndex;
         public readonly Dictionary<string, PreviewValue> Values;
 
-        public CardEventPreviewSnapshot(AbstractCardEvent cardEvent)
+        public WorldEventPreviewSnapshot(AbstractWorldEvent worldEvent)
         {
-            SourceActionIndex = cardEvent.PreviewSourceActionIndex;
-            Values = cardEvent.GetPreviewValues();
+            SourceActionIndex = worldEvent.PreviewSourceActionIndex;
+            Values = worldEvent.GetPreviewValues();
         }
 
         public bool TryGetInt(string key, out int value)
@@ -29,24 +29,24 @@ namespace Cards.Actions
     public class CardActionPreview
     {
         private readonly int _actionIndex;
-        private readonly List<CardEventPreviewSnapshot> _baseEvents;
-        private readonly List<CardEventPreviewSnapshot> _modifiedEvents;
+        private readonly List<WorldEventPreviewSnapshot> _baseEvents;
+        private readonly List<WorldEventPreviewSnapshot> _modifiedEvents;
 
         public CardActionPreview(
             int actionIndex,
-            List<CardEventPreviewSnapshot> baseEvents,
-            List<AbstractCardEvent> modifiedEvents)
+            List<WorldEventPreviewSnapshot> baseEvents,
+            List<AbstractWorldEvent> modifiedEvents)
         {
             _actionIndex = actionIndex;
             _baseEvents = baseEvents;
             _modifiedEvents = modifiedEvents
-                .Select(cardEvent => new CardEventPreviewSnapshot(cardEvent))
+                .Select(worldEvent => new WorldEventPreviewSnapshot(worldEvent))
                 .ToList();
         }
 
         public int GetFirstDelta(string key)
         {
-            List<CardEventPreviewSnapshot> baseEvents = BaseEvents(key).ToList();
+            List<WorldEventPreviewSnapshot> baseEvents = BaseEvents(key).ToList();
             if (baseEvents.Count == 0 || !baseEvents[0].TryGetInt(key, out int baseAmount))
                 return 0;
 
@@ -84,7 +84,7 @@ namespace Cards.Actions
             int total = 0;
             bool foundValue = false;
 
-            foreach (CardEventPreviewSnapshot snapshot in BaseEvents(key))
+            foreach (WorldEventPreviewSnapshot snapshot in BaseEvents(key))
             {
                 if (!snapshot.TryGetInt(key, out int amount))
                     continue;
@@ -98,7 +98,7 @@ namespace Cards.Actions
 
         public bool TryGetFirstModifiedValue(string key, out PreviewValue value)
         {
-            foreach (CardEventPreviewSnapshot snapshot in ModifiedEvents(key))
+            foreach (WorldEventPreviewSnapshot snapshot in ModifiedEvents(key))
             {
                 value = snapshot.Values[key];
                 return true;
@@ -134,12 +134,12 @@ namespace Cards.Actions
             return formattedBaseValue + " " + color + sign + delta + "</color>" + iconSuffix;
         }
 
-        private IEnumerable<CardEventPreviewSnapshot> BaseEvents(string key)
+        private IEnumerable<WorldEventPreviewSnapshot> BaseEvents(string key)
         {
             return _baseEvents.Where(e => e.SourceActionIndex == _actionIndex && e.Values.ContainsKey(key));
         }
 
-        private IEnumerable<CardEventPreviewSnapshot> ModifiedEvents(string key)
+        private IEnumerable<WorldEventPreviewSnapshot> ModifiedEvents(string key)
         {
             return _modifiedEvents.Where(e => e.SourceActionIndex == _actionIndex && e.Values.ContainsKey(key));
         }

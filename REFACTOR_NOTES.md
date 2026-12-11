@@ -44,8 +44,8 @@ The split style: self-contained systems become **plain C# helper classes** owned
 
 A new card, **Volley** (Common, cost 1, no target to pick): every turret fires now, as an extra shot on top of its own turn.
 
-- `Cards/Actions/TriggerTurretsAction.cs` makes a `TriggerAlliesCardEvent("Turret")`.
-- `Cards/CardEvents/TriggerAlliesCardEvent.cs` calls `PlayingState.TriggerAllies(name)`.
+- `Cards/Actions/TriggerTurretsAction.cs` makes a `TriggerAlliesWorldEvent("Turret")`.
+- `WorldEvents/TriggerAlliesWorldEvent.cs` calls `PlayingState.TriggerAllies(name)`.
 - `PlayingState.TriggerAllies` queues every living ally spawned from that enemies database entry and runs them one at a time: each plans against the board as it is, takes its turn (the camera follows it), then plans its real turn again. Player input is locked until they're done, and the fight ends if they kill the last enemy.
 - `NonPlayerEntity.EntryName` records which database entry an entity came from (set in `EnemyRig.Apply`), which is how the card finds turrets.
 
@@ -67,7 +67,7 @@ A new card, **Volley** (Common, cost 1, no target to pick): every turret fires n
 Assets/Scripts/
   Background/      SpawnBG, BGTile
   Camera/          ZoomCamera, LerpCameraSize, FaceCamera*, ArrowKeysRotate
-  Cards/           (+ CardDrag, CardEventBuilder)
+  Cards/           (+ CardDrag, CardWorldEventBuilder)
   Core/            RunInfo, RandomState, GameSettings, BattleStats, RunPreloader, StaticResetManager, GravitySettings
   Debug/           (+ DebugStats)
   Entities/        (+ EyesFollowMouse, EntityIntentPreview, EntityMoveFx)
@@ -81,6 +81,7 @@ Assets/Scripts/
   Shop/            ShopState
   StateManager/    GameState, GameStateManager (the state machine only)
   Types/Passives/  (+ EnvironmentManager)
+  WorldEvents/     every event (was Cards/CardEvents; see "Card events are world events")
   UI/              ButtonHoverScale, SideCardManager, MoveWithMouse
     Arrows/        SpriteArrowManager, SpriteArrowController, ArrowController, ArrowUI
     HUD/           health/shield text, battery, turns left, turn indicator, power shelf
@@ -181,14 +182,14 @@ The controller routes board clicks and hovers: walking, picking a card's target,
 
 ---
 
-## CardMonobehaviour, `CardDrag` and `CardEventBuilder`
+## CardMonobehaviour, `CardDrag` and `CardWorldEventBuilder`
 
 `CardMonobehaviour` keeps the card's display (text, diagram, range band, card status, condition glow, hover) and its select/play flow.
 
 | Helper | Lines | Owns |
 |:--|--:|:--|
 | `Cards/CardDrag.cs` | 189 | Dragging a hand card to play it: following the pointer with slowdown, the play line, a short drag counting as a click |
-| `Cards/CardEventBuilder.cs` | 177 | Building the card's events, modifiers applied: `ForPlay`, `ForTargetPreview`, `ForRestrictionCheck`, `ActionPreviews` (card text numbers) |
+| `Cards/CardWorldEventBuilder.cs` | 177 | Building the card's events, modifiers applied: `ForPlay`, `ForTargetPreview`, `ForRestrictionCheck`, `ActionPreviews` (card text numbers) |
 
 - `CanPlayNow()` (affordable, card phase, rules allow it) replaces six copies of that check, and is public so `Deck` uses the same rule.
 - `CurrentCost` is public (cost override, else the card's cost).
@@ -230,6 +231,30 @@ The controller routes board clicks and hovers: walking, picking a card's target,
 Every draw from the map random happens in the same order and under the same conditions as before. One subtle case: the shop node still rolls a node type before the shop replaces it. So **a seed makes the same map as before.**
 
 `MapState` keeps entering, saving, clicking nodes and scrolling. Its `mapRandom` field is private now (`_mapRandom`); it was reset at the start of every run anyway, so nothing set in the scene was used.
+
+---
+
+## Card events are world events
+
+Cards aren't the only thing that make events: enemies, allies, tiles, battle tiles, statuses and crystals do too. So "card event" is now **world event** everywhere:
+
+- The folder `Cards/CardEvents/` is now the top-level `WorldEvents/`, and the namespace `Cards.CardEvents` is now `WorldEvents`.
+- Every event class ends in `WorldEvent`: `AttackCardEvent` became `AttackWorldEvent`, `MoveCardEvent` became `MoveWorldEvent`, and so on. Events that act on a card keep "Card": `DrawCardWorldEvent`, `DiscardCardWorldEvent`, `ScrapCardWorldEvent`, `DestroyCardWorldEvent`, `EditCardWorldEvent`, `GainRandomCardWorldEvent`. The three that only ended in `Event` got the suffix too: `SpawnPassiveWorldEvent`, `AddGeneratedEventCardRestrictionWorldEvent`, `AddMoveBeforeCardRestrictionWorldEvent`.
+- Renamed types:
+
+  | Old | New |
+  |:--|:--|
+  | `AbstractCardEvent` | `AbstractWorldEvent` |
+  | `CardEventPipeline` | `WorldEventPipeline` |
+  | `CardEventContext` | `WorldEventContext` |
+  | `CardEventResult` | `WorldEventResult` |
+  | `CardEventPreviewSnapshot` | `WorldEventPreviewSnapshot` |
+  | `RestrictedCardEventKind` | `RestrictedWorldEventKind` |
+  | `CardEventBuilder` | `CardWorldEventBuilder` |
+
+- Variables and comments follow (`cardEvent` is now `worldEvent`). Nothing outside the code refers to these names (no scene, prefab, asset or save file), so the rename can't break saved data.
+
+Card-text names stay as they are: `CardActionPreview` and `CardPreviewKeys` describe a card's text, not the events. `NotifyCardResolved` and `OnCardResolved` also still say "card", though they run after enemy actions too.
 
 ---
 
@@ -289,6 +314,7 @@ All of these are fixes; everything else is meant to behave exactly as before.
 - `Deck` judges playability with the card's own `CanPlayNow`. Before, it rounded cost overrides down, so a fractional override could look playable and then fail.
 - Leaving a fight unregisters all of its hex callbacks.
 - `DestroyCard` also removes temporary card objects.
+- Enemy attack warnings on the board stay until each attack lands. Before, locking input as the player ended their turn hid every warning for the whole enemy phase (`HexPreviewHandler.DisablePreview`, now removed), and an enemy moving on its own turn wiped its own warnings as if it had been pushed.
 
 ---
 

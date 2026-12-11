@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using StateManager;
 using Types.Statuses;
@@ -23,13 +23,13 @@ namespace Cards.Actions
             _amountPerEnemy = amountPerEnemy;
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
             int energy = CountMarkedEnemies(context) * _amountPerEnemy;
             if (energy <= 0)
-                return new List<AbstractCardEvent>();
+                return new List<AbstractWorldEvent>();
 
-            return new List<AbstractCardEvent> { new GainEnergyCardEvent(energy) };
+            return new List<AbstractWorldEvent> { new GainEnergyWorldEvent(energy) };
         }
 
         // Glows while at least one enemy on the board is Marked.

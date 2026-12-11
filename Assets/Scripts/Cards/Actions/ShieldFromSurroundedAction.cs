@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Entities;
 using Grid;
-using Cards.CardEvents;
+using WorldEvents;
 using UnityEngine;
 
 namespace Cards.Actions
@@ -14,10 +14,10 @@ namespace Cards.Actions
         {
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
             int amount = CalculateShieldAmount(context);
-            return new List<AbstractCardEvent> { new ShieldCardEvent(amount) };
+            return new List<AbstractWorldEvent> { new ShieldWorldEvent(amount) };
         }
 
         public override string GetText()

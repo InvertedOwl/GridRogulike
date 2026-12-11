@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 
 namespace Types.Statuses
@@ -29,7 +29,7 @@ namespace Types.Statuses
             entity.GetComponent<GOList>().GetValue("MarkedIcon").SetActive(true);
         }
 
-        public override bool ModifyIncomingAttack(AttackCardEvent attackEvent, bool previewMode)
+        public override bool ModifyIncomingAttack(AttackWorldEvent attackEvent, bool previewMode)
         {
             if (Amount <= 0 || attackEvent == null)
                 return false;
@@ -42,7 +42,7 @@ namespace Types.Statuses
             return true;
         }
 
-        public override void OnCardResolved(CardEventContext context)
+        public override void OnCardResolved(WorldEventContext context)
         {
             if (!_usedThisCard)
                 return;
@@ -66,7 +66,7 @@ namespace Types.Statuses
             return null;
         }
 
-        // Removes the Mark without an attack using it up (see ConsumeAllMarksCardEvent).
+        // Removes the Mark without an attack using it up (see ConsumeAllMarksWorldEvent).
         public void Consume()
         {
             if (Amount <= 0)
@@ -86,9 +86,9 @@ namespace Types.Statuses
             Entity?.GetComponent<GOList>().GetValue("MarkedIcon").SetActive(false);
         }
 
-        public override List<AbstractCardEvent> Modify(List<AbstractCardEvent> cardEvents)
+        public override List<AbstractWorldEvent> Modify(List<AbstractWorldEvent> worldEvents)
         {
-            return cardEvents;
+            return worldEvents;
         }
 
         public override void OnEndTurn()

@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using Types.Statuses;
 using UnityEngine;
@@ -18,32 +18,32 @@ namespace Cards.Actions
             int amount,
             StatusApplicationType statusType,
             int statusAmount,
-            string hitFxKey = AttackCardEvent.DefaultAttackHitFxKey)
+            string hitFxKey = AttackWorldEvent.DefaultAttackHitFxKey)
             : base(baseCost, color, entity, amount, hitFxKey)
         {
             this.statusType = statusType;
             this.statusAmount = statusAmount;
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
             AbstractStatus status = CreateStatus(context);
             if (context?.Targets == null)
-                return new List<AbstractCardEvent>();
+                return new List<AbstractWorldEvent>();
 
             if (context.Targets.TryGetFirstEntity(out AbstractEntity target))
-                return new List<AbstractCardEvent>
+                return new List<AbstractWorldEvent>
                 {
-                    new AttackCardEvent(target.positionRowCol, _amount, status, manual: false, hitFxKey: HitFxKey)
+                    new AttackWorldEvent(target.positionRowCol, _amount, status, manual: false, hitFxKey: HitFxKey)
                 };
 
             if (context.Targets.TryGetFirstPosition(out Vector2Int targetPosition))
-                return new List<AbstractCardEvent>
+                return new List<AbstractWorldEvent>
                 {
-                    new AttackCardEvent(targetPosition, _amount, status, manual: false, hitFxKey: HitFxKey)
+                    new AttackWorldEvent(targetPosition, _amount, status, manual: false, hitFxKey: HitFxKey)
                 };
 
-            return new List<AbstractCardEvent>();
+            return new List<AbstractWorldEvent>();
         }
 
         public override string GetText()

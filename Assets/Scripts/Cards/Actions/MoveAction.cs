@@ -3,7 +3,7 @@ using Entities;
 using Grid;
 using NUnit.Framework;
 using StateManager;
-using Cards.CardEvents;
+using WorldEvents;
 using Types.Tiles;
 using UnityEngine;
 using UnityEngine.UI;
@@ -35,9 +35,9 @@ namespace Cards.Actions
             this._distance = distance;
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
-            return new List<AbstractCardEvent> { new MoveCardEvent(_distance, _direction) };
+            return new List<AbstractWorldEvent> { new MoveWorldEvent(_distance, _direction) };
         }
 
         public string arrowUUID;

@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using Passives;
 using UnityEngine;
 using Util;

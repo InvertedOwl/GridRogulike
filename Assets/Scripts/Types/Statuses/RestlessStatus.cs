@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using Cards;
-using Cards.CardEvents;
+using WorldEvents;
 using StateManager;
 using Types.CardRestrictions;
 
@@ -15,7 +15,7 @@ namespace Types.Statuses
 
         public string Reason => "Must move before attacking.";
 
-        public bool Blocks(Card card, List<AbstractCardEvent> previewEvents, PlayingState playingState)
+        public bool Blocks(Card card, List<AbstractWorldEvent> previewEvents, PlayingState playingState)
         {
             if (Amount <= 0)
                 return false;
@@ -24,9 +24,9 @@ namespace Types.Statuses
                 .Blocks(card, previewEvents, playingState);
         }
 
-        public override List<AbstractCardEvent> Modify(List<AbstractCardEvent> cardEvent)
+        public override List<AbstractWorldEvent> Modify(List<AbstractWorldEvent> worldEvent)
         {
-            return cardEvent;
+            return worldEvent;
         }
 
         public override void OnEndTurn()

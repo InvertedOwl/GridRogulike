@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using UnityEngine;
 
@@ -21,9 +21,9 @@ namespace Cards.Actions
             TurretName = string.IsNullOrEmpty(turretName) ? SpawnTurretAction.DefaultTurretName : turretName;
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
-            return new List<AbstractCardEvent> { new TriggerAlliesCardEvent(TurretName) };
+            return new List<AbstractWorldEvent> { new TriggerAlliesWorldEvent(TurretName) };
         }
 
         public override string GetText()

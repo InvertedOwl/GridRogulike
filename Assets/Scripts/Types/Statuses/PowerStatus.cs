@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Cards;
 using Cards.Actions;
-using Cards.CardEvents;
+using WorldEvents;
 using UnityEngine;
 
 namespace Types.Statuses
@@ -58,9 +58,9 @@ namespace Types.Statuses
             return new List<AbstractAction>();
         }
 
-        public override List<AbstractCardEvent> Modify(List<AbstractCardEvent> cardEvent)
+        public override List<AbstractWorldEvent> Modify(List<AbstractWorldEvent> worldEvent)
         {
-            return cardEvent;
+            return worldEvent;
         }
 
         // Powers never tick down.
@@ -83,18 +83,18 @@ namespace Types.Statuses
             try
             {
                 CardPlayContext context = CardPlayContext.ForEntity(Entity, previewMode: false);
-                List<AbstractCardEvent> events = new List<AbstractCardEvent>();
+                List<AbstractWorldEvent> events = new List<AbstractWorldEvent>();
                 for (int i = 0; i < actions.Count; i++)
                 {
                     AbstractAction action = actions[i];
                     action.entity = Entity;
-                    List<AbstractCardEvent> actionEvents = action.Activate(context.WithActionIndex(i));
+                    List<AbstractWorldEvent> actionEvents = action.Activate(context.WithActionIndex(i));
                     if (actionEvents != null)
                         events.AddRange(actionEvents);
                 }
 
                 if (events.Count > 0)
-                    CardEventPipeline.Activate(events, Entity);
+                    WorldEventPipeline.Activate(events, Entity);
             }
             finally
             {

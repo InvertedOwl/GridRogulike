@@ -1,7 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using Cards.Actions;
-using Cards.CardEvents;
+using WorldEvents;
 using Grid;
 using StateManager;
 using UnityEngine;
@@ -24,20 +24,20 @@ namespace Entities.Enemies
             {
                 OnBeforeAction(action);
 
-                CardEventContext context = new CardEventContext();
-                foreach (AbstractCardEvent modifiedEvent in self.ModifyEvents(action.Activate(Cards.CardPlayContext.ForEntity(self, previewMode: false))))
+                WorldEventContext context = new WorldEventContext();
+                foreach (AbstractWorldEvent modifiedEvent in self.ModifyEvents(action.Activate(Cards.CardPlayContext.ForEntity(self, previewMode: false))))
                 {
                     OnBeforeEvent(modifiedEvent);
-                    CardEventResult result = modifiedEvent.ActivateWithResult(self, context);
+                    WorldEventResult result = modifiedEvent.ActivateWithResult(self, context);
                     context.Record(result);
 
-                    if (modifiedEvent is AttackCardEvent || modifiedEvent is MoveCardEvent)
+                    if (modifiedEvent is AttackWorldEvent || modifiedEvent is MoveWorldEvent)
                         self.ClearNextTurnActionPreviewForAction(action);
 
                     yield return new WaitForSeconds(GetActionDelay(action));
                 }
 
-                CardEventPipeline.NotifyCardResolved(context);
+                WorldEventPipeline.NotifyCardResolved(context);
                 OnAfterAction(action);
             }
 
@@ -51,19 +51,19 @@ namespace Entities.Enemies
 
         protected virtual void OnBeforeAction(AbstractAction action) { }
 
-        protected virtual void OnBeforeEvent(AbstractCardEvent cardEvent)
+        protected virtual void OnBeforeEvent(AbstractWorldEvent worldEvent)
         {
-            if (cardEvent is not AttackCardEvent attackCardEvent)
+            if (worldEvent is not AttackWorldEvent attackWorldEvent)
             {
                 return;
             }
 
-            Vector2Int targetPos = attackCardEvent.usePosition
-                ? attackCardEvent.position
+            Vector2Int targetPos = attackWorldEvent.usePosition
+                ? attackWorldEvent.position
                 : HexGridManager.MoveHex(
                     self.positionRowCol,
-                    attackCardEvent.direction,
-                    attackCardEvent.distance
+                    attackWorldEvent.direction,
+                    attackWorldEvent.distance
                 );
 
             if (!HexGridManager.Instance.BoardDictionary.ContainsKey(targetPos))

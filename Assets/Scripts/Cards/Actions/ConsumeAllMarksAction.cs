@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using UnityEngine;
 
@@ -12,9 +12,9 @@ namespace Cards.Actions
         {
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
-            return new List<AbstractCardEvent> { new ConsumeAllMarksCardEvent() };
+            return new List<AbstractWorldEvent> { new ConsumeAllMarksWorldEvent() };
         }
 
         public override string GetText()

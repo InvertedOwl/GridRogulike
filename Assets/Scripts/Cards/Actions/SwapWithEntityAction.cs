@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using UnityEngine;
 
@@ -12,12 +12,12 @@ namespace Cards.Actions
         {
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
             if (context?.Targets == null ||
                 !context.Targets.TryGetFirstEntity(out AbstractEntity target))
             {
-                return new List<AbstractCardEvent>();
+                return new List<AbstractWorldEvent>();
             }
 
             AbstractEntity source = context.SourceEntity ?? entity;
@@ -28,16 +28,16 @@ namespace Cards.Actions
                 target.Health <= 0 ||
                 target.entityType != EntityType.Enemy)
             {
-                return new List<AbstractCardEvent>();
+                return new List<AbstractWorldEvent>();
             }
 
-            return new List<AbstractCardEvent>
+            return new List<AbstractWorldEvent>
             {
-                new SwapEntitiesCardEvent(source, target)
+                new SwapEntitiesWorldEvent(source, target)
             };
         }
 
-        public override List<AbstractCardEvent> Preview(CardPlayContext context)
+        public override List<AbstractWorldEvent> Preview(CardPlayContext context)
         {
             return Activate(context);
         }

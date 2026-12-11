@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using Cards.Actions;
-using Cards.CardEvents;
+using WorldEvents;
 using Grid;
 using StateManager;
 using UnityEngine;
@@ -49,14 +49,14 @@ namespace Entities.Enemies
         }
 
         public static bool CanExecuteEvent(
-            AbstractCardEvent cardEvent,
+            AbstractWorldEvent worldEvent,
             NonPlayerEntity self,
             PlayingState state)
         {
-            if (cardEvent == null || self == null || state == null || self.Health <= 0)
+            if (worldEvent == null || self == null || state == null || self.Health <= 0)
                 return false;
 
-            if (cardEvent is AttackCardEvent attackEvent)
+            if (worldEvent is AttackWorldEvent attackEvent)
             {
                 if (!attackEvent.usePosition &&
                     !HasClearLineToAttackDistance(self, state, attackEvent.direction, attackEvent.distance))
@@ -70,7 +70,7 @@ namespace Entities.Enemies
                 return IsValidAttackTile(self, state, targetPosition);
             }
 
-            if (cardEvent is PlaceBattleTileCardEvent placeBattleTileEvent)
+            if (worldEvent is PlaceBattleTileWorldEvent placeBattleTileEvent)
             {
                 return state.BattleTiles.CanPlace(
                     placeBattleTileEvent.DefinitionId,

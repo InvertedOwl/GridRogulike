@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Entities;
 using Grid;
-using Cards.CardEvents;
+using WorldEvents;
 using UnityEngine;
 
 namespace Cards.Actions
@@ -13,17 +13,17 @@ namespace Cards.Actions
 
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
             // Raising a card's cost needs the card object in hand; entity actions have none.
             CardMonobehaviour cardMono = context?.CardMono;
             if (cardMono == null)
-                return new List<AbstractCardEvent>();
+                return new List<AbstractWorldEvent>();
 
             float cost = (cardMono.CostOverride > -1)
                 ? cardMono.CostOverride + 1
                 : cardMono.Card.Cost + 1;
-            return new List<AbstractCardEvent> { new EditCardEvent(cardMono, cardMono.Card, false, cost) };
+            return new List<AbstractWorldEvent> { new EditCardWorldEvent(cardMono, cardMono.Card, false, cost) };
         }
 
         public override string GetText()

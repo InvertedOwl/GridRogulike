@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using Cards;
-using Cards.CardEvents;
+using WorldEvents;
 using StateManager;
 
 namespace Types.CardRestrictions
@@ -8,6 +8,6 @@ namespace Types.CardRestrictions
     public interface ICardPlayRestriction
     {
         string Reason { get; }
-        bool Blocks(Card card, List<AbstractCardEvent> previewEvents, PlayingState playingState);
+        bool Blocks(Card card, List<AbstractWorldEvent> previewEvents, PlayingState playingState);
     }
 }

@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using Entities;
-using Cards.CardEvents;
+using WorldEvents;
 using UnityEngine;
 
 namespace Cards.Actions
@@ -14,33 +14,33 @@ namespace Cards.Actions
             int baseCost,
             string color,
             AbstractEntity entity,
-            string hitFxKey = AttackCardEvent.DefaultAttackHitFxKey) : base(baseCost, color, entity)
+            string hitFxKey = AttackWorldEvent.DefaultAttackHitFxKey) : base(baseCost, color, entity)
         {
             HitFxKey = hitFxKey;
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
-            List<AbstractCardEvent> cardEvents = new List<AbstractCardEvent>();
+            List<AbstractWorldEvent> worldEvents = new List<AbstractWorldEvent>();
             int amount = CurrentDetonationDamage(context?.SourceEntity);
 
             if (amount <= 0)
-                return cardEvents;
+                return worldEvents;
 
             if (context?.Targets == null)
-                return cardEvents;
+                return worldEvents;
 
             if (context.Targets.TryGetFirstEntity(out AbstractEntity target))
-                cardEvents.Add(
-                    new AttackCardEvent(target.positionRowCol, amount, manual: false, hitFxKey: HitFxKey));
+                worldEvents.Add(
+                    new AttackWorldEvent(target.positionRowCol, amount, manual: false, hitFxKey: HitFxKey));
             else if (context.Targets.TryGetFirstPosition(out Vector2Int targetPosition))
-                cardEvents.Add(
-                    new AttackCardEvent(targetPosition, amount, manual: false, hitFxKey: HitFxKey));
+                worldEvents.Add(
+                    new AttackWorldEvent(targetPosition, amount, manual: false, hitFxKey: HitFxKey));
 
-            return cardEvents;
+            return worldEvents;
         }
 
-        public override List<AbstractCardEvent> Preview(CardPlayContext context)
+        public override List<AbstractWorldEvent> Preview(CardPlayContext context)
         {
             return Activate(context);
         }

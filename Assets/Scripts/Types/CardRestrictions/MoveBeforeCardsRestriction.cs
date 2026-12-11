@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Cards;
-using Cards.CardEvents;
+using WorldEvents;
 using StateManager;
 
 namespace Types.CardRestrictions
@@ -20,7 +20,7 @@ namespace Types.CardRestrictions
 
         public string Reason { get; }
 
-        public bool Blocks(Card card, List<AbstractCardEvent> previewEvents, PlayingState playingState)
+        public bool Blocks(Card card, List<AbstractWorldEvent> previewEvents, PlayingState playingState)
         {
             if (playingState == null || playingState.PlayerRestrictions.PlayerMovesThisTurn > _moveCountWhenCreated)
                 return false;
@@ -28,7 +28,7 @@ namespace Types.CardRestrictions
             if (!_attackCardsOnly)
                 return true;
 
-            return previewEvents.Any(cardEvent => cardEvent is AttackCardEvent);
+            return previewEvents.Any(worldEvent => worldEvent is AttackWorldEvent);
         }
     }
 }

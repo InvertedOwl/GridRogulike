@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using Grid;
 using StateManager;
@@ -22,14 +22,14 @@ namespace Cards.Actions
             string direction,
             int distance,
             int amount,
-            string hitFxKey = AttackCardEvent.DefaultAttackHitFxKey)
+            string hitFxKey = AttackWorldEvent.DefaultAttackHitFxKey)
             : base(baseCost, color, entity, amount, hitFxKey)
         {
             _direction = direction;
             _distance = distance;
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
             bool previewMode = context?.PreviewMode ?? false;
 
@@ -37,14 +37,14 @@ namespace Cards.Actions
             // planned source position separately, so validating here against entity.positionRowCol
             // would incorrectly hide attacks that are valid from the post-move position.
             if (!previewMode && !CanAttackTargetTile())
-                return new List<AbstractCardEvent>();
+                return new List<AbstractWorldEvent>();
 
-            return new List<AbstractCardEvent> { CreateAttackEvent(previewMode) };
+            return new List<AbstractWorldEvent> { CreateAttackEvent(previewMode) };
         }
 
-        protected virtual AttackCardEvent CreateAttackEvent(bool previewMode)
+        protected virtual AttackWorldEvent CreateAttackEvent(bool previewMode)
         {
-            return new AttackCardEvent(
+            return new AttackWorldEvent(
                 _distance,
                 _direction,
                 _amount,

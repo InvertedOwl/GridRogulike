@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using UnityEngine;
 
@@ -24,14 +24,14 @@ namespace Cards.Actions
             this.amount = amount;
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
             if (target == null || target.Health <= 0)
-                return new List<AbstractCardEvent>();
+                return new List<AbstractWorldEvent>();
 
-            return new List<AbstractCardEvent>
+            return new List<AbstractWorldEvent>
             {
-                new ApplyStatusToEntityCardEvent(
+                new ApplyStatusToEntityWorldEvent(
                     target,
                     ApplyStatusToEntityAction.CreateStatus(
                         statusType,

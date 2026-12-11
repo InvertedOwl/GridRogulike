@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using UnityEngine;
 
@@ -12,19 +12,19 @@ namespace Types.Statuses
             this.Amount = amount;
         }
         
-        public override List<AbstractCardEvent> Modify(List<AbstractCardEvent> cardEvents)
+        public override List<AbstractWorldEvent> Modify(List<AbstractWorldEvent> worldEvents)
         {
-            List<AbstractCardEvent> newEvents = new List<AbstractCardEvent>(cardEvents);
-            List<AbstractCardEvent> stepOrMove = new List<AbstractCardEvent>();
-            foreach (AbstractCardEvent cardEvent in cardEvents)
+            List<AbstractWorldEvent> newEvents = new List<AbstractWorldEvent>(worldEvents);
+            List<AbstractWorldEvent> stepOrMove = new List<AbstractWorldEvent>();
+            foreach (AbstractWorldEvent worldEvent in worldEvents)
             {
-                if (cardEvent is GainStepsCardEvent || cardEvent is MoveCardEvent || cardEvent is RandomMoveCardEvent){
-                    stepOrMove.Add(cardEvent);
+                if (worldEvent is GainStepsWorldEvent || worldEvent is MoveWorldEvent || worldEvent is RandomMoveWorldEvent){
+                    stepOrMove.Add(worldEvent);
                 }
             }
             
             if (stepOrMove.Count > 0)
-                newEvents.Add(new ModifyStatusAmountCardEvent(this, -stepOrMove.Count));
+                newEvents.Add(new ModifyStatusAmountWorldEvent(this, -stepOrMove.Count));
 
             newEvents.RemoveAll((item) => stepOrMove.Contains(item));
             return newEvents;

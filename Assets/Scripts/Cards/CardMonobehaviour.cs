@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Cards;
 using Cards.Actions;
-using Cards.CardEvents;
+using WorldEvents;
 using Cards.CardList;
 using Cards.CardStatuses;
 using Entities;
@@ -25,7 +25,7 @@ using Util;
 /// A card object: in the hand, a shop, a reward or the deck view. Shows the card, and in a fight handles
 /// selecting it (first click), picking its target or previewing its attack, and playing it (second click, a
 /// click on its target, or a drag). Dragging lives in <see cref="CardDrag"/>, and building the card's events
-/// in <see cref="CardEventBuilder"/>.
+/// in <see cref="CardWorldEventBuilder"/>.
 /// </summary>
 public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler,
     IPointerClickHandler, IInitializePotentialDragHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
@@ -76,7 +76,7 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
     // Each normal action's text, to refresh with preview numbers.
     private readonly Dictionary<TextMeshProUGUI, AbstractAction> _actionTexts = new();
     private CardDrag _drag;
-    private CardEventBuilder _events;
+    private CardWorldEventBuilder _events;
 
     public Card Card => _card;
     public bool IsWaitingForTarget => _waitingForTarget;
@@ -84,7 +84,7 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
     public TargetSelection HoveredTargetPreview { get; private set; }
 
     private CardDrag Drag => _drag ??= new CardDrag(this, clickDragGraceDistance);
-    private CardEventBuilder Events => _events ??= new CardEventBuilder(this);
+    private CardWorldEventBuilder Events => _events ??= new CardWorldEventBuilder(this);
     /// <summary>What the card costs to play: its cost override if it has one.</summary>
     public float CurrentCost => CostOverride > -1 ? CostOverride : _card.Cost;
 
@@ -659,17 +659,17 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
         if (!KeepsTargetsWithoutPicking(previewSelection.Definition.TargetType))
             previewSelection = TargetSelection.Empty(previewSelection.Definition);
 
-        List<AttackCardEvent> attackCardEvents = BuildPreviewEventsForSelection(previewSelection)
-            .OfType<AttackCardEvent>()
+        List<AttackWorldEvent> attackWorldEvents = BuildPreviewEventsForSelection(previewSelection)
+            .OfType<AttackWorldEvent>()
             .ToList();
 
         // Area cards highlight their whole radius, even tiles with nothing to hit.
         IReadOnlyList<Vector2Int> areaPositions = previewSelection.AreaPositions;
 
-        if (attackCardEvents.Count > 0 || areaPositions.Count > 0)
+        if (attackWorldEvents.Count > 0 || areaPositions.Count > 0)
         {
-            HexClickPlayerController.instance.PreviewAttackEvents(attackCardEvents, areaPositions);
-            HexClickPlayerController.instance.BeginAttackPreview(attackCardEvents, this, areaPositions);
+            HexClickPlayerController.instance.PreviewAttackEvents(attackWorldEvents, areaPositions);
+            HexClickPlayerController.instance.BeginAttackPreview(attackWorldEvents, this, areaPositions);
         }
     }
 
@@ -743,7 +743,7 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
         BattleStats.CardsPlayedThisBattle += 1;
         BattleStats.CardsPlayedThisTurn += 1;
 
-        CardEventPipeline.ActivateResolved(
+        WorldEventPipeline.ActivateResolved(
             Events.ForPlay(selection ?? TargetSelection.Empty(_card.TargetDefinition)),
             player);
         RunInfo.Instance.CurrentEnergy -= cost;
@@ -795,12 +795,12 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
         HoveredTargetPreview = null;
     }
 
-    public List<AbstractCardEvent> BuildPreviewEventsForSelection(TargetSelection selection)
+    public List<AbstractWorldEvent> BuildPreviewEventsForSelection(TargetSelection selection)
     {
         return Events.ForTargetPreview(selection);
     }
 
-    public List<AbstractCardEvent> BuildRestrictionPreviewEvents()
+    public List<AbstractWorldEvent> BuildRestrictionPreviewEvents()
     {
         return Events.ForRestrictionCheck();
     }

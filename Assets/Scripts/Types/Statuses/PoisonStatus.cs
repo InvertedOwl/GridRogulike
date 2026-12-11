@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 
 namespace Types.Statuses
 {
@@ -10,9 +10,9 @@ namespace Types.Statuses
             this.Amount = amount;
         }
         
-        public override List<AbstractCardEvent> Modify(List<AbstractCardEvent> cardEvent)
+        public override List<AbstractWorldEvent> Modify(List<AbstractWorldEvent> worldEvent)
         {
-            return cardEvent;
+            return worldEvent;
         }
 
         public override void OnEndTurn()

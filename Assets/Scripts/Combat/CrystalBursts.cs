@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using Grid;
 using UnityEngine;
@@ -25,7 +25,7 @@ namespace StateManager.Combat
         private readonly PlayingState _state;
         // Crystals that already burst during the current play.
         private readonly HashSet<AbstractEntity> _burstThisPlay = new HashSet<AbstractEntity>();
-        private CardEventContext _currentPlay;
+        private WorldEventContext _currentPlay;
 
         public CrystalBursts(PlayingState state)
         {
@@ -42,7 +42,7 @@ namespace StateManager.Combat
         /// even if the hit killed it. The bursts resolve as part of the same play, so statuses that wait for the
         /// play to finish (like Mark) treat the whole chain as one play.
         /// </summary>
-        public void OnAttacked(IEnumerable<AbstractEntity> attacked, CardEventContext play)
+        public void OnAttacked(IEnumerable<AbstractEntity> attacked, WorldEventContext play)
         {
             // Every play has its own context, so a new one means the last play's chain is over.
             if (!ReferenceEquals(play, _currentPlay))
@@ -58,7 +58,7 @@ namespace StateManager.Combat
             }
         }
 
-        private void Burst(AbstractEntity crystal, CardEventContext play)
+        private void Burst(AbstractEntity crystal, WorldEventContext play)
         {
             if (HexGridManager.Instance == null)
                 return;
@@ -69,14 +69,14 @@ namespace StateManager.Combat
             Dictionary<Vector2Int, int> distances =
                 HexGridManager.Instance.CalculateDistanceMap(crystal.positionRowCol, new List<Vector2Int>());
 
-            List<AbstractCardEvent> attacks = _state.entities
+            List<AbstractWorldEvent> attacks = _state.entities
                 .Where(target => target != null &&
                                  target != crystal &&
                                  target.Health > 0 &&
                                  (target.entityType == EntityType.Enemy || IsCrystal(target)) &&
                                  distances.TryGetValue(target.positionRowCol, out int distance) &&
                                  distance <= BurstRadius)
-                .Select(target => (AbstractCardEvent)new AttackCardEvent(
+                .Select(target => (AbstractWorldEvent)new AttackWorldEvent(
                     target.positionRowCol, BurstDamage, manual: false, hitFxKey: HitFxKey))
                 .ToList();
 
@@ -85,7 +85,7 @@ namespace StateManager.Combat
 
             // The crystal's attacks follow the usual rules (height, tiles, the targets' statuses). Passing the
             // play's context keeps them part of that play instead of finishing it early.
-            CardEventPipeline.ActivateResolved(CardEventPipeline.Apply(attacks, crystal), crystal, play);
+            WorldEventPipeline.ActivateResolved(WorldEventPipeline.Apply(attacks, crystal), crystal, play);
         }
     }
 }

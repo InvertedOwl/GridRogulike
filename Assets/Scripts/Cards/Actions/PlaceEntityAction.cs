@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using ScriptableObjects;
 using UnityEngine;
@@ -27,12 +27,12 @@ namespace Cards.Actions
             Side = side;
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
             if (context?.Targets != null && context.Targets.TryGetFirstPosition(out Vector2Int targetPosition))
-                return new List<AbstractCardEvent> { new PlaceEntityCardEvent(EntryName, Side, targetPosition) };
+                return new List<AbstractWorldEvent> { new PlaceEntityWorldEvent(EntryName, Side, targetPosition) };
 
-            return new List<AbstractCardEvent>();
+            return new List<AbstractWorldEvent>();
         }
 
         public override List<RectTransform> UpdateGraphic(GameObject diagram, GameObject tilePrefab,

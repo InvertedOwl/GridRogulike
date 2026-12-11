@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using UnityEngine;
 
@@ -22,17 +22,17 @@ namespace Cards.Actions
             this.amount = amount;
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
             if (context?.Targets != null && context.Targets.TryGetFirstEntity(out AbstractEntity target))
-                return new List<AbstractCardEvent> { new PushEntityAwayCardEvent(target, amount) };
+                return new List<AbstractWorldEvent> { new PushEntityAwayWorldEvent(target, amount) };
 
             if (context?.Targets != null && context.Targets.TryGetFirstPosition(out Vector2Int targetPosition))
-                return new List<AbstractCardEvent> { new PushEntityAwayCardEvent(targetPosition, amount) };
+                return new List<AbstractWorldEvent> { new PushEntityAwayWorldEvent(targetPosition, amount) };
 
-            return new List<AbstractCardEvent>
+            return new List<AbstractWorldEvent>
             {
-                new PushEntityAwayCardEvent(null, amount)
+                new PushEntityAwayWorldEvent(null, amount)
             };
         }
 

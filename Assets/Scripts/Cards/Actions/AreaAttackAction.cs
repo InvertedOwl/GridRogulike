@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using UnityEngine;
 
@@ -21,21 +21,21 @@ namespace Cards.Actions
             AbstractEntity entity,
             IEnumerable<Vector2Int> tiles,
             int amount,
-            string hitFxKey = AttackCardEvent.DefaultAttackHitFxKey)
+            string hitFxKey = AttackWorldEvent.DefaultAttackHitFxKey)
             : base(baseCost, color, entity, amount, hitFxKey)
         {
             _tiles = tiles != null ? new List<Vector2Int>(tiles) : new List<Vector2Int>();
         }
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
-            List<AbstractCardEvent> cardEvents = new List<AbstractCardEvent>();
+            List<AbstractWorldEvent> worldEvents = new List<AbstractWorldEvent>();
             foreach (Vector2Int tile in _tiles)
             {
-                cardEvents.Add(new AttackCardEvent(tile, _amount, manual: false, hitFxKey: HitFxKey));
+                worldEvents.Add(new AttackWorldEvent(tile, _amount, manual: false, hitFxKey: HitFxKey));
             }
 
-            return cardEvents;
+            return worldEvents;
         }
 
         public override string GetText()

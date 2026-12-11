@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Cards;
-using Cards.CardEvents;
+using WorldEvents;
 using UnityEngine;
 
 namespace Types.Tiles
@@ -57,9 +57,9 @@ namespace Types.Tiles
 
     public class TileEntry
     {
-        public Dictionary<TriggerEventTime, Func<TileContext, List<AbstractCardEvent>>> triggerEvents;
-        public Func<List<AbstractCardEvent>, Card, TileContext, List<AbstractCardEvent>> cardModifier;
-        public Func<List<AbstractCardEvent>, TileContext, List<AbstractCardEvent>> incomingEventModifier;
+        public Dictionary<TriggerEventTime, Func<TileContext, List<AbstractWorldEvent>>> triggerEvents;
+        public Func<List<AbstractWorldEvent>, Card, TileContext, List<AbstractWorldEvent>> cardModifier;
+        public Func<List<AbstractWorldEvent>, TileContext, List<AbstractWorldEvent>> incomingEventModifier;
         public string name;
         public string description;
         public TileSetEnum color;
@@ -68,19 +68,19 @@ namespace Types.Tiles
         public TileType tileType;
         public string icon;
         public TileTriggerLimit triggerLimit;
-        public Func<List<AbstractCardEvent>, Card, TileContext, bool> shouldMarkAsTriggered;
+        public Func<List<AbstractWorldEvent>, Card, TileContext, bool> shouldMarkAsTriggered;
         public TileCountdownEffect countdownEffect;
         public PairedTilesEntry pairedTilesEntry;
 
         public TileEntry(string name, string description, TileSetEnum color, bool canAppearInShop, Rarity rarity, TileType tileType,
-            Func<List<AbstractCardEvent>, Card, TileContext, List<AbstractCardEvent>> cardModifier,
-            Dictionary<TriggerEventTime, Func<TileContext, List<AbstractCardEvent>>> triggerEvents,
+            Func<List<AbstractWorldEvent>, Card, TileContext, List<AbstractWorldEvent>> cardModifier,
+            Dictionary<TriggerEventTime, Func<TileContext, List<AbstractWorldEvent>>> triggerEvents,
             PairedTilesEntry pairedTilesEntry = null,
             string icon = "none", 
             TileTriggerLimit triggerLimit = TileTriggerLimit.None,
-            Func<List<AbstractCardEvent>, Card, TileContext, bool> shouldMarkAsTriggered = null,
+            Func<List<AbstractWorldEvent>, Card, TileContext, bool> shouldMarkAsTriggered = null,
             TileCountdownEffect countdownEffect = null,
-            Func<List<AbstractCardEvent>, TileContext, List<AbstractCardEvent>> incomingEventModifier = null)
+            Func<List<AbstractWorldEvent>, TileContext, List<AbstractWorldEvent>> incomingEventModifier = null)
         {
             this.name = name;
             this.description = description;

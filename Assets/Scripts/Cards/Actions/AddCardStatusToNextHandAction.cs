@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using UnityEngine;
 
@@ -24,14 +24,14 @@ namespace Cards.Actions
         private string StatusName =>
             string.IsNullOrEmpty(StatusKey) ? "" : char.ToUpperInvariant(StatusKey[0]) + StatusKey.Substring(1);
 
-        public override List<AbstractCardEvent> Activate(CardPlayContext context)
+        public override List<AbstractWorldEvent> Activate(CardPlayContext context)
         {
             if (target == null || target.Health <= 0)
-                return new List<AbstractCardEvent>();
+                return new List<AbstractWorldEvent>();
 
-            return new List<AbstractCardEvent>
+            return new List<AbstractWorldEvent>
             {
-                new AddCardStatusToNextHandCardEvent(
+                new AddCardStatusToNextHandWorldEvent(
                     target,
                     StatusKey,
                     GetStableActionRandom(context, "cardstatus"))

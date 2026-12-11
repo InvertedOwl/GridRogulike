@@ -2,7 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Cards;
-using Cards.CardEvents;
+using WorldEvents;
 using Entities;
 using StateManager;
 using UnityEngine;
@@ -64,19 +64,19 @@ namespace Grid
         #region Starting and clearing card interactions
 
         // areaPositions: every tile in an area card's radius, highlighted along with the tiles it attacks.
-        public void PreviewAttackEvents(IEnumerable<AttackCardEvent> cardEvents, IEnumerable<Vector2Int> areaPositions = null)
+        public void PreviewAttackEvents(IEnumerable<AttackWorldEvent> worldEvents, IEnumerable<Vector2Int> areaPositions = null)
         {
             ClearAttackGlow();
             if (!TryGetPlayingState(out PlayingState state))
                 return;
 
-            foreach (Vector2Int position in AttackedTiles(cardEvents, areaPositions, state))
+            foreach (Vector2Int position in AttackedTiles(worldEvents, areaPositions, state))
                 _highlights.GlowAttackTile(position);
         }
 
         // areaPositions: clicking any tile in an area card's radius also plays it, though it isn't required.
         public void BeginAttackPreview(
-            IEnumerable<AttackCardEvent> cardEvents,
+            IEnumerable<AttackWorldEvent> worldEvents,
             CardMonobehaviour card,
             IEnumerable<Vector2Int> areaPositions = null)
         {
@@ -84,7 +84,7 @@ namespace Grid
             _pendingPreviewPositions.Clear();
 
             if (TryGetPlayingState(out PlayingState state))
-                _pendingPreviewPositions.UnionWith(AttackedTiles(cardEvents, areaPositions, state));
+                _pendingPreviewPositions.UnionWith(AttackedTiles(worldEvents, areaPositions, state));
         }
 
         public void BeginCardTargeting(CardMonobehaviour card)
@@ -159,11 +159,11 @@ namespace Grid
 
         // The tiles some attacks from the player land on, plus an area card's whole radius.
         private static IEnumerable<Vector2Int> AttackedTiles(
-            IEnumerable<AttackCardEvent> attacks,
+            IEnumerable<AttackWorldEvent> attacks,
             IEnumerable<Vector2Int> areaPositions,
             PlayingState state)
         {
-            foreach (AttackCardEvent attack in attacks)
+            foreach (AttackWorldEvent attack in attacks)
             {
                 if (TryGetAttackedTile(attack, state.player.positionRowCol, out Vector2Int position))
                     yield return position;
@@ -177,7 +177,7 @@ namespace Grid
         }
 
         // The tile an attack from origin lands on. False when it has no tile, or lands off the board.
-        private static bool TryGetAttackedTile(AttackCardEvent attack, Vector2Int origin, out Vector2Int position)
+        private static bool TryGetAttackedTile(AttackWorldEvent attack, Vector2Int origin, out Vector2Int position)
         {
             if (!attack.usePosition && string.IsNullOrEmpty(attack.direction) && attack.distance > 0)
             {
@@ -235,7 +235,7 @@ namespace Grid
 
             int amount = _pendingTargetCard
                 .BuildPreviewEventsForSelection(selection)
-                .OfType<AttackCardEvent>()
+                .OfType<AttackWorldEvent>()
                 .Sum(attack => attack.amount);
 
             _arrowId = SpriteArrowManager.Instance.CreateArrow(

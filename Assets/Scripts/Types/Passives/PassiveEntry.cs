@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Cards;
-using Cards.CardEvents;
+using WorldEvents;
 using UnityEngine;
 
 namespace Passives
@@ -13,13 +13,13 @@ namespace Passives
         public Color Color;
         public List<string> decor;
         public List<PassiveEntitySpawn> EntitySpawns;
-        public Func<List<AbstractCardEvent>, Card?, PassiveContext, List<AbstractCardEvent>> ModifyEvents;
+        public Func<List<AbstractWorldEvent>, Card?, PassiveContext, List<AbstractWorldEvent>> ModifyEvents;
 
         public PassiveEntry(
             string name,
             string desc,
             Color color,
-            Func<List<AbstractCardEvent>, Card?, PassiveContext, List<AbstractCardEvent>> modifyEvents,
+            Func<List<AbstractWorldEvent>, Card?, PassiveContext, List<AbstractWorldEvent>> modifyEvents,
             List<string> decor,
             List<PassiveEntitySpawn> entitySpawns = null)
         {

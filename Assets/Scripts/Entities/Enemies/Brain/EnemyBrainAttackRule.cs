@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using Cards.Actions;
-using Cards.CardEvents;
+using WorldEvents;
 using Grid;
 using UnityEngine;
 
@@ -15,7 +15,7 @@ namespace Entities.Enemies
         [SerializeField]
         [FXKey]
         [Tooltip("The FXManager effect played on each tile hit by this attack. Choose None to disable the hit VFX.")]
-        private string hitVfx = AttackCardEvent.DefaultAttackHitFxKey;
+        private string hitVfx = AttackWorldEvent.DefaultAttackHitFxKey;
 
         protected bool AlwaysPlan => alwaysPlan;
 
