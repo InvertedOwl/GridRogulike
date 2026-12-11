@@ -46,3 +46,7 @@ Assets/Resources/BuildInfo.json.meta
 
 # Rider / IntelliJ project settings, at any depth
 .idea/
+
+# Scenes Unity auto-saves after an editor crash
+Assets/_Recovery/
+Assets/_Recovery.meta

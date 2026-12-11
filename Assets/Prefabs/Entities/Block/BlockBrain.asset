@@ -97,7 +97,7 @@ MonoBehaviour:
     comment: 
     legacyPrePlanIntent: 0
   - guid: ed09aee5-bf3d-4005-aa2e-51a1b7671ec4
-    title: PlaceBattleTileRule 1
+    title: PlaceBattleTileRule
     type: 1
     editorPosition: {x: 600, y: 705}
     rule: {fileID: 11400000, guid: 4fad4f9dc8a2d664190b076c2bb7c768, type: 2}

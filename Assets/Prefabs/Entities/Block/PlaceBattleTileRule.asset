@@ -12,10 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5e3284547a154b9d89a872797f1ad77a, type: 3}
   m_Name: PlaceBattleTileRule
   m_EditorClassIdentifier: Assembly-CSharp::Entities.Enemies.PlaceBattleTileRule
-  targetSelector: 0
-  tileRange: 3
-  battleTileId: wall
-  power: -1
+  targetSelector: 7
+  tileRange: 2
+  battleTileId: PrimedAttack
+  power: 10
   replaceExisting: 1
   baseCost: 1
   color: basic
