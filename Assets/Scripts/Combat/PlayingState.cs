@@ -119,6 +119,7 @@ namespace StateManager
         private EnemyScaling _enemyScaling;
         private EntitySpawner _spawner;
         private AutoEndTurn _autoEndTurn;
+        private CrystalBursts _crystals;
 
         public CombatCamera CombatCamera => _combatCamera ??= new CombatCamera(
             cameraFollowRig, zoomCamera, cameraFollowSpeed, cameraResetDuration, () => player);
@@ -127,6 +128,7 @@ namespace StateManager
         public PlayerTurnRestrictions PlayerRestrictions => _playerRestrictions ??= new PlayerTurnRestrictions(this);
         public EnemyScaling EnemyScaling => _enemyScaling ??= new EnemyScaling(
             enemyScalingStartLayer, enemyHealthScalePerMapLayer, enemyDamageScalePerMapLayer);
+        public CrystalBursts Crystals => _crystals ??= new CrystalBursts(this);
         private TurnOrder TurnOrder => _turnOrder ??= new TurnOrder(entities);
         private EnemyPlanner EnemyPlanner => _enemyPlanner ??= new EnemyPlanner(this, TurnOrder);
         private TileCountdowns TileCountdowns => _tileCountdowns ??= new TileCountdowns(this);

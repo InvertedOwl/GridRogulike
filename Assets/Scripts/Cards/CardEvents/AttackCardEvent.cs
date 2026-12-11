@@ -3,6 +3,7 @@ using System.Linq;
 using Entities;
 using Grid;
 using StateManager;
+using StateManager.Combat;
 using Types.Statuses;
 using UnityEngine;
 
@@ -118,6 +119,9 @@ namespace Cards.CardEvents
                     entity);
                 PlayAttackHitFx(playing, targetPosition, hitFxKey);
                 RangedStatus.ConsumeAfterAttack(entity);
+
+                // A crystal that was hit bursts, which can set off other crystals.
+                playing.Crystals.OnAttacked(result.DamagedEntities, context);
                 return result;
             }
 
