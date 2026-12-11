@@ -1012,7 +1012,7 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
         {
             HexClickPlayerController.instance.ClearPendingCardTargeting(false);
             HexClickPlayerController.instance.ClearPendingNonManualAttackPreview();
-            HexClickPlayerController.instance.ClearToAttackEmitters();
+            HexClickPlayerController.instance.ClearAttackGlow();
         }
 
         return TryPlayWithTargets(selection);

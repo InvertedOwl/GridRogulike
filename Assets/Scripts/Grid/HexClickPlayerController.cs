@@ -5,75 +5,100 @@ using Cards;
 using Cards.CardEvents;
 using Entities;
 using StateManager;
-using TMPro;
-using Types.Statuses;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using Util;
 
-namespace Grid {
+namespace Grid
+{
+    /// <summary>
+    /// Turns the player's clicks and hovers on the board into actions: walking, aiming manual attacks, picking a
+    /// card's target, and playing a previewed attack card. Owns the tile highlights that go with them.
+    /// </summary>
     public class HexClickPlayerController : MonoBehaviour
     {
+        public static HexClickPlayerController instance;
+
         public bool isMoving = false;
         public bool isAttacking = false;
-
+        // Manual attacks waiting for the player to click a target, in order.
         public List<AttackCardEvent> ToAttack = new List<AttackCardEvent>();
+
+        private readonly TileHighlights _highlights = new TileHighlights();
+        // The card whose manual attacks are queued, and whether it has been paid for and started.
         private CardMonobehaviour _pendingCard;
         private bool _pendingCardHasStarted;
+        // A card waiting for the player to click one of its target tiles.
         private CardMonobehaviour _pendingTargetCard;
-        private TargetSelection _pendingTargetSelection = TargetSelection.Empty();
         private readonly HashSet<Vector2Int> _pendingTargetPositions = new HashSet<Vector2Int>();
-        private CardMonobehaviour _pendingNonManualAttackPreviewCard;
-        private readonly HashSet<Vector2Int> _pendingNonManualAttackPreviewPositions = new HashSet<Vector2Int>();
-        private readonly HashSet<int> _syncedMovableParticleObjects = new HashSet<int>();
+        // A non-manual attack card whose preview is showing: clicking one of its tiles plays it.
+        private CardMonobehaviour _pendingPreviewCard;
+        private readonly HashSet<Vector2Int> _pendingPreviewPositions = new HashSet<Vector2Int>();
         private int _lastHexClickFrame = -1;
+        private string _arrowId;
 
-        public void AddToAttack(IEnumerable<AbstractCardEvent> cardEvents)
+        public static void ResetStatics()
         {
-            foreach (AbstractCardEvent cardEvent in cardEvents)
-            {
-                ToAttack.Add((AttackCardEvent) cardEvent);
-            }
+            instance = null;
         }
 
+        public static void StaticHexClickCallback(Vector2Int hexPosition, GameObject go, PointerEventData.InputButton input)
+        {
+            if (input == PointerEventData.InputButton.Left)
+                instance.HexClickCallback(hexPosition);
+        }
+
+        public static void StaticHexHoverOnCallback(Vector2Int hexPosition, GameObject go)
+        {
+            instance.HexHoverOnCallback(hexPosition);
+        }
+
+        public static void StaticHexHoverOffCallback(Vector2Int hexPosition, GameObject go)
+        {
+            instance.HexHoverOffCallback(hexPosition);
+        }
+
+        private void Awake()
+        {
+            instance = this;
+        }
+
+        private void Update()
+        {
+            if (ToAttack.Count > 0 && !isAttacking)
+                AimNextAttack();
+
+            if (ToAttack.Count == 0)
+                isAttacking = false;
+        }
+
+        private void LateUpdate()
+        {
+            DeselectCardOnMissedClick();
+        }
+
+        #region Starting and clearing card interactions
+
+        /// <summary>Queues a card's manual attacks; the card is paid for and played on the first hit.</summary>
         public void BeginCardAttack(List<AttackCardEvent> cardEvents, CardMonobehaviour card)
         {
             ClearPendingAttacks();
-
-            if (SpriteArrowManager.Instance != null)
-                SpriteArrowManager.Instance.SetEnemyPreviewArrowsVisible(false);
+            SetEnemyPreviewArrowsVisible(false);
 
             ToAttack.AddRange(cardEvents);
             _pendingCard = card;
             _pendingCardHasStarted = false;
-            SetupAttack();
+            AimNextAttack();
         }
 
         // areaPositions: every tile in an area card's radius, highlighted along with the tiles it attacks.
-        public void PreviewAttackEvents(
-            IEnumerable<AttackCardEvent> cardEvents,
-            IEnumerable<Vector2Int> areaPositions = null)
+        public void PreviewAttackEvents(IEnumerable<AttackCardEvent> cardEvents, IEnumerable<Vector2Int> areaPositions = null)
         {
-            ClearToAttackEmitters();
-
-            if (GameStateManager.Instance == null || !GameStateManager.Instance.IsCurrent<PlayingState>())
+            ClearAttackGlow();
+            if (!TryGetPlayingState(out PlayingState state))
                 return;
 
-            PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
-
-            foreach (AttackCardEvent attackCardEvent in cardEvents)
-            {
-                if (!TryGetAttackPosition(attackCardEvent, playingState.player.positionRowCol, out Vector2Int attackPosition))
-                    continue;
-
-                ShowAttackPreview(attackPosition);
-            }
-
-            if (areaPositions == null)
-                return;
-
-            foreach (Vector2Int areaPosition in areaPositions)
-                ShowAttackPreview(areaPosition);
+            foreach (Vector2Int position in AttackedTiles(cardEvents, areaPositions, state))
+                _highlights.GlowAttackTile(position);
         }
 
         // areaPositions: clicking any tile in an area card's radius also plays it, though it isn't required.
@@ -82,159 +107,34 @@ namespace Grid {
             CardMonobehaviour card,
             IEnumerable<Vector2Int> areaPositions = null)
         {
-            _pendingNonManualAttackPreviewCard = card;
-            _pendingNonManualAttackPreviewPositions.Clear();
+            _pendingPreviewCard = card;
+            _pendingPreviewPositions.Clear();
 
-            if (GameStateManager.Instance == null || !GameStateManager.Instance.IsCurrent<PlayingState>())
-                return;
-
-            PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
-
-            foreach (AttackCardEvent attackCardEvent in cardEvents)
-            {
-                if (TryGetAttackPosition(attackCardEvent, playingState.player.positionRowCol, out Vector2Int attackPosition))
-                    _pendingNonManualAttackPreviewPositions.Add(attackPosition);
-            }
-
-            if (areaPositions == null)
-                return;
-
-            foreach (Vector2Int areaPosition in areaPositions)
-                _pendingNonManualAttackPreviewPositions.Add(areaPosition);
+            if (TryGetPlayingState(out PlayingState state))
+                _pendingPreviewPositions.UnionWith(AttackedTiles(cardEvents, areaPositions, state));
         }
 
         public void BeginCardTargeting(CardMonobehaviour card)
         {
             ClearPendingAttacks();
             ClearPendingCardTargeting(false);
-            ClearToAttackEmitters();
+            ClearAttackGlow();
 
             _pendingTargetCard = card;
-            RefreshPendingCardTargets();
-
-            if (SpriteArrowManager.Instance != null)
-                SpriteArrowManager.Instance.SetEnemyPreviewArrowsVisible(false);
-        }
-
-        private void RefreshPendingCardTargets()
-        {
             _pendingTargetPositions.Clear();
-            _pendingTargetSelection = TargetSelection.Empty();
-
-            if (_pendingTargetCard == null ||
-                GameStateManager.Instance == null ||
-                !GameStateManager.Instance.IsCurrent<PlayingState>())
+            if (card != null && TryGetPlayingState(out _))
             {
-                return;
-            }
-
-            PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
-            _pendingTargetSelection = _pendingTargetCard.ResolveAvailableTargets(false);
-
-            foreach (Vector2Int position in _pendingTargetSelection.TargetPositions)
-            {
-                _pendingTargetPositions.Add(position);
-                ShowAttackPreview(position);
-            }
-        }
-        
-        
-        public static void StaticHexClickCallback(Vector2Int hexPosition, GameObject go, PointerEventData.InputButton input)
-        {
-            if (input != PointerEventData.InputButton.Left)
-            {
-                return;
-            }
-            HexClickPlayerController.instance.HexClickCallback(hexPosition);
-        }
-
-        public static void StaticHexHoverOnCallback(Vector2Int hexPosition, GameObject go)
-        {
-            HexClickPlayerController.instance.HexHoverOnCallback(hexPosition);
-        }
-        public static void StaticHexHoverOffCallback(Vector2Int hexPosition, GameObject go)
-        {
-            HexClickPlayerController.instance.HexHoverOffCallback(hexPosition);
-        }
-        
-        public static HexClickPlayerController instance;
-
-        public static void ResetStatics()
-        {
-            instance = null;
-        }
-
-        public void Awake ()
-        {
-            instance = this;
-        }
-
-        public void Update()
-        {
-            if (ToAttack.Count > 0 && !isAttacking)
-            {
-                SetupAttack();
-            }
-
-            if (ToAttack.Count == 0)
-            {
-                isAttacking = false;
-            }
-        }
-
-        private void LateUpdate()
-        {
-            HandleSelectedCardMissClick();
-        }
-
-        public void SetupAttack()
-        {
-            if (ToAttack.Count == 0)
-            {
-                isAttacking = false;
-                return;
-            }
-
-            PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
-            
-            Dictionary<Vector2Int, int> noBlockerMapFromPlayer = HexGridManager.Instance.CalculateDistanceMap(playingState.player.positionRowCol, new List<Vector2Int>());
-
-            int numEntitiesToHit = 0;
-            
-            foreach (AbstractEntity entity in playingState.GetEntities())
-            {
-                if (!playingState.IsPlayerAttackTarget(entity))
-                    continue;
-
-                if (!noBlockerMapFromPlayer.TryGetValue(entity.positionRowCol, out int distanceFromPlayer) ||
-                    distanceFromPlayer > ToAttack[0].distance ||
-                    distanceFromPlayer == -1)
+                foreach (Vector2Int position in card.ResolveAvailableTargets(false).TargetPositions)
                 {
-                    continue;
+                    _pendingTargetPositions.Add(position);
+                    _highlights.GlowAttackTile(position);
                 }
-
-                EaseColor tileColor = HexGridManager.Instance.GetWorldHexObject(entity.positionRowCol)
-                    .GetComponent<GOList>().GetValue("RedGlow").GetComponent<EaseColor>();
-                Debug.Log("Settin red glow to 60 percent opacity");
-                Debug.Log(tileColor);
-                tileColor.SendToColor(new Color(tileColor.targetColor.r, tileColor.targetColor.g, tileColor.targetColor.b, 0.6f));
-                numEntitiesToHit += 1;
             }
 
-            if (numEntitiesToHit == 0)
-            {
-                if (_pendingCard != null)
-                    ClearPendingAttacks();
-                else
-                    ResolveCurrentAttack();
-
-                isAttacking = false;
-                return;
-            }
-
-            isAttacking = true;
+            SetEnemyPreviewArrowsVisible(false);
         }
 
+        /// <summary>Drops every queued attack, target pick and preview, cancelling a card that hasn't started.</summary>
         public void ClearPendingAttacks()
         {
             ClearPendingCardTargeting();
@@ -248,11 +148,10 @@ namespace Grid {
                     _pendingCard.CancelManualAttackTargeting();
             }
 
-            ClearToAttackEmitters();
+            ClearAttackGlow();
             if (SpriteArrowManager.Instance != null)
-                SpriteArrowManager.Instance.DestroyArrow(arrowUUID);
-            if (SpriteArrowManager.Instance != null)
-                SpriteArrowManager.Instance.SetEnemyPreviewArrowsVisible(true);
+                SpriteArrowManager.Instance.DestroyArrow(_arrowId);
+            SetEnemyPreviewArrowsVisible(true);
             ToAttack.Clear();
             _pendingCard = null;
             _pendingCardHasStarted = false;
@@ -269,439 +168,172 @@ namespace Grid {
             }
 
             _pendingTargetCard = null;
-            _pendingTargetSelection = TargetSelection.Empty();
             _pendingTargetPositions.Clear();
-
-            if (SpriteArrowManager.Instance != null)
-                SpriteArrowManager.Instance.SetEnemyPreviewArrowsVisible(true);
+            SetEnemyPreviewArrowsVisible(true);
         }
 
         public void ClearPendingNonManualAttackPreview()
         {
-            _pendingNonManualAttackPreviewCard = null;
-            _pendingNonManualAttackPreviewPositions.Clear();
+            _pendingPreviewCard = null;
+            _pendingPreviewPositions.Clear();
         }
 
-        private void ResolveCurrentAttack()
-        {
-            if (ToAttack.Count == 0)
-                return;
+        #endregion
 
-            ToAttack.RemoveAt(0);
+        #region Tile highlights
+
+        public void ClearAttackGlow()
+        {
+            _highlights.ClearAttackGlow();
         }
 
-        private void FinishPendingCardAttack()
+        public void UpdateMovableParticles(PlayingState state)
         {
-            if (_pendingCard != null)
-                _pendingCard.FinishManualAttackResolution();
-
-            if (SpriteArrowManager.Instance != null)
-                SpriteArrowManager.Instance.SetEnemyPreviewArrowsVisible(true);
-
-            _pendingCard = null;
-            _pendingCardHasStarted = false;
-            isAttacking = false;
-        }
-
-        public void ClearToAttackEmitters()
-        {
-            if (GameStateManager.Instance == null || !GameStateManager.Instance.IsCurrent<PlayingState>())
-                return;
-
-            foreach (Vector2Int position in HexGridManager.Instance.BoardDictionary.Keys)
-            {
-                EaseColor tileColor = HexGridManager.Instance.GetWorldHexObject(position)
-                    .GetComponent<GOList>()
-                    .GetValue("RedGlow")
-                    .GetComponent<EaseColor>();
-                tileColor.targetColor = new Color(tileColor.targetColor.r, tileColor.targetColor.g, tileColor.targetColor.b, 0.0f);
-            }
-        }
-
-        private bool TryGetAttackPosition(AttackCardEvent attackCardEvent, Vector2Int origin, out Vector2Int attackPosition)
-        {
-            if (!attackCardEvent.usePosition && string.IsNullOrEmpty(attackCardEvent.direction) && attackCardEvent.distance > 0)
-            {
-                attackPosition = Vector2Int.zero;
-                return false;
-            }
-
-            attackPosition = attackCardEvent.usePosition
-                ? attackCardEvent.position
-                : HexGridManager.MoveHex(origin, attackCardEvent.direction, attackCardEvent.distance);
-
-            return HexGridManager.Instance.BoardDictionary.ContainsKey(attackPosition);
-        }
-
-        private void ShowAttackPreview(Vector2Int attackPosition)
-        {
-            EaseColor tileColor = HexGridManager.Instance.GetWorldHexObject(attackPosition)
-                .GetComponent<GOList>()
-                .GetValue("RedGlow")
-                .GetComponent<EaseColor>();
-            tileColor.SendToColor(new Color(tileColor.targetColor.r, tileColor.targetColor.g, tileColor.targetColor.b, 0.6f));
-        }
-
-        public void UpdateMovableParticles(PlayingState playingState)
-        {
-
-            if (!GameStateManager.Instance.IsCurrent<PlayingState>())
-                return;
-            
-            Dictionary<Vector2Int, int> currentMap =
-                CalculateDistanceMap(playingState.player.positionRowCol, playingState);
-            
-            foreach (var key in currentMap.Keys)
-            {
-                if (!playingState.PlayerRestrictions.MovementBlocked &&
-                    playingState.CanPlayerMove &&
-                    currentMap[key] <= RunInfo.Instance.CurrentSteps &&
-                    currentMap[key] > 0 &&
-                    playingState.CurrentTurn.entityType == EntityType.Player)
-                {
-                    GOList list = HexGridManager.Instance.GetWorldHexObject(key)
-                        .GetComponent<GOList>();
-                    SetMovableParticlesActive(list, true);
-                }
-                else
-                {
-                    GOList list = HexGridManager.Instance.GetWorldHexObject(key)
-                        .GetComponent<GOList>();
-                    SetMovableParticlesActive(list, false);
-                }
-            }
+            _highlights.ShowMovableTiles(state);
         }
 
         public void ClearMovableParticles()
         {
-            if (HexGridManager.Instance == null)
-                return;
-
-            ClearStepsHere();
-
-            foreach (Vector2Int position in HexGridManager.Instance.BoardDictionary.Keys)
-            {
-                if (!HexGridManager.Instance._hexObjects.TryGetValue(position, out GameObject hex) || hex == null)
-                    continue;
-
-                GOList list = hex.GetComponent<GOList>();
-                if (list == null || !list.HasValue("Particles"))
-                    continue;
-
-                SetMovableParticlesActive(list, false);
-            }
+            _highlights.HideMovableTiles();
         }
 
-        private void SetMovableParticlesActive(GOList list, bool active)
+        #endregion
+
+        #region Hover
+
+        private void HexHoverOnCallback(Vector2Int hexPosition)
         {
-            if (list == null || !list.HasValue("Particles"))
+            _highlights.HideStepsHere();
+
+            if (!TryGetPlayingState(out PlayingState state))
                 return;
 
-            GameObject particles = list.GetValue("Particles");
-            if (particles == null)
-                return;
-
-            int particlesId = particles.GetInstanceID();
-            if (!active)
-            {
-                _syncedMovableParticleObjects.Remove(particlesId);
-                particles.SetActive(false);
-                return;
-            }
-
-            particles.SetActive(true);
-
-            if (_syncedMovableParticleObjects.Add(particlesId))
-            {
-                SyncParticlesToGlobalTime(particles);
-            }
-        }
-
-        private void SyncParticlesToGlobalTime(GameObject particles)
-        {
-            foreach (ParticleSystem particleSystem in particles.GetComponentsInChildren<ParticleSystem>(true))
-            {
-                ParticleSystem.MainModule main = particleSystem.main;
-                float duration = Mathf.Max(main.duration, 0.01f);
-                float time = Mathf.Repeat(Time.time, duration);
-
-                particleSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                particleSystem.useAutoRandomSeed = false;
-                particleSystem.randomSeed = 1;
-                particleSystem.Simulate(time, true, true, true);
-                particleSystem.Play(true);
-            }
-        }
-
-        private string arrowUUID;
-        
-        public void HexHoverOnCallback(Vector2Int hexPosition)
-        {
-            ClearStepsHere();
-
-            if (!GameStateManager.Instance.IsCurrent<PlayingState>())
-                return;
-
-            PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
-            ShowStepsHere(hexPosition, playingState);
+            _highlights.ShowStepsHere(hexPosition, state);
 
             if (_pendingTargetCard != null && _pendingTargetPositions.Contains(hexPosition))
             {
-                PlayingState targetPreviewState = GameStateManager.Instance.GetCurrent<PlayingState>();
-                if (CardTargetResolver.TryResolveSelectionForClick(
-                        _pendingTargetCard,
-                        _pendingTargetCard.Card,
-                        targetPreviewState.player,
-                        targetPreviewState,
-                        hexPosition,
-                        out TargetSelection selection))
-                {
-                    _pendingTargetCard.SetHoveredTargetPreview(selection);
-
-                    int amount = _pendingTargetCard
-                        .BuildPreviewEventsForSelection(selection)
-                        .OfType<AttackCardEvent>()
-                        .Sum(attack => attack.amount);
-
-                    arrowUUID = SpriteArrowManager.Instance.CreateArrow(
-                        targetPreviewState.player.ArrowOrigin(targetPreviewState.player.positionRowCol),
-                        SpriteArrowManager.TileCenter(hexPosition),
-                        SpriteArrowManager.ArrowKind.Attack,
-                        "AttackIcon",
-                        amount);
-                }
-
+                PreviewCardTarget(hexPosition, state);
                 return;
             }
 
             if (!isAttacking)
                 return;
-        
-            Dictionary<Vector2Int, int> distanceMap = HexGridManager.Instance.CalculateDistanceMap(playingState.player.positionRowCol, new List<Vector2Int>());
 
+            bool hoveringTarget = state.GetEntities()
+                .Any(entity => entity.positionRowCol == hexPosition && state.IsPlayerAttackTarget(entity));
+            if (!hoveringTarget || !IsInAttackRange(hexPosition, AttackReach(state)))
+                return;
 
-            bool isHoveringEntity = false;
-            foreach (AbstractEntity entity in playingState.GetEntities())
-            {
-                if (entity.positionRowCol == hexPosition && playingState.IsPlayerAttackTarget(entity))
-                {
-                    isHoveringEntity = true;
-                }
-            }
-
-            if (distanceMap.TryGetValue(hexPosition, out int distanceFromPlayer) &&
-                distanceFromPlayer >= 0 &&
-                distanceFromPlayer <= ToAttack[0].distance &&
-                isHoveringEntity)
-            {
-                AttackCardEvent previewAttack = GetIncomingModifiedAttack(
-                    ToAttack[0],
-                    playingState,
-                    hexPosition,
-                    true);
-
-                arrowUUID = SpriteArrowManager.Instance.CreateArrow(
-                    playingState.player.ArrowOrigin(playingState.player.positionRowCol),
-                    SpriteArrowManager.TileCenter(hexPosition),
-                    SpriteArrowManager.ArrowKind.Attack,
-                    "AttackIcon",
-                    previewAttack.amount);
-            }
+            AttackCardEvent preview = ManualAttack.WithIncomingModifiers(ToAttack[0], state, hexPosition, true);
+            ShowAttackArrow(state, hexPosition, preview.amount);
         }
-        public void HexHoverOffCallback(Vector2Int hexPosition)
+
+        private void HexHoverOffCallback(Vector2Int hexPosition)
         {
-            ClearStepsHere();
+            _highlights.HideStepsHere();
             if (_pendingTargetCard != null)
                 _pendingTargetCard.ClearHoveredTargetPreview();
-            SpriteArrowManager.Instance.DestroyArrow(arrowUUID);
+            SpriteArrowManager.Instance.DestroyArrow(_arrowId);
         }
 
-        private void ShowStepsHere(Vector2Int hexPosition, PlayingState playingState)
+        private void PreviewCardTarget(Vector2Int hexPosition, PlayingState state)
         {
-            if (playingState == null ||
-                !playingState.CanPlayerMove ||
-                playingState.PlayerRestrictions.MovementBlocked)
+            if (!CardTargetResolver.TryResolveSelectionForClick(
+                    _pendingTargetCard,
+                    _pendingTargetCard.Card,
+                    state.player,
+                    state,
+                    hexPosition,
+                    out TargetSelection selection))
             {
                 return;
             }
 
-            Dictionary<Vector2Int, int> distanceMap = CalculateDistanceMap(
-                playingState.player.positionRowCol,
-                playingState);
+            _pendingTargetCard.SetHoveredTargetPreview(selection);
 
-            if (!distanceMap.TryGetValue(hexPosition, out int steps) || steps <= 0)
-                return;
-
-            GameObject stepsHere = GetStepsHereObject(hexPosition);
-            if (stepsHere == null)
-                return;
-
-            TMP_Text text = stepsHere.GetComponent<TMP_Text>() ??
-                            stepsHere.GetComponentInChildren<TMP_Text>(true);
-            if (text != null)
-                text.text = $"<sprite name=\"footsteps\">{steps}";
-
-            stepsHere.SetActive(true);
+            int amount = _pendingTargetCard
+                .BuildPreviewEventsForSelection(selection)
+                .OfType<AttackCardEvent>()
+                .Sum(attack => attack.amount);
+            ShowAttackArrow(state, hexPosition, amount);
         }
 
-        private void ClearStepsHere()
+        private void ShowAttackArrow(PlayingState state, Vector2Int target, int amount)
         {
-            if (HexGridManager.Instance == null)
-                return;
-
-            foreach (Vector2Int position in HexGridManager.Instance.BoardDictionary.Keys)
-            {
-                GameObject stepsHere = GetStepsHereObject(position);
-                if (stepsHere != null)
-                    stepsHere.SetActive(false);
-            }
+            _arrowId = SpriteArrowManager.Instance.CreateArrow(
+                state.player.ArrowOrigin(state.player.positionRowCol),
+                SpriteArrowManager.TileCenter(target),
+                SpriteArrowManager.ArrowKind.Attack,
+                "AttackIcon",
+                amount);
         }
 
-        private GameObject GetStepsHereObject(Vector2Int position)
-        {
-            if (HexGridManager.Instance == null ||
-                !HexGridManager.Instance._hexObjects.TryGetValue(position, out GameObject hex) ||
-                hex == null)
-            {
-                return null;
-            }
+        #endregion
 
-            GOList list = hex.GetComponent<GOList>();
-            if (list != null && list.TryGetValue("StepsHere", out GameObject registeredStepsHere))
-                return registeredStepsHere;
+        #region Click
 
-            Transform stepsHere = hex.GetComponentsInChildren<Transform>(true)
-                .FirstOrDefault(child => child.name == "StepsHere");
-            return stepsHere != null ? stepsHere.gameObject : null;
-        }
-
-        public void HexClickCallback(Vector2Int hexPosition)
+        private void HexClickCallback(Vector2Int hexPosition)
         {
             _lastHexClickFrame = Time.frameCount;
-            PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
-            
-            if (playingState.CurrentTurn.entityType != EntityType.Player)
+            PlayingState state = GameStateManager.Instance.GetCurrent<PlayingState>();
+
+            if (state.CurrentTurn.entityType != EntityType.Player || (!state.AllowUserInput && !isAttacking))
                 return;
 
-            if (!playingState.AllowUserInput && !isAttacking)
-                return;
-            
-            Dictionary<Vector2Int, int> distanceMap = CalculateDistanceMap(hexPosition, playingState);
-            Dictionary<Vector2Int, int> noBlockerMapFromPlayer = HexGridManager.Instance.CalculateDistanceMap(playingState.player.positionRowCol, new List<Vector2Int>());
-            
-            List<AbstractEntity> entitiesOnHex = new List<AbstractEntity>();
-            playingState.EntitiesOnHex(hexPosition, out entitiesOnHex);
-
-            if (TryPlayPendingNonManualAttackPreview(hexPosition, playingState))
+            if (TryPlayPendingPreviewCard(hexPosition, state) || TryPlayPendingCardTarget(hexPosition, state))
                 return;
 
-            if (TryPlayPendingCardTarget(hexPosition, playingState))
-                return;
-            
-            // If player is attacking, and the target is within the distance in the event
-            // and the tile has an entity and that entity is not the player
             if (isAttacking)
             {
-                bool validAttackTarget =
-                    ToAttack.Count > 0 &&
-                    noBlockerMapFromPlayer.TryGetValue(hexPosition, out int distanceFromPlayer) &&
-                    distanceFromPlayer >= 0 &&
-                    distanceFromPlayer <= ToAttack[0].distance &&
-                    entitiesOnHex.Count > 0 &&
-                    entitiesOnHex.Exists(playingState.IsPlayerAttackTarget);
-
-                if (!validAttackTarget)
-                    return;
-
-                if (_pendingCard != null && !_pendingCardHasStarted)
-                {
-                    if (!_pendingCard.TryStartManualAttackPlay(out List<AttackCardEvent> attackCardEvents))
-                    {
-                        ClearPendingAttacks();
-                        return;
-                    }
-
-                    ToAttack.Clear();
-                    ToAttack.AddRange(attackCardEvents);
-                    _pendingCardHasStarted = true;
-
-                    if (ToAttack.Count == 0)
-                    {
-                        ClearToAttackEmitters();
-                        FinishPendingCardAttack();
-                        playingState.CaptureFinish();
-                        return;
-                    }
-                }
-
-                AttackCardEvent queuedAttack = ToAttack[0];
-                AbstractEntity targetEntity = entitiesOnHex.Find(playingState.IsPlayerAttackTarget);
-                ResolveManualAttackAgainstTarget(queuedAttack, targetEntity, playingState);
-                
-                // Reset situation
-                SpriteArrowManager.Instance.DestroyArrow(arrowUUID);
-                ResolveCurrentAttack();
-                ClearToAttackEmitters();
-
-                while (TryResolveNextInheritedManualAttack(queuedAttack, targetEntity, playingState))
-                {
-                    queuedAttack = ToAttack[0];
-                    ResolveCurrentAttack();
-                }
-
-                if (ToAttack.Count > 0)
-                {
-                    SetupAttack();
-                }
-                else
-                {
-                    FinishPendingCardAttack();
-                }
-
-                playingState.CaptureFinish();
+                AttackHex(hexPosition, state);
                 return;
             }
-            
-            // If player exists, and has enough steps, and is not already moving
-            if (!playingState.PlayerRestrictions.MovementBlocked &&
-                playingState.CanPlayerMove &&
-                distanceMap.ContainsKey(playingState.player.positionRowCol) &&
-                distanceMap[playingState.player.positionRowCol] <= RunInfo.Instance.CurrentSteps && !isMoving)
-            {
-                StartCoroutine(MovePlayer(distanceMap, playingState, hexPosition));
-            }
-            
-            playingState.CaptureFinish();
+
+            TryWalkTo(hexPosition, state);
+            state.CaptureFinish();
         }
 
-        private bool TryPlayPendingCardTarget(Vector2Int hexPosition, PlayingState playingState)
+        private bool TryPlayPendingPreviewCard(Vector2Int hexPosition, PlayingState state)
+        {
+            if (_pendingPreviewCard == null || !_pendingPreviewPositions.Contains(hexPosition))
+                return false;
+
+            CardMonobehaviour card = _pendingPreviewCard;
+            ClearPendingNonManualAttackPreview();
+
+            bool played = card != null && card.TryPlayNonManualAttackPreview();
+            ClearAttackGlow();
+            if (played)
+            {
+                UpdateMovableParticles(state);
+                state.CaptureFinish();
+            }
+
+            return true;
+        }
+
+        // While a card waits for a target, clicks anywhere else on the board do nothing.
+        private bool TryPlayPendingCardTarget(Vector2Int hexPosition, PlayingState state)
         {
             if (_pendingTargetCard == null)
                 return false;
 
-            if (!_pendingTargetPositions.Contains(hexPosition))
-                return true;
+            if (_pendingTargetPositions.Contains(hexPosition))
+                TryPlayCardAtTarget(_pendingTargetCard, hexPosition, state);
 
-            TryPlayCardAtTarget(_pendingTargetCard, hexPosition, playingState);
             return true;
         }
 
         public bool TryPlayDraggedCardAtScreenPosition(CardMonobehaviour card, Vector2 screenPosition)
         {
             if (card == null || card != _pendingTargetCard || EventSystem.current == null ||
-                GameStateManager.Instance == null || !GameStateManager.Instance.IsCurrent<PlayingState>())
+                !TryGetPlayingState(out PlayingState state) ||
+                state.player == null || !state.CanPlayerPlayCards)
             {
                 return false;
             }
 
-            PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
-            if (playingState.player == null || !playingState.CanPlayerPlayCards)
-                return false;
-
-            PointerEventData pointerData = new PointerEventData(EventSystem.current)
-            {
-                position = screenPosition
-            };
+            PointerEventData pointerData = new PointerEventData(EventSystem.current) { position = screenPosition };
             List<RaycastResult> results = new List<RaycastResult>();
             EventSystem.current.RaycastAll(pointerData, results);
 
@@ -716,19 +348,19 @@ namespace Grid {
 
                 // Match clicking the topmost hit; other UI must continue to block the board.
                 HexClickForwarder hex = hitObject.GetComponentInParent<HexClickForwarder>();
-                return hex != null && TryPlayCardAtTarget(card, hex.GridPos, playingState);
+                return hex != null && TryPlayCardAtTarget(card, hex.GridPos, state);
             }
 
             return false;
         }
 
-        private bool TryPlayCardAtTarget(CardMonobehaviour card, Vector2Int hexPosition, PlayingState playingState)
+        private bool TryPlayCardAtTarget(CardMonobehaviour card, Vector2Int hexPosition, PlayingState state)
         {
             if (!CardTargetResolver.TryResolveSelectionForClick(
                     card,
                     card.Card,
-                    playingState.player,
-                    playingState,
+                    state.player,
+                    state,
                     hexPosition,
                     out TargetSelection selection))
             {
@@ -736,260 +368,262 @@ namespace Grid {
             }
 
             ClearPendingCardTargeting(false);
-            ClearToAttackEmitters();
+            ClearAttackGlow();
 
             if (!card.TryPlayWithTargets(selection))
             {
-                ClearToAttackEmitters();
+                ClearAttackGlow();
                 return false;
             }
 
-            SpriteArrowManager.Instance.DestroyArrow(arrowUUID);
-            UpdateMovableParticles(playingState);
-            playingState.CaptureFinish();
+            SpriteArrowManager.Instance.DestroyArrow(_arrowId);
+            UpdateMovableParticles(state);
+            state.CaptureFinish();
             return true;
         }
 
-        private void HandleSelectedCardMissClick()
+        // Clicking off the board and off any UI puts a selected hand card back.
+        private void DeselectCardOnMissedClick()
         {
-            if (!Input.GetMouseButtonDown(0))
+            if (!Input.GetMouseButtonDown(0) ||
+                _lastHexClickFrame == Time.frameCount ||
+                !TryGetPlayingState(out _) ||
+                Deck.Instance == null ||
+                !Deck.Instance.Hand.Any(card => card != null && card.used && !card.played) ||
+                (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()))
+            {
                 return;
-
-            if (_lastHexClickFrame == Time.frameCount)
-                return;
-
-            if (GameStateManager.Instance == null || !GameStateManager.Instance.IsCurrent<PlayingState>())
-                return;
-
-            if (!HasSelectedHandCard())
-                return;
-
-            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
-                return;
+            }
 
             Deck.Instance.SetHandToUnused();
         }
 
-        private bool HasSelectedHandCard()
-        {
-            if (Deck.Instance == null)
-                return false;
+        #endregion
 
-            foreach (CardMonobehaviour card in Deck.Instance.Hand)
+        #region Manual attacks
+
+        // Glows every target the next queued attack can reach. With none in reach the attack is dropped, or the
+        // whole card cancelled if it hasn't started yet.
+        private void AimNextAttack()
+        {
+            if (ToAttack.Count == 0)
             {
-                if (card != null && card.used && !card.played)
-                    return true;
+                isAttacking = false;
+                return;
             }
 
-            return false;
+            PlayingState state = GameStateManager.Instance.GetCurrent<PlayingState>();
+            Dictionary<Vector2Int, int> reach = AttackReach(state);
+
+            int targetsInReach = 0;
+            foreach (AbstractEntity entity in state.GetEntities())
+            {
+                if (!state.IsPlayerAttackTarget(entity) || !IsInAttackRange(entity.positionRowCol, reach))
+                    continue;
+
+                _highlights.GlowAttackTile(entity.positionRowCol);
+                targetsInReach++;
+            }
+
+            if (targetsInReach > 0)
+            {
+                isAttacking = true;
+                return;
+            }
+
+            if (_pendingCard != null)
+                ClearPendingAttacks();
+            else
+                DropNextAttack();
+
+            isAttacking = false;
         }
 
-        private bool TryResolveNextInheritedManualAttack(
-            AttackCardEvent previousAttack,
-            AbstractEntity target,
-            PlayingState playingState)
+        private void AttackHex(Vector2Int hexPosition, PlayingState state)
         {
-            if (ToAttack.Count == 0 || !ShouldInheritManualAttackTarget(previousAttack, ToAttack[0]))
-                return false;
-
-            ResolveManualAttackAgainstTarget(ToAttack[0], target, playingState);
-            return true;
-        }
-
-        private bool ShouldInheritManualAttackTarget(AttackCardEvent previousAttack, AttackCardEvent nextAttack)
-        {
-            if (previousAttack == null || nextAttack == null)
-                return false;
-
-            if (ReferenceEquals(previousAttack, nextAttack))
-                return true;
-
-            return previousAttack.PreviewSourceActionIndex >= 0 &&
-                   previousAttack.PreviewSourceActionIndex == nextAttack.PreviewSourceActionIndex;
-        }
-
-        private void ResolveManualAttackAgainstTarget(
-            AttackCardEvent queuedAttack,
-            AbstractEntity target,
-            PlayingState playingState)
-        {
-            if (queuedAttack == null || target == null || target.Health <= 0)
+            state.EntitiesOnHex(hexPosition, out List<AbstractEntity> entitiesOnHex);
+            AbstractEntity target = entitiesOnHex.Find(state.IsPlayerAttackTarget);
+            if (target == null || !IsInAttackRange(hexPosition, AttackReach(state)))
                 return;
 
-            Vector2Int targetPosition = target.positionRowCol;
-            AttackCardEvent attack = GetIncomingModifiedAttack(
-                queuedAttack,
-                playingState,
-                targetPosition,
-                false);
-
-            CardEventResult result = playingState.DamageEntities(
-                targetPosition, attack.amount, attack.status, attack, playingState.player);
-            _pendingCard?.ActivateManualAttackFollowUps(queuedAttack, target, result);
-
-            // This path resolves outside ActivateResolved, so report the attack as a finished play.
-            CardEventContext manualAttackContext = new CardEventContext();
-            manualAttackContext.Record(result);
-            CardEventPipeline.NotifyCardResolved(manualAttackContext);
-
-            AttackCardEvent.PlayAttackHitFx(playingState, targetPosition, attack.hitFxKey);
-            RangedStatus.ConsumeAfterAttack(playingState.player);
-
-            ApplyAttackNudge(playingState.player.transform, target.transform.position);
-        }
-
-        private AttackCardEvent GetIncomingModifiedAttack(
-            AttackCardEvent attack,
-            PlayingState playingState,
-            Vector2Int targetPosition,
-            bool previewMode)
-        {
-            AttackCardEvent attackToModify = previewMode ? attack.Copy() : attack;
-            List<AbstractCardEvent> modifiedEvents = CardEventPipeline.ApplyIncomingTileModifiersForTarget(
-                new List<AbstractCardEvent> { attackToModify },
-                playingState.player,
-                targetPosition,
-                previewMode);
-            modifiedEvents = CardEventPipeline.ApplyIncomingStatusModifiersForTarget(
-                modifiedEvents,
-                targetPosition,
-                previewMode);
-
-            foreach (AbstractCardEvent cardEvent in modifiedEvents)
+            // The card is paid for and played on the first click that hits something.
+            if (_pendingCard != null && !_pendingCardHasStarted)
             {
-                if (cardEvent is AttackCardEvent modifiedAttack)
-                    return modifiedAttack;
-            }
-
-            return attackToModify;
-        }
-
-        private bool TryPlayPendingNonManualAttackPreview(Vector2Int hexPosition, PlayingState playingState)
-        {
-            if (_pendingNonManualAttackPreviewCard == null)
-                return false;
-
-            if (!_pendingNonManualAttackPreviewPositions.Contains(hexPosition))
-                return false;
-
-            CardMonobehaviour card = _pendingNonManualAttackPreviewCard;
-            ClearPendingNonManualAttackPreview();
-
-            if (card == null)
-            {
-                ClearToAttackEmitters();
-                return true;
-            }
-
-            if (!card.TryPlayNonManualAttackPreview())
-            {
-                ClearToAttackEmitters();
-                return true;
-            }
-
-            ClearToAttackEmitters();
-            UpdateMovableParticles(playingState);
-            playingState.CaptureFinish();
-            return true;
-        }
-
-        public Dictionary<Vector2Int, int> CalculateDistanceMap(Vector2Int hexPosition, PlayingState playingState)
-        {
-            List<Vector2Int> blockers = new List<Vector2Int>();
-            
-            foreach (AbstractEntity abstractEntity in playingState.GetEntities())
-            {
-                if (abstractEntity.entityType == EntityType.Player)
-                    continue;
-                
-                blockers.Add(abstractEntity.positionRowCol);
-            }
-            
-            Dictionary<Vector2Int, int> distanceMap = HexGridManager.Instance.CalculateDistanceMap(
-                hexPosition,
-                blockers,
-                includeElevationCosts: true);
-            
-            foreach (Vector2Int pos in distanceMap.Keys)
-            {
-                HexGridManager.Instance.GetWorldHexObject(pos).transform.GetChild(5).GetComponent<TextMeshPro>().SetText("" + distanceMap[pos]);
-            }
-            
-            return distanceMap;
-        }
-
-        private void ApplyAttackNudge(Transform attacker, Vector3 targetWorldPosition)
-        {
-            Vector3 worldOffset = (targetWorldPosition - attacker.position).normalized * 0.5f;
-            attacker.localPosition += attacker.parent != null
-                ? attacker.parent.InverseTransformVector(worldOffset)
-                : worldOffset;
-        }
-
-        IEnumerator MovePlayer(Dictionary<Vector2Int, int> distanceMap, PlayingState playingState, Vector2Int targetPosition)
-        {
-            playingState.AllowUserInput = false;
-            isMoving = true;
-            Dictionary<Vector2Int, int> currentMap = CalculateDistanceMap(targetPosition, playingState);
-
-            // While we are walking to point
-            while (currentMap[playingState.player.positionRowCol] != 0)
-            {
-                List<Vector2Int> positions =  HexGridManager.AdjacentHexes(playingState.player.positionRowCol);
-
-                if (RunInfo.Instance.CurrentSteps == 0)
+                if (!_pendingCard.TryStartManualAttackPlay(out List<AttackCardEvent> attackCardEvents))
                 {
-                    break;
+                    ClearPendingAttacks();
+                    return;
                 }
-                
-                bool moved = false;
-                bool tileMovedPlayer = false;
-                foreach (Vector2Int pos in positions)
+
+                ToAttack.Clear();
+                ToAttack.AddRange(attackCardEvents);
+                _pendingCardHasStarted = true;
+
+                if (ToAttack.Count == 0)
                 {
-                    Vector2Int currentPosition = playingState.player.positionRowCol;
-                    int movementCost = HexGridManager.Instance.GetMovementCost(currentPosition, pos);
+                    ClearAttackGlow();
+                    FinishPendingCardAttack();
+                    state.CaptureFinish();
+                    return;
+                }
+            }
 
-                    if (currentMap.ContainsKey(pos) &&
-                        currentMap.TryGetValue(currentPosition, out int currentDistance) &&
-                        currentMap[pos] + movementCost == currentDistance &&
-                        RunInfo.Instance.CurrentSteps >= movementCost)
+            AttackCardEvent attack = ToAttack[0];
+            ManualAttack.Resolve(attack, target, state, _pendingCard);
+
+            SpriteArrowManager.Instance.DestroyArrow(_arrowId);
+            DropNextAttack();
+            ClearAttackGlow();
+
+            // Following attacks from the same card action hit the same target without another click.
+            while (ToAttack.Count > 0 && ManualAttack.SharesTarget(attack, ToAttack[0]))
+            {
+                attack = ToAttack[0];
+                ManualAttack.Resolve(attack, target, state, _pendingCard);
+                DropNextAttack();
+            }
+
+            if (ToAttack.Count > 0)
+                AimNextAttack();
+            else
+                FinishPendingCardAttack();
+
+            state.CaptureFinish();
+        }
+
+        private void DropNextAttack()
+        {
+            if (ToAttack.Count > 0)
+                ToAttack.RemoveAt(0);
+        }
+
+        private void FinishPendingCardAttack()
+        {
+            if (_pendingCard != null)
+                _pendingCard.FinishManualAttackResolution();
+
+            SetEnemyPreviewArrowsVisible(true);
+            _pendingCard = null;
+            _pendingCardHasStarted = false;
+            isAttacking = false;
+        }
+
+        // Steps from the player ignoring everyone in the way: a manual attack reaches over them.
+        private static Dictionary<Vector2Int, int> AttackReach(PlayingState state)
+        {
+            return HexGridManager.Instance.CalculateDistanceMap(state.player.positionRowCol, new List<Vector2Int>());
+        }
+
+        private bool IsInAttackRange(Vector2Int position, Dictionary<Vector2Int, int> reach)
+        {
+            return ToAttack.Count > 0 &&
+                   reach.TryGetValue(position, out int distance) &&
+                   distance >= 0 &&
+                   distance <= ToAttack[0].distance;
+        }
+
+        // The tiles some attacks from the player land on, plus an area card's whole radius.
+        private static IEnumerable<Vector2Int> AttackedTiles(
+            IEnumerable<AttackCardEvent> attacks,
+            IEnumerable<Vector2Int> areaPositions,
+            PlayingState state)
+        {
+            foreach (AttackCardEvent attack in attacks)
+            {
+                if (ManualAttack.TryGetTargetTile(attack, state.player.positionRowCol, out Vector2Int position))
+                    yield return position;
+            }
+
+            if (areaPositions == null)
+                yield break;
+
+            foreach (Vector2Int position in areaPositions)
+                yield return position;
+        }
+
+        #endregion
+
+        #region Walking
+
+        private void TryWalkTo(Vector2Int hexPosition, PlayingState state)
+        {
+            if (isMoving || state.PlayerRestrictions.MovementBlocked || !state.CanPlayerMove)
+                return;
+
+            if (state.PlayerWalkDistances(hexPosition).TryGetValue(state.player.positionRowCol, out int steps) &&
+                steps <= RunInfo.Instance.CurrentSteps)
+            {
+                StartCoroutine(WalkPlayer(state, hexPosition));
+            }
+        }
+
+        // Walks the player one tile at a time down the distances to the target, until it gets there, runs out of
+        // steps, can't move, or a tile moves it somewhere else.
+        private IEnumerator WalkPlayer(PlayingState state, Vector2Int target)
+        {
+            state.AllowUserInput = false;
+            isMoving = true;
+            Dictionary<Vector2Int, int> distances = state.PlayerWalkDistances(target);
+
+            while (distances.TryGetValue(state.player.positionRowCol, out int distanceLeft) &&
+                   distanceLeft != 0 &&
+                   RunInfo.Instance.CurrentSteps > 0)
+            {
+                Vector2Int from = state.player.positionRowCol;
+                Vector2Int? stepTo = null;
+                int cost = 0;
+                foreach (Vector2Int next in HexGridManager.AdjacentHexes(from))
+                {
+                    cost = HexGridManager.Instance.GetMovementCost(from, next);
+                    if (distances.TryGetValue(next, out int nextDistance) &&
+                        nextDistance + cost == distanceLeft &&
+                        RunInfo.Instance.CurrentSteps >= cost &&
+                        state.MoveEntity(state.player, next))
                     {
-                        if (playingState.MoveEntity(playingState.player, pos)) 
-                        {
-                            moved = true;
-                            RunInfo.Instance.CurrentSteps -= movementCost;
-
-                            if (playingState.player == null || playingState.player.Health <= 0)
-                            {
-                                isMoving = false;
-                                playingState.CaptureFinish();
-                                yield break;
-                            }
-
-                            yield return new WaitForSeconds(0.3f * (1/GameSettings.AnimationSpeed));
-
-                            tileMovedPlayer = playingState.player.positionRowCol != pos;
-                            break;
-                        }
-
+                        stepTo = next;
+                        break;
                     }
                 }
-                
-                if (!moved) 
-                {
+
+                if (stepTo == null)
                     break;
+
+                RunInfo.Instance.CurrentSteps -= cost;
+
+                if (state.player == null || state.player.Health <= 0)
+                {
+                    isMoving = false;
+                    state.CaptureFinish();
+                    yield break;
                 }
 
-                if (tileMovedPlayer)
-                {
-                    break;
-                }
+                yield return new WaitForSeconds(0.3f / GameSettings.AnimationSpeed);
 
-                currentMap = CalculateDistanceMap(targetPosition, playingState);
+                if (state.player.positionRowCol != stepTo.Value)
+                    break;
+
+                distances = state.PlayerWalkDistances(target);
             }
+
             isMoving = false;
-            playingState.AllowUserInput = true;
-            UpdateMovableParticles(playingState);
+            state.AllowUserInput = true;
+            UpdateMovableParticles(state);
+        }
+
+        #endregion
+
+        private static bool TryGetPlayingState(out PlayingState state)
+        {
+            state = GameStateManager.Instance != null && GameStateManager.Instance.IsCurrent<PlayingState>()
+                ? GameStateManager.Instance.GetCurrent<PlayingState>()
+                : null;
+            return state != null;
+        }
+
+        private static void SetEnemyPreviewArrowsVisible(bool visible)
+        {
+            if (SpriteArrowManager.Instance != null)
+                SpriteArrowManager.Instance.SetEnemyPreviewArrowsVisible(visible);
         }
     }
 }
