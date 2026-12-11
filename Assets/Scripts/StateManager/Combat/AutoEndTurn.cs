@@ -48,8 +48,7 @@ namespace StateManager.Combat
 
             if (!_state.IsCardPhaseActive ||
                 Deck.Instance.Hand.Any(card => card != null && card.played) ||
-                Deck.Instance.HasPlayableCard(_state) ||
-                HasPendingPlayerAttack())
+                Deck.Instance.HasPlayableCard(_state))
             {
                 ResetTimer();
                 return;
@@ -73,12 +72,6 @@ namespace StateManager.Combat
 
             ResetTimer();
             return true;
-        }
-
-        private static bool HasPendingPlayerAttack()
-        {
-            HexClickPlayerController controller = HexClickPlayerController.instance;
-            return controller.ToAttack.Count > 0 || controller.isAttacking;
         }
 
         private bool HasReachableMove()

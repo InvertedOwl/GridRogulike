@@ -11,26 +11,20 @@ using UnityEngine.EventSystems;
 namespace Grid
 {
     /// <summary>
-    /// Turns the player's clicks and hovers on the board into actions: walking, aiming manual attacks, picking a
-    /// card's target, and playing a previewed attack card. Owns the tile highlights that go with them.
+    /// Turns the player's clicks and hovers on the board into actions: walking, picking a card's target, and
+    /// playing a previewed attack card. Owns the tile highlights that go with them.
     /// </summary>
     public class HexClickPlayerController : MonoBehaviour
     {
         public static HexClickPlayerController instance;
 
         public bool isMoving = false;
-        public bool isAttacking = false;
-        // Manual attacks waiting for the player to click a target, in order.
-        public List<AttackCardEvent> ToAttack = new List<AttackCardEvent>();
 
         private readonly TileHighlights _highlights = new TileHighlights();
-        // The card whose manual attacks are queued, and whether it has been paid for and started.
-        private CardMonobehaviour _pendingCard;
-        private bool _pendingCardHasStarted;
         // A card waiting for the player to click one of its target tiles.
         private CardMonobehaviour _pendingTargetCard;
         private readonly HashSet<Vector2Int> _pendingTargetPositions = new HashSet<Vector2Int>();
-        // A non-manual attack card whose preview is showing: clicking one of its tiles plays it.
+        // A card whose attack preview is showing: clicking one of its tiles plays it.
         private CardMonobehaviour _pendingPreviewCard;
         private readonly HashSet<Vector2Int> _pendingPreviewPositions = new HashSet<Vector2Int>();
         private int _lastHexClickFrame = -1;
@@ -62,33 +56,12 @@ namespace Grid
             instance = this;
         }
 
-        private void Update()
-        {
-            if (ToAttack.Count > 0 && !isAttacking)
-                AimNextAttack();
-
-            if (ToAttack.Count == 0)
-                isAttacking = false;
-        }
-
         private void LateUpdate()
         {
             DeselectCardOnMissedClick();
         }
 
         #region Starting and clearing card interactions
-
-        /// <summary>Queues a card's manual attacks; the card is paid for and played on the first hit.</summary>
-        public void BeginCardAttack(List<AttackCardEvent> cardEvents, CardMonobehaviour card)
-        {
-            ClearPendingAttacks();
-            SetEnemyPreviewArrowsVisible(false);
-
-            ToAttack.AddRange(cardEvents);
-            _pendingCard = card;
-            _pendingCardHasStarted = false;
-            AimNextAttack();
-        }
 
         // areaPositions: every tile in an area card's radius, highlighted along with the tiles it attacks.
         public void PreviewAttackEvents(IEnumerable<AttackCardEvent> cardEvents, IEnumerable<Vector2Int> areaPositions = null)
@@ -102,7 +75,7 @@ namespace Grid
         }
 
         // areaPositions: clicking any tile in an area card's radius also plays it, though it isn't required.
-        public void BeginNonManualAttackPreview(
+        public void BeginAttackPreview(
             IEnumerable<AttackCardEvent> cardEvents,
             CardMonobehaviour card,
             IEnumerable<Vector2Int> areaPositions = null)
@@ -116,7 +89,7 @@ namespace Grid
 
         public void BeginCardTargeting(CardMonobehaviour card)
         {
-            ClearPendingAttacks();
+            ClearPendingCardActions();
             ClearPendingCardTargeting(false);
             ClearAttackGlow();
 
@@ -134,28 +107,15 @@ namespace Grid
             SetEnemyPreviewArrowsVisible(false);
         }
 
-        /// <summary>Drops every queued attack, target pick and preview, cancelling a card that hasn't started.</summary>
-        public void ClearPendingAttacks()
+        /// <summary>Drops a card's pending target pick and attack preview, and their highlights.</summary>
+        public void ClearPendingCardActions()
         {
             ClearPendingCardTargeting();
-            ClearPendingNonManualAttackPreview();
-
-            if (_pendingCard != null)
-            {
-                if (_pendingCardHasStarted)
-                    _pendingCard.FinishManualAttackResolution();
-                else
-                    _pendingCard.CancelManualAttackTargeting();
-            }
-
+            ClearPendingAttackPreview();
             ClearAttackGlow();
             if (SpriteArrowManager.Instance != null)
                 SpriteArrowManager.Instance.DestroyArrow(_arrowId);
             SetEnemyPreviewArrowsVisible(true);
-            ToAttack.Clear();
-            _pendingCard = null;
-            _pendingCardHasStarted = false;
-            isAttacking = false;
         }
 
         public void ClearPendingCardTargeting(bool cancelCard = true)
@@ -172,7 +132,7 @@ namespace Grid
             SetEnemyPreviewArrowsVisible(true);
         }
 
-        public void ClearPendingNonManualAttackPreview()
+        public void ClearPendingAttackPreview()
         {
             _pendingPreviewCard = null;
             _pendingPreviewPositions.Clear();
@@ -197,6 +157,41 @@ namespace Grid
             _highlights.HideMovableTiles();
         }
 
+        // The tiles some attacks from the player land on, plus an area card's whole radius.
+        private static IEnumerable<Vector2Int> AttackedTiles(
+            IEnumerable<AttackCardEvent> attacks,
+            IEnumerable<Vector2Int> areaPositions,
+            PlayingState state)
+        {
+            foreach (AttackCardEvent attack in attacks)
+            {
+                if (TryGetAttackedTile(attack, state.player.positionRowCol, out Vector2Int position))
+                    yield return position;
+            }
+
+            if (areaPositions == null)
+                yield break;
+
+            foreach (Vector2Int position in areaPositions)
+                yield return position;
+        }
+
+        // The tile an attack from origin lands on. False when it has no tile, or lands off the board.
+        private static bool TryGetAttackedTile(AttackCardEvent attack, Vector2Int origin, out Vector2Int position)
+        {
+            if (!attack.usePosition && string.IsNullOrEmpty(attack.direction) && attack.distance > 0)
+            {
+                position = Vector2Int.zero;
+                return false;
+            }
+
+            position = attack.usePosition
+                ? attack.position
+                : HexGridManager.MoveHex(origin, attack.direction, attack.distance);
+
+            return HexGridManager.Instance.BoardDictionary.ContainsKey(position);
+        }
+
         #endregion
 
         #region Hover
@@ -211,21 +206,7 @@ namespace Grid
             _highlights.ShowStepsHere(hexPosition, state);
 
             if (_pendingTargetCard != null && _pendingTargetPositions.Contains(hexPosition))
-            {
                 PreviewCardTarget(hexPosition, state);
-                return;
-            }
-
-            if (!isAttacking)
-                return;
-
-            bool hoveringTarget = state.GetEntities()
-                .Any(entity => entity.positionRowCol == hexPosition && state.IsPlayerAttackTarget(entity));
-            if (!hoveringTarget || !IsInAttackRange(hexPosition, AttackReach(state)))
-                return;
-
-            AttackCardEvent preview = ManualAttack.WithIncomingModifiers(ToAttack[0], state, hexPosition, true);
-            ShowAttackArrow(state, hexPosition, preview.amount);
         }
 
         private void HexHoverOffCallback(Vector2Int hexPosition)
@@ -236,6 +217,7 @@ namespace Grid
             SpriteArrowManager.Instance.DestroyArrow(_arrowId);
         }
 
+        // Shows the card's effect on the hovered target, and an arrow with the damage it would deal.
         private void PreviewCardTarget(Vector2Int hexPosition, PlayingState state)
         {
             if (!CardTargetResolver.TryResolveSelectionForClick(
@@ -255,14 +237,10 @@ namespace Grid
                 .BuildPreviewEventsForSelection(selection)
                 .OfType<AttackCardEvent>()
                 .Sum(attack => attack.amount);
-            ShowAttackArrow(state, hexPosition, amount);
-        }
 
-        private void ShowAttackArrow(PlayingState state, Vector2Int target, int amount)
-        {
             _arrowId = SpriteArrowManager.Instance.CreateArrow(
                 state.player.ArrowOrigin(state.player.positionRowCol),
-                SpriteArrowManager.TileCenter(target),
+                SpriteArrowManager.TileCenter(hexPosition),
                 SpriteArrowManager.ArrowKind.Attack,
                 "AttackIcon",
                 amount);
@@ -277,17 +255,11 @@ namespace Grid
             _lastHexClickFrame = Time.frameCount;
             PlayingState state = GameStateManager.Instance.GetCurrent<PlayingState>();
 
-            if (state.CurrentTurn.entityType != EntityType.Player || (!state.AllowUserInput && !isAttacking))
+            if (state.CurrentTurn.entityType != EntityType.Player || !state.AllowUserInput)
                 return;
 
             if (TryPlayPendingPreviewCard(hexPosition, state) || TryPlayPendingCardTarget(hexPosition, state))
                 return;
-
-            if (isAttacking)
-            {
-                AttackHex(hexPosition, state);
-                return;
-            }
 
             TryWalkTo(hexPosition, state);
             state.CaptureFinish();
@@ -299,9 +271,9 @@ namespace Grid
                 return false;
 
             CardMonobehaviour card = _pendingPreviewCard;
-            ClearPendingNonManualAttackPreview();
+            ClearPendingAttackPreview();
 
-            bool played = card != null && card.TryPlayNonManualAttackPreview();
+            bool played = card != null && card.TryPlayPreviewedAttack();
             ClearAttackGlow();
             if (played)
             {
@@ -396,149 +368,6 @@ namespace Grid
             }
 
             Deck.Instance.SetHandToUnused();
-        }
-
-        #endregion
-
-        #region Manual attacks
-
-        // Glows every target the next queued attack can reach. With none in reach the attack is dropped, or the
-        // whole card cancelled if it hasn't started yet.
-        private void AimNextAttack()
-        {
-            if (ToAttack.Count == 0)
-            {
-                isAttacking = false;
-                return;
-            }
-
-            PlayingState state = GameStateManager.Instance.GetCurrent<PlayingState>();
-            Dictionary<Vector2Int, int> reach = AttackReach(state);
-
-            int targetsInReach = 0;
-            foreach (AbstractEntity entity in state.GetEntities())
-            {
-                if (!state.IsPlayerAttackTarget(entity) || !IsInAttackRange(entity.positionRowCol, reach))
-                    continue;
-
-                _highlights.GlowAttackTile(entity.positionRowCol);
-                targetsInReach++;
-            }
-
-            if (targetsInReach > 0)
-            {
-                isAttacking = true;
-                return;
-            }
-
-            if (_pendingCard != null)
-                ClearPendingAttacks();
-            else
-                DropNextAttack();
-
-            isAttacking = false;
-        }
-
-        private void AttackHex(Vector2Int hexPosition, PlayingState state)
-        {
-            state.EntitiesOnHex(hexPosition, out List<AbstractEntity> entitiesOnHex);
-            AbstractEntity target = entitiesOnHex.Find(state.IsPlayerAttackTarget);
-            if (target == null || !IsInAttackRange(hexPosition, AttackReach(state)))
-                return;
-
-            // The card is paid for and played on the first click that hits something.
-            if (_pendingCard != null && !_pendingCardHasStarted)
-            {
-                if (!_pendingCard.TryStartManualAttackPlay(out List<AttackCardEvent> attackCardEvents))
-                {
-                    ClearPendingAttacks();
-                    return;
-                }
-
-                ToAttack.Clear();
-                ToAttack.AddRange(attackCardEvents);
-                _pendingCardHasStarted = true;
-
-                if (ToAttack.Count == 0)
-                {
-                    ClearAttackGlow();
-                    FinishPendingCardAttack();
-                    state.CaptureFinish();
-                    return;
-                }
-            }
-
-            AttackCardEvent attack = ToAttack[0];
-            ManualAttack.Resolve(attack, target, state, _pendingCard);
-
-            SpriteArrowManager.Instance.DestroyArrow(_arrowId);
-            DropNextAttack();
-            ClearAttackGlow();
-
-            // Following attacks from the same card action hit the same target without another click.
-            while (ToAttack.Count > 0 && ManualAttack.SharesTarget(attack, ToAttack[0]))
-            {
-                attack = ToAttack[0];
-                ManualAttack.Resolve(attack, target, state, _pendingCard);
-                DropNextAttack();
-            }
-
-            if (ToAttack.Count > 0)
-                AimNextAttack();
-            else
-                FinishPendingCardAttack();
-
-            state.CaptureFinish();
-        }
-
-        private void DropNextAttack()
-        {
-            if (ToAttack.Count > 0)
-                ToAttack.RemoveAt(0);
-        }
-
-        private void FinishPendingCardAttack()
-        {
-            if (_pendingCard != null)
-                _pendingCard.FinishManualAttackResolution();
-
-            SetEnemyPreviewArrowsVisible(true);
-            _pendingCard = null;
-            _pendingCardHasStarted = false;
-            isAttacking = false;
-        }
-
-        // Steps from the player ignoring everyone in the way: a manual attack reaches over them.
-        private static Dictionary<Vector2Int, int> AttackReach(PlayingState state)
-        {
-            return HexGridManager.Instance.CalculateDistanceMap(state.player.positionRowCol, new List<Vector2Int>());
-        }
-
-        private bool IsInAttackRange(Vector2Int position, Dictionary<Vector2Int, int> reach)
-        {
-            return ToAttack.Count > 0 &&
-                   reach.TryGetValue(position, out int distance) &&
-                   distance >= 0 &&
-                   distance <= ToAttack[0].distance;
-        }
-
-        // The tiles some attacks from the player land on, plus an area card's whole radius.
-        private static IEnumerable<Vector2Int> AttackedTiles(
-            IEnumerable<AttackCardEvent> attacks,
-            IEnumerable<Vector2Int> areaPositions,
-            PlayingState state)
-        {
-            foreach (AttackCardEvent attack in attacks)
-            {
-                if (ManualAttack.TryGetTargetTile(attack, state.player.positionRowCol, out Vector2Int position))
-                    yield return position;
-            }
-
-            if (areaPositions == null)
-                yield break;
-
-            foreach (Vector2Int position in areaPositions)
-                yield return position;
         }
 
         #endregion

@@ -163,7 +163,7 @@ public class Deck : MonoBehaviour
 
     private bool CanPlayCardNow(CardMonobehaviour card, PlayingState playingState)
     {
-        return IsPlayable(card, playingState) && !card.IsResolvingManualAttack;
+        return IsPlayable(card, playingState) && !card.IsWaitingForTarget;
     }
 
     /// <summary>Whether any card in hand could be played right now (auto end turn waits while one can).</summary>
@@ -190,7 +190,7 @@ public class Deck : MonoBehaviour
                playingState != null &&
                playingState.CanPlayerPlayCards &&
                !card.played &&
-               card.IsResolvingManualAttack;
+               card.IsWaitingForTarget;
     }
 
     private bool IsCardTooExpensive(CardMonobehaviour card)
@@ -207,7 +207,7 @@ public class Deck : MonoBehaviour
     public void SetHandToUnused()
     {
         if (HexClickPlayerController.instance != null)
-            HexClickPlayerController.instance.ClearPendingAttacks();
+            HexClickPlayerController.instance.ClearPendingCardActions();
 
         foreach (CardMonobehaviour card in Hand)
         {
@@ -343,7 +343,7 @@ public class Deck : MonoBehaviour
                 hash = hash * 31 + (card.used ? 1 : 0);
                 hash = hash * 31 + (card.played ? 1 : 0);
                 hash = hash * 31 + (card.inactive ? 1 : 0);
-                hash = hash * 31 + (card.IsResolvingManualAttack ? 1 : 0);
+                hash = hash * 31 + (card.IsWaitingForTarget ? 1 : 0);
                 hash = hash * 31 + (card.onlyDisplay ? 1 : 0);
                 hash = hash * 31 + Mathf.RoundToInt(card.CostOverride * 100f);
                 hash = hash * 31 + Mathf.RoundToInt(card.Card.Cost * 100f);
@@ -574,7 +574,7 @@ public class Deck : MonoBehaviour
     public void ReplaceCards(IEnumerable<Card> cards)
     {
         if (HexClickPlayerController.instance != null)
-            HexClickPlayerController.instance.ClearPendingAttacks();
+            HexClickPlayerController.instance.ClearPendingCardActions();
 
         _removingPlayed.Clear();
         _scrap.ForEach(card => { if (card != null) Destroy(card.gameObject); });
@@ -664,7 +664,7 @@ public class Deck : MonoBehaviour
     public void DiscardHand()
     {
         if (HexClickPlayerController.instance != null)
-            HexClickPlayerController.instance.ClearPendingAttacks();
+            HexClickPlayerController.instance.ClearPendingCardActions();
 
         _removingPlayed.Clear();
         List<CardMonobehaviour> toKeep = new List<CardMonobehaviour>();

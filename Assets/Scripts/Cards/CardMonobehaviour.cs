@@ -4,69 +4,142 @@ using System.Collections.Generic;
 using System.Linq;
 using Cards;
 using Cards.Actions;
-using Entities;
-using StateManager;
-using TMPro;
 using Cards.CardEvents;
-using Cards.CardStatuses;
 using Cards.CardList;
+using Cards.CardStatuses;
+using Entities;
 using Grid;
 using Passives;
 using ScriptableObjects;
-using Types.Passives;
+using StateManager;
+using TMPro;
 using Types.CardRestrictions;
+using Types.Passives;
 using Types.Statuses;
-using Types.Tiles;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Util;
 
+/// <summary>
+/// A card object: in the hand, a shop, a reward or the deck view. Shows the card, and in a fight handles
+/// selecting it (first click), picking its target or previewing its attack, and playing it (second click, a
+/// click on its target, or a drag). Dragging lives in <see cref="CardDrag"/>, and building the card's events
+/// in <see cref="CardEventBuilder"/>.
+/// </summary>
 public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler,
     IPointerClickHandler, IInitializePotentialDragHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
-    private bool isPointerOver = false;
-    private bool _isDragging;
-    private int _dragPointerId;
-    private RectTransform _dragParent;
-    private Vector3 _dragStartPosition;
-    private Vector2 _dragPressPosition;
-    private LerpPosition _dragLerp;
-    private bool _dragLerpWasEnabled;
-    private GraphicRaycaster _dragRaycaster;
-    private bool _dragRaycasterWasEnabled;
-    private bool _wasUsedAtDragStart;
-    private float _maximumPointerDragDistance;
+    public TextMeshProUGUI titleText;
+    public TextMeshProUGUI costText;
+    public bool used = false;
+    public bool played;
+    public CardStatusDatabase.CardStatus? CardStatus;
+    public bool onlyDisplay = false;
+    public RandomPitchSound sound;
 
-    public bool IsPointerOver => isPointerOver;
+    public Image rangeIcon;
+    public TextMeshProUGUI rangeText;
 
-    public void OnPointerEnter(PointerEventData eventData)
+    // Background of the target band (GOList key "RangeBG"), tinted by the card's target type.
+    [Header("Target band colors")]
+    [SerializeField] private Color selfTargetColor = new Color(0.19f, 0.33f, 0.23f);
+    [SerializeField] private Color areaTargetColor = new Color(0.33f, 0.23f, 0.45f);
+    [SerializeField] private Color singleTargetColor = new Color(0.37f, 0.16f, 0.17f);
+
+    public float CostOverride = -1f;
+    public GameObject MainPanel;
+    public GameObject inactiveImage;
+    public GOList GoList;
+    public InfoPanelManager InfoPanel;
+    public CardStatusDatabase cardStatusDatabase;
+    public SpriteDatabase spriteDatabase;
+
+    public float hoverScale = 1.05f;
+    public float hoverOffset = 60;
+    [SerializeField, Min(0f)] private float clickDragGraceDistance = 30f;
+
+    // The action text objects currently on the card.
+    public List<GameObject> types = new List<GameObject>();
+
+    public bool inactive;
+    public Action CardClickedCallback;
+    public int sortingLayer = 170;
+    public int siblingIndex;
+
+    private Card _card;
+    private bool _cardSet;
+    private bool _isPointerOver;
+    // Selected and waiting for the player to click one of its target tiles.
+    private bool _waitingForTarget;
+    private Color? _rangeBgDefaultColor;
+    // Each normal action's text, to refresh with preview numbers.
+    private readonly Dictionary<TextMeshProUGUI, AbstractAction> _actionTexts = new();
+    private CardDrag _drag;
+    private CardEventBuilder _events;
+
+    public Card Card => _card;
+    public bool IsWaitingForTarget => _waitingForTarget;
+    /// <summary>The target the player is hovering while picking one; previews use it.</summary>
+    public TargetSelection HoveredTargetPreview { get; private set; }
+
+    private CardDrag Drag => _drag ??= new CardDrag(this, clickDragGraceDistance);
+    private CardEventBuilder Events => _events ??= new CardEventBuilder(this);
+    private float CurrentCost => CostOverride > -1 ? CostOverride : _card.Cost;
+
+    private void Update()
     {
-        isPointerOver = true;
-    }
+        UpdateConditionGlow();
 
-    public void OnPointerExit(PointerEventData eventData)
-    {
-        isPointerOver = false;
+        if (Drag.IsDragging && (!used || !CanDragCard()) || Input.GetMouseButtonDown(1))
+            Drag.Cancel();
+
+        if (!Drag.IsDragging && _cardSet)
+        {
+            if (IsPointerOverCard())
+            {
+                ApplyHoverEffects();
+                bool useMouseDown = onlyDisplay || !GameStateManager.Instance.IsCurrent<PlayingState>();
+                HandleCardUsage(useMouseDown && Input.GetMouseButtonDown(0));
+            }
+            else
+            {
+                ResetHoverEffects();
+            }
+        }
+
+        RefreshActionTexts();
     }
 
     private void OnDisable()
     {
-        CancelDrag();
-        isPointerOver = false;
+        Drag.Cancel();
+        _isPointerOver = false;
     }
 
     private void OnApplicationFocus(bool hasFocus)
     {
         if (!hasFocus)
-            CancelDrag();
+            Drag.Cancel();
+    }
+
+    #region Pointer and drag events
+
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        _isPointerOver = true;
+    }
+
+    public void OnPointerExit(PointerEventData eventData)
+    {
+        _isPointerOver = false;
     }
 
     public void OnPointerClick(PointerEventData eventData)
     {
-        // Gameplay clicks commit on release so a second press can become a drag.
-        // Display/reward cards retain their existing mouse-down callbacks.
-        if (eventData.button == PointerEventData.InputButton.Left && !_isDragging &&
+        // Gameplay clicks commit on release so a second press can become a drag. Display and reward cards keep
+        // their mouse-down callbacks (see Update).
+        if (eventData.button == PointerEventData.InputButton.Left && !Drag.IsDragging &&
             !onlyDisplay && GameStateManager.Instance != null &&
             GameStateManager.Instance.IsCurrent<PlayingState>())
         {
@@ -90,154 +163,28 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
 
     public void OnBeginDrag(PointerEventData eventData)
     {
-        if (eventData.button != PointerEventData.InputButton.Left || _isDragging)
-            return;
-
-        eventData.eligibleForClick = false;
-        if (!CanDragCard())
-            return;
-
-        bool wasUsedAtDragStart = used;
-
-        RectTransform parentRect = transform.parent as RectTransform;
-        if (parentRect == null || !RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                parentRect, eventData.pressPosition, eventData.pressEventCamera, out Vector2 pressPosition))
-        {
-            return;
-        }
-
-        if (!used)
-            HandleCardUsage(true);
-        if (!used)
-            return;
-
-        _dragParent = parentRect;
-        _dragStartPosition = transform.localPosition;
-        _dragPressPosition = pressPosition;
-        _dragPointerId = eventData.pointerId;
-        _dragLerp = GetComponent<LerpPosition>();
-        _dragRaycaster = GetComponent<GraphicRaycaster>();
-        _dragLerpWasEnabled = _dragLerp != null && _dragLerp.enabled;
-        _dragRaycasterWasEnabled = _dragRaycaster != null && _dragRaycaster.enabled;
-        _wasUsedAtDragStart = wasUsedAtDragStart;
-        _maximumPointerDragDistance = 0f;
-
-        ResetHoverEffects();
-        isPointerOver = false;
-        _isDragging = true;
-
-        // The card stands up straight while it's dragged, though the hand fans it.
-        LerpPosition front = GetFrontLerp();
-        front.targetRotation = Quaternion.Inverse(GetHandFanTilt());
-
-        // Keep the deck's return destination while applying the drag's limited offset.
-        if (_dragLerp != null)
-            _dragLerp.enabled = false;
-        // Let the board beneath the card receive target hover and release raycasts.
-        if (_dragRaycaster != null)
-            _dragRaycaster.enabled = false;
-
-        Canvas canvas = GetComponent<Canvas>();
-        canvas.overrideSorting = true;
-        canvas.sortingOrder = sortingLayer;
-        OnDrag(eventData);
+        Drag.Begin(eventData);
     }
-
-
 
     public void OnDrag(PointerEventData eventData)
     {
-        if (!_isDragging || eventData.pointerId != _dragPointerId || _dragParent == null)
-            return;
-
-        Vector2 dragOffset = eventData.position - eventData.pressPosition;
-        float dragDistance = dragOffset.magnitude;
-        _maximumPointerDragDistance = Mathf.Max(_maximumPointerDragDistance, dragDistance);
-
-        Vector2 visualPointerPosition = eventData.position;
-
-        // Start slowing after dragging a certain distance.
-        if (dragDistance > dragSlowStartDistance)
-        {
-            Vector2 dragDirection = dragOffset.normalized;
-
-            // Position where slowdown begins.
-            Vector2 slowStartPosition =
-                eventData.pressPosition + dragDirection * dragSlowStartDistance;
-
-            // Distance dragged beyond the slowdown point.
-            float extraDistance = dragDistance - dragSlowStartDistance;
-
-            // Slow down that extra distance.
-            float slowedDistance = Mathf.Min(
-                extraDistance * dragFollowAmount,
-                maxDragDistance);
-
-            visualPointerPosition =
-                slowStartPosition + dragDirection * slowedDistance;
-        }
-
-        if (RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                _dragParent,
-                visualPointerPosition,
-                eventData.pressEventCamera,
-                out Vector2 pointerPosition))
-        {
-            transform.localPosition =
-                _dragStartPosition + (Vector3)(pointerPosition - _dragPressPosition);
-        }
+        Drag.Drag(eventData);
     }
 
     public void OnEndDrag(PointerEventData eventData)
     {
-        if (!_isDragging || eventData.pointerId != _dragPointerId)
-            return;
-
-        eventData.eligibleForClick = false;
-        if (_maximumPointerDragDistance <= clickDragGraceDistance)
-        {
-            bool shouldCompleteSecondClick = _wasUsedAtDragStart;
-            RestoreDragVisuals();
-
-            // The first press selected the card in OnBeginDrag. If it was already
-            // selected, preserve the normal second-click behavior as well.
-            if (shouldCompleteSecondClick)
-                HandleCardUsage(true);
-            return;
-        }
-
-        try
-        {
-            Vector2 releasePosition = eventData.position;
-            bool isAbovePlayLine = releasePosition.y > Screen.height / 3f &&
-                                   releasePosition.y <= Screen.height &&
-                                   releasePosition.x >= 0f && releasePosition.x <= Screen.width;
-            if (!isAbovePlayLine || !used || !CanDragCard() || !TryPlayFromDrag(releasePosition))
-            {
-                CancelDrag();
-                return;
-            }
-        }
-        finally
-        {
-            RestoreDragVisuals();
-        }
+        Drag.End(eventData);
     }
 
-    private bool CanDragCard()
+    internal bool CanDragCard()
     {
-        PlayingState playingState = GameStateManager.Instance != null
-            ? GameStateManager.Instance.GetCurrent<PlayingState>()
-            : null;
         return _cardSet && !onlyDisplay && !inactive && !played &&
                Deck.Instance != null && Deck.Instance.Hand.Contains(this) &&
-               playingState != null && playingState.CanPlayerPlayCards &&
                RunInfo.Instance != null &&
-               RunInfo.Instance.CurrentEnergy >= (CostOverride > -1 ? CostOverride : _card.Cost) &&
-               CanPlayByRules(out _) && HasPlayableTarget();
+               CanPlayNow() && HasPlayableTarget();
     }
 
-    private bool TryPlayFromDrag(Vector2 releasePosition)
+    internal bool TryPlayFromDrag(Vector2 releasePosition)
     {
         PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
         TargetDefinition targetDefinition = CardTargetResolver.GetModifiedTargetDefinition(
@@ -257,183 +204,78 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
         return true;
     }
 
-    private void CancelDrag()
+    internal void ClearPointerOver()
     {
-        if (!_isDragging)
-            return;
-
-        bool wasSelected = used;
-        RestoreDragVisuals();
-        if (wasSelected)
-            Deck.Instance?.SetHandToUnused();
-        CancelTargeting();
+        _isPointerOver = false;
     }
 
-    private void RestoreDragVisuals()
-    {
-        if (!_isDragging)
-            return;
+    #endregion
 
-        _isDragging = false;
-        if (_dragLerp != null)
-            _dragLerp.enabled = _dragLerpWasEnabled;
-        if (_dragRaycaster != null)
-            _dragRaycaster.enabled = _dragRaycasterWasEnabled;
-        Canvas canvas = GetComponent<Canvas>();
-        if (canvas != null)
-            canvas.overrideSorting = false;
-        _dragParent = null;
-        _wasUsedAtDragStart = false;
-        _maximumPointerDragDistance = 0f;
-        isPointerOver = false;
-        ClearHoveredTargetPreview();
-        Deck.Instance?.MarkHandLayoutDirty();
-        Deck.Instance?.MarkPlayabilityDirty();
-    }
-
-    public Dictionary<TextMeshProUGUI, AbstractAction> TypeTitles = new Dictionary<TextMeshProUGUI, AbstractAction>();
-
-    public TextMeshProUGUI titleText;
-    public TextMeshProUGUI costText;
-    public TextMeshProUGUI actionText;
-    public bool used = false;
-    public bool played;
-    private bool _waitingForManualAttackResolution;
-    private readonly Dictionary<AttackCardEvent, List<AbstractCardEvent>> _manualAttackFollowUpEvents = new();
-    private TargetSelection _hoveredTargetPreviewSelection;
-    public CardStatusDatabase.CardStatus? CardStatus;
-    private Card _card;
-    public bool onlyDisplay = false;
-    public RandomPitchSound sound;
-
-    public Image rangeIcon;
-    public TextMeshProUGUI rangeText;
-
-    // Background of the target band (GOList key "RangeBG"), tinted by the card's target type.
-    [Header("Target band colors")]
-    [SerializeField] private Color selfTargetColor = new Color(0.19f, 0.33f, 0.23f);
-    [SerializeField] private Color areaTargetColor = new Color(0.33f, 0.23f, 0.45f);
-    [SerializeField] private Color singleTargetColor = new Color(0.37f, 0.16f, 0.17f);
-    private Color? _rangeBgDefaultColor;
-
-    public Card Card => _card;
-    public float CostOverride = -1f;
-
-    private bool _cardSet;
-
-    public GameObject MainPanel;
-
-    public GameObject inactiveImage;
-    public GOList GoList;
-
-    public InfoPanelManager InfoPanel;
-
-    public CardStatusDatabase cardStatusDatabase;
-    public SpriteDatabase spriteDatabase;
-
-    public float hoverScale = 1.05f;
-    public float hoverOffset = 60;
-
-    private float dragFollowAmount = 0.1f;
-    private float maxDragDistance = 200f;
-    private float dragSlowStartDistance = 150f;
-    [SerializeField, Min(0f)] private float clickDragGraceDistance = 30f;
-
-    public List<GameObject> types = new List<GameObject>();
-
-    public bool inactive;
-
-    public Action CardClickedCallback;
-    public int sortingLayer = 170;
-    public int siblingIndex;
-
-    private RandomState _cardRandom;
-
-    public Image modifierBG;
+    #region Showing the card
 
     public void SetCard(Card card, Action callback = null, bool active = true, float costOverride = -1f)
     {
-        CancelDrag();
+        Drag.Cancel();
         InfoPanel.RemovePanels();
 
-        this.CostOverride = costOverride;
+        CostOverride = costOverride;
         _card = card;
         _cardSet = true;
 
         titleText.text = _card.CardName;
+        costText.color = costOverride > -1f ? Color.darkGreen : Color.black;
+        costText.text = CurrentCost.ToString();
 
-        if (costOverride > -1f)
-        {
-            costText.color = Color.darkGreen;
-        }
-        else
-        {
-            costText.color = Color.black;
-        }
-        costText.text = (costOverride>-1)?costOverride.ToString():_card.Cost.ToString();
-
-
-        UpdateTypes();
+        CreateActionTexts();
         UpdateDiagram();
-        UpdateBuff();
         MainPanel.GetComponent<Image>().color = CardRarityColors.GetColor(card.Rarity);
         SetInactive(!active);
 
-        this.CardClickedCallback = callback;
-        _cardRandom = card.cardRandom;
+        CardClickedCallback = callback;
 
         GoList.GetValue("rarityText").GetComponent<TextMeshProUGUI>().text = _card.Rarity.ToString();
-
-        SetCardSetIcon();
-
+        GoList.GetValue("CardSetImage").GetComponent<Image>().sprite =
+            spriteDatabase.Get(_card.CardSet.ToString()).Value.sprite;
         SetCardRange();
 
         SetCardStatus(null);
         UpdateConditionGlow();
     }
 
-    public void SetCardSetIcon()
+    // Attack cards show their range with an icon: a bow for one enemy, "within" for every enemy in range.
+    private void SetCardRange()
     {
-        GoList.GetValue("CardSetImage").GetComponent<Image>().sprite =
-            spriteDatabase.Get(_card.CardSet.ToString()).Value.sprite;
-    }
+        TargetDefinition target = _card.TargetDefinition;
+        string icon = target.TargetType switch
+        {
+            TargetType.AnyEnemy or TargetType.RandomEnemy => "BowAndArrow",
+            TargetType.EveryEnemy => "Within",
+            _ => null
+        };
 
-    public void SetCardRange()
-    {
-        rangeIcon.gameObject.SetActive(false);
-        if (_card.TargetDefinition.TargetType is TargetType.AnyEnemy or TargetType.RandomEnemy)
+        rangeIcon.gameObject.SetActive(icon != null);
+        if (icon != null)
         {
-            rangeIcon.gameObject.SetActive(true);
-            rangeIcon.sprite = spriteDatabase.Get("BowAndArrow").Value.sprite;
-            rangeText.text = _card.TargetDefinition.MaxRange.ToString();
-        }
-        if (_card.TargetDefinition.TargetType == TargetType.EveryEnemy)
-        {
-            rangeIcon.gameObject.SetActive(true);
-            rangeIcon.sprite = spriteDatabase.Get("Within").Value.sprite;
-            rangeText.text = _card.TargetDefinition.MaxRange.ToString();
+            rangeIcon.sprite = spriteDatabase.Get(icon).Value.sprite;
+            rangeText.text = target.MaxRange.ToString();
         }
 
-        SetRangeBackgroundColor(_card.TargetDefinition.TargetType);
+        SetRangeBackgroundColor(target.TargetType);
     }
 
-    // Self is green, an area (every enemy in range) is purple, a single enemy is red. Any other
-    // target type keeps the band's color from the prefab, so a reused card object resets properly.
+    // Self is green, an area (every enemy in range) is purple, a single enemy is red. Any other target type keeps
+    // the band's color from the prefab, so a reused card object resets properly.
     private void SetRangeBackgroundColor(TargetType targetType)
     {
         if (!GoList.HasValue("RangeBG"))
             return;
 
         GameObject rangeBgObject = GoList.GetValue("RangeBG");
-        if (rangeBgObject == null)
-            return;
-
-        Image rangeBg = rangeBgObject.GetComponent<Image>();
+        Image rangeBg = rangeBgObject != null ? rangeBgObject.GetComponent<Image>() : null;
         if (rangeBg == null)
             return;
 
         _rangeBgDefaultColor ??= rangeBg.color;
-
         rangeBg.color = targetType switch
         {
             TargetType.Self => selfTargetColor,
@@ -443,16 +285,17 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
         };
     }
 
-    public void SetCardStatus(CardStatusDatabase.CardStatus cardStatusNullable)
+    /// <summary>Gives the card a card status (or none), shown as a colored border and icon.</summary>
+    public void SetCardStatus(CardStatusDatabase.CardStatus cardStatus)
     {
-        StartCoroutine(WaitFrameToCardStatus(cardStatusNullable));
+        StartCoroutine(ApplyCardStatusAfterFixedUpdate(cardStatus));
     }
 
-    IEnumerator WaitFrameToCardStatus(CardStatusDatabase.CardStatus cardStatusNullable)
+    private IEnumerator ApplyCardStatusAfterFixedUpdate(CardStatusDatabase.CardStatus cardStatus)
     {
         yield return new WaitForFixedUpdate();
-        CardStatus = cardStatusNullable;
-        if (cardStatusNullable == null)
+        CardStatus = cardStatus;
+        if (cardStatus == null)
         {
             GoList.GetValue("CardStatusBorder2").GetComponent<EaseColor>().targetColor = new Color32(29, 59, 94, 0);
             GoList.GetValue("CardStatusIconParent").GetComponent<EaseScale>().SetScale(Vector3.zero);
@@ -460,321 +303,160 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
             yield break;
         }
 
-        CardStatusDatabase.CardStatus cardStatus = cardStatusNullable;
         InfoPanel.AddPanels(cardStatus.key);
 
         GoList.GetValue("CardStatusBorder1").GetComponent<EaseColor>().targetColor = cardStatus.color;
-        GoList.GetValue("CardStatusBorder2").GetComponent<EaseColor>().targetColor = new Color(cardStatus.color.r, cardStatus.color.g, cardStatus.color.b, .4f);
+        GoList.GetValue("CardStatusBorder2").GetComponent<EaseColor>().targetColor =
+            new Color(cardStatus.color.r, cardStatus.color.g, cardStatus.color.b, .4f);
         GoList.GetValue("CardStatusIconParent").GetComponent<EaseScale>().SetScale(Vector3.one);
         GoList.GetValue("BGColor").GetComponent<Image>().color = cardStatus.color;
         GoList.GetValue("CardStatusIcon").GetComponent<Image>().sprite = cardStatus.sprite;
     }
 
-    public void SetInactive(bool setinactive)
+    public void SetInactive(bool setInactive)
     {
-        SetInactive(setinactive, true);
+        SetInactive(setInactive, true);
     }
 
-    public void SetInactive(bool setinactive, bool darken)
+    // darken: dim the card while it's inactive.
+    public void SetInactive(bool setInactive, bool darken)
     {
-        this.inactive = setinactive;
-        float inactiveAlpha = (setinactive && darken) ? 0.6f : 0.0f;
+        inactive = setInactive;
+        float inactiveAlpha = setInactive && darken ? 0.6f : 0.0f;
 
-        if (inactiveImage == null)
-            return;
-
-        EaseColor inactiveEaseColor = inactiveImage.GetComponent<EaseColor>();
-        if (inactiveEaseColor == null)
+        EaseColor inactiveEaseColor = inactiveImage != null ? inactiveImage.GetComponent<EaseColor>() : null;
+        if (inactiveEaseColor == null || Mathf.Approximately(inactiveEaseColor.targetColor.a, inactiveAlpha))
             return;
 
         Color targetColor = inactiveEaseColor.targetColor;
-        if (Mathf.Approximately(targetColor.a, inactiveAlpha))
-            return;
-
         targetColor.a = inactiveAlpha;
         inactiveEaseColor.targetColor = targetColor;
     }
-
-    public void ResetPlayState()
-    {
-        CancelDrag();
-        used = false;
-        played = false;
-        _waitingForManualAttackResolution = false;
-        _manualAttackFollowUpEvents.Clear();
-    }
-
-    public void CancelManualAttackTargeting()
-    {
-        CancelTargeting();
-    }
-
-    public bool IsResolvingManualAttack => _waitingForManualAttackResolution;
 
     public string FormatTextForInfo(string info)
     {
         return InfoPanel != null ? InfoPanel.FormatTextForInfo(info) : info;
     }
 
-    private void UpdateBuff()
-    {
-        // this.Modifier.GetComponent<TextMeshProUGUI>().text = FormatTextForInfo(_card.Modifier.ModifierText);
-        // this.Condition.GetComponent<TextMeshProUGUI>().text = FormatTextForInfo(_card.Condition.ConditionText);
-
-    }
-
+    // Draws the card's movement/attack diagram from its actions, centered on the card.
     private void UpdateDiagram()
     {
-        if (!GoList.HasValue("diagram") || GoList.GetValue("diagram") == null )
+        if (!GoList.HasValue("diagram") || GoList.GetValue("diagram") == null)
             return;
 
-        foreach (Transform child in GoList.GetValue("diagram").transform)
-        {
+        GameObject diagram = GoList.GetValue("diagram");
+        GameObject tilePrefab = GoList.GetValue("tilePrefab");
+        foreach (Transform child in diagram.transform)
             Destroy(child.gameObject);
-        }
 
-        List<RectTransform> allElements = new List<RectTransform>();
-
-        allElements.Add(Instantiate(GoList.GetValue("tilePrefab"), GoList.GetValue("diagram").transform).GetComponent<RectTransform>());
-
+        List<RectTransform> elements = new List<RectTransform>
+        {
+            Instantiate(tilePrefab, diagram.transform).GetComponent<RectTransform>()
+        };
         foreach (AbstractAction action in _card.Actions)
-        {
-            allElements.AddRange(action.UpdateGraphic(GoList.GetValue("diagram"), GoList.GetValue("tilePrefab"), GoList.GetValue("arrowPrefab")));
-        }
+            elements.AddRange(action.UpdateGraphic(diagram, tilePrefab, GoList.GetValue("arrowPrefab")));
 
-        Vector3 averagePos = GetUIAveragePosition(allElements);
+        List<RectTransform> present = elements.Where(element => element != null).ToList();
+        if (present.Count == 0)
+            return;
 
-        foreach (RectTransform rectTransform in allElements)
-        {
-            rectTransform.localPosition -= averagePos;
-        }
+        Vector3 averagePosition = present.Aggregate(Vector3.zero, (sum, element) => sum + element.localPosition) /
+                                  present.Count;
+        foreach (RectTransform element in present)
+            element.localPosition -= averagePosition;
     }
 
-    public static Vector3 GetUIAveragePosition(List<RectTransform> uiElements)
+    // One text block per visible action. Actions that spawn a passive or grant a power show as a rule panel
+    // (name, description, color) and take twice the room.
+    private void CreateActionTexts()
     {
-        if (uiElements == null || uiElements.Count == 0)
-            return Vector3.zero;
-
-        Vector3 total = Vector3.zero;
-        int count = 0;
-
-        foreach (RectTransform rt in uiElements)
-        {
-            if (rt == null) continue;
-            total += rt.localPosition;
-            count++;
-        }
-
-        return count > 0 ? total / count : Vector3.zero;
-    }
-
-    public static Vector2 GetUIBounds(List<RectTransform> uiElements)
-    {
-        if (uiElements == null || uiElements.Count == 0)
-            return Vector2.zero;
-
-        Vector3 min = new Vector3(float.MaxValue, float.MaxValue, 0);
-        Vector3 max = new Vector3(float.MinValue, float.MinValue, 0);
-
-        foreach (RectTransform rectTransform in uiElements)
-        {
-            if (rectTransform == null) continue;
-
-            Vector3[] corners = new Vector3[4];
-            rectTransform.GetLocalCorners(corners);
-
-            foreach (Vector3 corner in corners)
-            {
-                min = Vector3.Min(min, corner);
-                max = Vector3.Max(max, corner);
-            }
-        }
-
-        float width = max.x - min.x;
-        float height = max.y - min.y;
-
-        return new Vector2(width, height);
-    }
-
-
-    private void UpdateTypes()
-    {
-
         foreach (GameObject type in types)
-        {
             Destroy(type);
-        }
+        types.Clear();
+        _actionTexts.Clear();
 
-        TypeTitles.Clear();
-
-        int posY = -175-140;
-        foreach (AbstractAction action in _card.Actions)
+        int posY = -315;
+        foreach (AbstractAction action in _card.Actions.Where(action => action.visible))
         {
-            if (!action.visible)
+            GameObject text;
+            bool isRulePanel = TryGetRulePanel(action, out string title, out string description, out Color color);
+            if (isRulePanel)
             {
-                continue;
+                text = Instantiate(GoList.GetValue("environPrefab"), MainPanel.transform);
+                EnvironMonobehavior panel = text.GetComponent<EnvironMonobehavior>();
+                panel.SetEnviron(title, description, color);
+                InfoPanel.AddTextSources(new[] { panel.title, panel.description });
+                text.transform.localScale = new Vector3(4.5f, 4.5f, 1);
+                posY -= 140;
+            }
+            else
+            {
+                text = Instantiate(GoList.GetValue("normalPrefab"), MainPanel.transform);
+                TextMeshProUGUI label = text.transform.GetComponentInChildren<TextMeshProUGUI>();
+                label.text = FormatTextForInfo(action.GetText());
+                _actionTexts[label] = action;
+                InfoPanel.AddTextSource(label);
             }
 
-            GameObject text = null;
-            bool setText = true;
-            bool isPassiveAction = false;
-
-            switch (action)
-            {
-                case SpawnPassiveAction spawnPassiveAction:
-                    PassiveEntry passiveEntry = PassiveData.GetPassiveEntry(spawnPassiveAction.GetPassive());
-                    text = Instantiate(GoList.GetValue("environPrefab"), MainPanel.transform);
-                    EnvironMonobehavior environ = text.GetComponent<EnvironMonobehavior>();
-                    environ.SetEnviron(passiveEntry.Name, passiveEntry.Desc, passiveEntry.Color);
-                    InfoPanel.AddTextSources(new[] { environ.title, environ.description });
-                    text.transform.localScale = new Vector3(4.5f, 4.5f, 1);
-                    posY -= 140;
-                    setText = false;
-                    isPassiveAction = true;
-                    break;
-
-                // Shown like a rule: the power's name and what it does, in its color.
-                case GainPowerAction gainPowerAction when gainPowerAction.ShownPower != null:
-                    PowerStatus power = gainPowerAction.ShownPower;
-                    text = Instantiate(GoList.GetValue("environPrefab"), MainPanel.transform);
-                    EnvironMonobehavior powerPanel = text.GetComponent<EnvironMonobehavior>();
-                    powerPanel.SetEnviron(power.PowerName, FormatTextForInfo(power.Description), power.Color);
-                    InfoPanel.AddTextSources(new[] { powerPanel.title, powerPanel.description });
-                    text.transform.localScale = new Vector3(4.5f, 4.5f, 1);
-                    posY -= 140;
-                    setText = false;
-                    isPassiveAction = true;
-                    break;
-
-                default:
-                    text = Instantiate(GoList.GetValue("normalPrefab"), MainPanel.transform);
-                    break;
-            }
-
-            if (setText)
-            {
-                TextMeshProUGUI actionText = text.transform.GetComponentInChildren<TextMeshProUGUI>();
-                actionText.text = FormatTextForInfo(action.GetText());
-                TypeTitles[actionText] = action;
-                InfoPanel.AddTextSource(actionText);
-            }
             types.Add(text);
             text.GetComponent<RectTransform>().localPosition = new Vector2(0, posY);
-            posY -= 140;
-            if (isPassiveAction)
-                posY -= 140;
+            posY -= isRulePanel ? 280 : 140;
         }
     }
 
-    public void UpdateTypesTitles()
+    private bool TryGetRulePanel(AbstractAction action, out string title, out string description, out Color color)
     {
-        Dictionary<AbstractAction, CardActionPreview> actionPreviews = BuildActionPreviews();
-
-        foreach (TextMeshProUGUI text in TypeTitles.Keys)
+        switch (action)
         {
-            AbstractAction action = TypeTitles[text];
-            string actionText = actionPreviews.TryGetValue(action, out CardActionPreview preview)
+            case SpawnPassiveAction spawnPassiveAction:
+                PassiveEntry passive = PassiveData.GetPassiveEntry(spawnPassiveAction.GetPassive());
+                title = passive.Name;
+                description = passive.Desc;
+                color = passive.Color;
+                return true;
+
+            case GainPowerAction gainPowerAction when gainPowerAction.ShownPower != null:
+                PowerStatus power = gainPowerAction.ShownPower;
+                title = power.PowerName;
+                description = FormatTextForInfo(power.Description);
+                color = power.Color;
+                return true;
+
+            default:
+                title = null;
+                description = null;
+                color = default;
+                return false;
+        }
+    }
+
+    // Shows each action's numbers as they'd be if played now (after buffs, statuses and so on).
+    private void RefreshActionTexts()
+    {
+        Dictionary<AbstractAction, CardActionPreview> previews = _cardSet
+            ? Events.ActionPreviews()
+            : new Dictionary<AbstractAction, CardActionPreview>();
+
+        foreach (KeyValuePair<TextMeshProUGUI, AbstractAction> entry in _actionTexts)
+        {
+            AbstractAction action = entry.Value;
+            string text = previews.TryGetValue(action, out CardActionPreview preview)
                 ? action.GetText(preview)
                 : action.GetText();
-
-            text.text = FormatTextForInfo(actionText);
+            entry.Key.text = FormatTextForInfo(text);
         }
     }
 
-    private Dictionary<AbstractAction, CardActionPreview> BuildActionPreviews()
-    {
-        if (!_cardSet ||
-            _card.Actions == null ||
-            GameStateManager.Instance == null ||
-            !GameStateManager.Instance.IsCurrent<PlayingState>())
-        {
-            return new Dictionary<AbstractAction, CardActionPreview>();
-        }
-
-        Dictionary<AbstractAction, CardActionPreview> previews = BuildEmptyActionPreviews();
-        int previousCardsPlayedThisBattle = BattleStats.CardsPlayedThisBattle;
-        int previousCardsPlayedThisTurn = BattleStats.CardsPlayedThisTurn;
-
-        try
-        {
-            BattleStats.CardsPlayedThisBattle += 1;
-            BattleStats.CardsPlayedThisTurn += 1;
-
-            List<CardEventPreviewSnapshot> baseEventSnapshots;
-            List<AbstractCardEvent> modifiedEventQueue = BuildBaseEventQueue(out baseEventSnapshots, previewMode: true);
-            modifiedEventQueue = ApplyCardModifiers(modifiedEventQueue, previewMode: true);
-
-            for (int i = 0; i < _card.Actions.Count; i++)
-            {
-                previews[_card.Actions[i]] = new CardActionPreview(i, baseEventSnapshots, modifiedEventQueue);
-            }
-        }
-        catch
-        {
-            return previews;
-        }
-        finally
-        {
-            BattleStats.CardsPlayedThisBattle = previousCardsPlayedThisBattle;
-            BattleStats.CardsPlayedThisTurn = previousCardsPlayedThisTurn;
-        }
-
-        return previews;
-    }
-
-    private Dictionary<AbstractAction, CardActionPreview> BuildEmptyActionPreviews()
-    {
-        Dictionary<AbstractAction, CardActionPreview> previews = new Dictionary<AbstractAction, CardActionPreview>();
-
-        for (int i = 0; i < _card.Actions.Count; i++)
-        {
-            previews[_card.Actions[i]] = new CardActionPreview(
-                i,
-                new List<CardEventPreviewSnapshot>(),
-                new List<AbstractCardEvent>());
-        }
-
-        return previews;
-    }
-
-    public void RotateArrow(string direction, Transform arrow)
-    {
-        switch (direction)
-        {
-            case "e": arrow.eulerAngles = new Vector3(0, 0, -90); break;
-            case "w": arrow.eulerAngles = new Vector3(0, 0, 90); break;
-            case "ne": arrow.eulerAngles = new Vector3(0, 0, -30); break;
-            case "nw": arrow.eulerAngles = new Vector3(0, 0, 30); break;
-            case "se": arrow.eulerAngles = new Vector3(0, 0, -150); break;
-            case "sw": arrow.eulerAngles = new Vector3(0, 0, 150); break;
-        }
-    }
-
-    public void Update()
-    {
-        UpdateConditionGlow();
-
-        if (_isDragging && (!used || !CanDragCard()) || Input.GetMouseButtonDown(1))
-            CancelDrag();
-
-        // Mouse events
-        if (!_isDragging && IsPointerOverThisUIElement() && _cardSet)
-        {
-            HandleHoverEffects();
-            bool useMouseDown = onlyDisplay || !GameStateManager.Instance.IsCurrent<PlayingState>();
-            HandleCardUsage(useMouseDown && Input.GetMouseButtonDown(0));
-        }
-        else if (!_isDragging && _cardSet)
-        {
-            ResetHoverEffects();
-        }
-
-        UpdateTypesTitles();
-    }
-
+    // The card glows while one of its actions' conditions is met.
     private void UpdateConditionGlow()
     {
-        ApplyGlowState(HasPassingActionCondition());
+        GOList goList = GoList != null ? GoList : GetComponent<GOList>();
+        if (goList == null || !goList.HasValue("Glow"))
+            return;
+
+        GameObject glow = goList.GetValue("Glow");
+        if (glow != null)
+            glow.SetActive(HasPassingActionCondition());
     }
 
     private bool HasPassingActionCondition()
@@ -791,12 +473,7 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
             return false;
 
         CardPlayContext context = new CardPlayContext(
-            this,
-            _card,
-            playingState.player,
-            TargetSelection.Empty(_card.TargetDefinition),
-            playingState,
-            true);
+            this, _card, playingState.player, TargetSelection.Empty(_card.TargetDefinition), playingState, true);
 
         for (int actionIndex = 0; actionIndex < _card.Actions.Count; actionIndex++)
         {
@@ -812,57 +489,48 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
         return false;
     }
 
-    private void ApplyGlowState(bool active)
-    {
-        GOList goList = GoList != null ? GoList : GetComponent<GOList>();
-        if (goList == null || !goList.HasValue("Glow"))
-            return;
+    #endregion
 
-        GameObject glow = goList.GetValue("Glow");
-        if (glow != null)
-            glow.SetActive(active);
-    }
+    #region Hover
 
-    private bool washover;
-
-    private void HandleHoverEffects()
+    private void ApplyHoverEffects()
     {
         InfoPanel.gameObject.SetActive(true);
         siblingIndex = transform.GetSiblingIndex();
-        LerpPosition lerpPosition = GetFrontLerp();
+
         // A hovered card stands up straight and lifts straight up, though the hand fans it.
+        LerpPosition front = GetFrontLerp();
         Quaternion upright = Quaternion.Inverse(GetHandFanTilt());
-        lerpPosition.targetLocation = upright * new Vector3(0, hoverOffset + (GetLoweredHandHoverCompensation() * 5), 0);
-        lerpPosition.targetRotation = upright;
-        lerpPosition.targetScale = lerpPosition.startScale * hoverScale;
-        GetComponent<Canvas>().overrideSorting = true;
-        GetComponent<Canvas>().sortingOrder = sortingLayer;
-        // transform.SetSiblingIndex(50);
+        front.targetLocation = upright * new Vector3(0, hoverOffset + GetLoweredHandHoverCompensation() * 5, 0);
+        front.targetRotation = upright;
+        front.targetScale = front.startScale * hoverScale;
 
-
-        if (!_cardSet)
-            return;
-        if (_card.Actions.Count < 0)
-            return;
+        Canvas canvas = GetComponent<Canvas>();
+        canvas.overrideSorting = true;
+        canvas.sortingOrder = sortingLayer;
 
         foreach (AbstractAction action in _card.Actions)
-        {
             action.Hover();
-        }
-
-        if (!washover)
-        {
-
-        }
-
-        washover = true;
     }
 
-    // The hand slides down during the move phase; lift hovered hand cards by the same
-    // amount so they still rise to the normal, readable hover height.
+    internal void ResetHoverEffects()
+    {
+        InfoPanel.gameObject.SetActive(false);
+        LerpPosition front = GetFrontLerp();
+        front.targetLocation = Vector2.zero;
+        front.targetRotation = Quaternion.identity;
+        front.targetScale = front.startScale;
+        GetComponent<Canvas>().overrideSorting = false;
+
+        foreach (AbstractAction action in _card.Actions)
+            action.NotHover();
+    }
+
+    // The hand slides down during the move phase; lift hovered hand cards by the same amount so they still rise
+    // to the normal, readable hover height.
     private float GetLoweredHandHoverCompensation()
     {
-        if (onlyDisplay || Deck.Instance == null || !Deck.Instance.Hand.Contains(this))
+        if (!IsInHand())
             return 0f;
 
         PlayingState playingState = GameStateManager.Instance != null
@@ -872,71 +540,75 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
     }
 
     // The card's front (DisplayFront), which hover lifts, scales and straightens inside the card.
-    private LerpPosition GetFrontLerp()
+    internal LerpPosition GetFrontLerp()
     {
         return transform.GetChild(0).GetChild(0).GetComponent<LerpPosition>();
     }
 
-    // How far the hand fan tilts this card (see Deck.PositionHandCards). None outside the hand, so
-    // display cards and shop cards keep whatever rotation they're given.
-    private Quaternion GetHandFanTilt()
+    // How far the hand fan tilts this card (see Deck.PositionHandCards). None outside the hand, so display
+    // cards and shop cards keep whatever rotation they're given.
+    internal Quaternion GetHandFanTilt()
     {
-        if (onlyDisplay || Deck.Instance == null || !Deck.Instance.Hand.Contains(this))
-            return Quaternion.identity;
-
-        return transform.localRotation;
+        return IsInHand() ? transform.localRotation : Quaternion.identity;
     }
 
-    private void ResetHoverEffects()
+    private bool IsInHand()
     {
-        InfoPanel.gameObject.SetActive(false);
-        LerpPosition lerpPosition = GetFrontLerp();
-        lerpPosition.targetLocation = new Vector2(0, 0);
-        lerpPosition.targetRotation = Quaternion.identity;
-        lerpPosition.targetScale = lerpPosition.startScale * 1f;
-        GetComponent<Canvas>().overrideSorting = false;
-        foreach (AbstractAction action in _card.Actions)
-        {
-            action.NotHover();
-        }
-
-        washover = false;
+        return !onlyDisplay && Deck.Instance != null && Deck.Instance.Hand.Contains(this);
     }
 
-    private void HandleCardUsage(bool isLeftClick)
+    private bool IsPointerOverCard()
     {
+        // In the open deck view the cards sit in a scrolling list, so check the pointer directly.
+        if (onlyDisplay && DeckView.Instance != null && DeckView.Instance.IsOpen)
+            _isPointerOver = IsPointerInsideRaycastRect();
 
+        return _isPointerOver;
+    }
+
+    private bool IsPointerInsideRaycastRect()
+    {
+        RectTransform rect = transform.childCount == 0
+            ? GetComponent<RectTransform>()
+            : transform.GetChild(0) as RectTransform;
+        if (rect == null)
+            return false;
+
+        Canvas canvas = GetComponentInParent<Canvas>();
+        Camera eventCamera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay
+            ? canvas.worldCamera
+            : null;
+        return RectTransformUtility.RectangleContainsScreenPoint(rect, Input.mousePosition, eventCamera);
+    }
+
+    #endregion
+
+    #region Selecting and playing
+
+    // A click on the card. On display cards and outside fights it runs the click callback. In a fight the first
+    // click selects the card (starting its target pick or attack preview) and the second plays it.
+    internal void HandleCardUsage(bool isLeftClick)
+    {
         if (!_cardSet || inactive)
             return;
 
         bool wasUsed = used;
         PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
-        bool isPlayingState = playingState != null;
 
         if (isLeftClick)
         {
-            if (onlyDisplay)
+            if (onlyDisplay || playingState == null)
             {
-                if (CardClickedCallback == null)
-                    return;
+                if (CardClickedCallback != null)
+                {
+                    CardClickedCallback.Invoke();
+                    PlayCardClickSound();
+                }
 
-                CardClickedCallback.Invoke();
-                PlayCardClickSound();
                 return;
             }
 
-            if (!isPlayingState && CardClickedCallback != null)
-            {
-                CardClickedCallback.Invoke();
-                PlayCardClickSound();
-                return;
-            }
-
-            bool clickHasEnoughEnergy = RunInfo.Instance.CurrentEnergy >= ((CostOverride>-1)?CostOverride:_card.Cost);
-            bool clickIsPlayerTurn = isPlayingState && playingState.CanPlayerPlayCards;
-            bool clickCanPlayByRules = CanPlayByRules(out _) && HasPlayableTarget();
-
-            if (played || !clickHasEnoughEnergy || !clickIsPlayerTurn || !clickCanPlayByRules)
+            if (played || !CanPlayNow() || !HasPlayableTarget())
                 return;
 
             if (!wasUsed)
@@ -944,7 +616,7 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
                 Deck.Instance.SetHandToUnused();
                 used = true;
                 CardClickedCallback?.Invoke();
-                BeginSelectionOrPreview(playingState);
+                BeginTargetPickOrPreview(playingState);
                 PlayCardClickSound();
                 HexClickPlayerController.instance.UpdateMovableParticles(playingState);
                 return;
@@ -954,151 +626,27 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
         if (!wasUsed || onlyDisplay)
             return;
 
-        bool hasEnoughEnergy = RunInfo.Instance.CurrentEnergy >= ((CostOverride > -1) ? CostOverride : _card.Cost);
-        bool isPlayerTurn = isPlayingState && playingState.CanPlayerPlayCards;
-        bool canPlayByRules = CanPlayByRules(out _) && HasPlayableTarget();
-
-        if (isLeftClick && !played && hasEnoughEnergy && isPlayerTurn && canPlayByRules)
-        {
-            if (TryPlayFromCardClick())
-            {
-                HexClickPlayerController.instance.UpdateMovableParticles(GameStateManager.Instance.GetCurrent<PlayingState>());
-                return;
-            }
-        }
-
+        if (isLeftClick)
+            TryPlayFromCardClick();
 
         HexClickPlayerController.instance.UpdateMovableParticles(GameStateManager.Instance.GetCurrent<PlayingState>());
     }
 
-    private void BeginSelectionOrPreview(PlayingState playingState)
+    // A card that needs a target waits for the player to click one. Any other card shows which tiles its attacks
+    // hit; clicking one of them (or the card again) plays it.
+    private void BeginTargetPickOrPreview(PlayingState playingState)
     {
-        if (playingState == null)
-            return;
-
         TargetDefinition targetDefinition = CardTargetResolver.GetModifiedTargetDefinition(
-            this,
-            _card,
-            playingState.player,
-            playingState,
-            true);
+            this, _card, playingState.player, playingState, true);
 
         if (targetDefinition.RequiresWorldTarget)
         {
-            _waitingForManualAttackResolution = true;
+            _waitingForTarget = true;
             HexClickPlayerController.instance.BeginCardTargeting(this);
             return;
         }
 
         PreviewTargetlessAttacks();
-    }
-
-    private bool TryPlayFromCardClick()
-    {
-        if (GameStateManager.Instance.GetCurrent<PlayingState>() is not { } playingState)
-            return false;
-
-        if (!CardTargetResolver.TryResolveCardClickSelection(
-                this,
-                _card,
-                playingState.player,
-                playingState,
-                out TargetSelection selection))
-        {
-            return false;
-        }
-
-        if (HexClickPlayerController.instance != null)
-        {
-            HexClickPlayerController.instance.ClearPendingCardTargeting(false);
-            HexClickPlayerController.instance.ClearPendingNonManualAttackPreview();
-            HexClickPlayerController.instance.ClearAttackGlow();
-        }
-
-        return TryPlayWithTargets(selection);
-    }
-
-    public TargetSelection ResolveAvailableTargets(bool previewMode)
-    {
-        PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
-        return CardTargetResolver.ResolveAvailableTargets(
-            this,
-            _card,
-            playingState?.player,
-            playingState,
-            previewMode);
-    }
-
-    public void SetHoveredTargetPreview(TargetSelection selection)
-    {
-        _hoveredTargetPreviewSelection = selection;
-    }
-
-    public void ClearHoveredTargetPreview()
-    {
-        _hoveredTargetPreviewSelection = null;
-    }
-
-    public List<AbstractCardEvent> BuildPreviewEventsForSelection(TargetSelection selection)
-    {
-        if (GameStateManager.Instance.GetCurrent<PlayingState>() is not { } playingState)
-            return new List<AbstractCardEvent>();
-
-        CardPlayContext context = new CardPlayContext(
-            this,
-            _card,
-            playingState.player,
-            selection,
-            playingState,
-            true);
-
-        List<AbstractCardEvent> eventQueue = new List<AbstractCardEvent>();
-        for (int actionIndex = 0; actionIndex < _card.Actions.Count; actionIndex++)
-        {
-            CardPlayContext actionContext = context.WithActionIndex(actionIndex);
-            List<AbstractCardEvent> cardEvents = _card.Actions[actionIndex].Preview(actionContext);
-            if (cardEvents == null || cardEvents.Count == 0)
-                cardEvents = _card.Actions[actionIndex].Activate(actionContext);
-
-            foreach (AbstractCardEvent cardEvent in cardEvents)
-            {
-                cardEvent.PreviewSourceActionIndex = actionIndex;
-                eventQueue.Add(cardEvent);
-            }
-        }
-
-        return ApplyCardModifiers(
-            eventQueue,
-            previewMode: true);
-    }
-
-    public bool TryPlayWithTargets(TargetSelection selection)
-    {
-        bool hasEnoughEnergy = RunInfo.Instance.CurrentEnergy >= ((CostOverride > -1) ? CostOverride : _card.Cost);
-        bool isPlayerTurn = false;
-        if (GameStateManager.Instance.GetCurrent<PlayingState>() is { } playing)
-            isPlayerTurn = playing.CanPlayerPlayCards;
-
-        if (!used || played || onlyDisplay || !hasEnoughEnergy || !isPlayerTurn || !CanPlayByRules(out _))
-        {
-            CancelTargeting();
-            return false;
-        }
-
-        PlayCard(selection);
-        FinishManualAttackResolution();
-        return true;
-    }
-
-    private void PlayCardClickSound()
-    {
-        if (sound != null)
-            sound.PlaySound("hover", 0.5f);
-    }
-
-    private bool HasManualAttackAction()
-    {
-        return _card.Actions.Any(action => action is AttackAction);
     }
 
     private void PreviewTargetlessAttacks()
@@ -1120,281 +668,159 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
         if (attackCardEvents.Count > 0 || areaPositions.Count > 0)
         {
             HexClickPlayerController.instance.PreviewAttackEvents(attackCardEvents, areaPositions);
-            HexClickPlayerController.instance.BeginNonManualAttackPreview(attackCardEvents, this, areaPositions);
+            HexClickPlayerController.instance.BeginAttackPreview(attackCardEvents, this, areaPositions);
         }
     }
 
-    // Target types whose targets come from the card itself rather than a tile the player picks,
-    // so the resolved targets are kept when the card is previewed or played.
+    // Target types whose targets come from the card itself rather than a tile the player picks, so the resolved
+    // targets are kept when the card is previewed or played.
     private static bool KeepsTargetsWithoutPicking(TargetType targetType)
     {
         return targetType is TargetType.RandomEnemy or TargetType.EveryEnemy;
     }
 
-    public void CancelTargeting()
+    private bool TryPlayFromCardClick()
     {
-        RestoreDragVisuals();
-        _waitingForManualAttackResolution = false;
-        used = false;
-        _manualAttackFollowUpEvents.Clear();
-    }
-
-    private bool BeginManualAttackTargeting()
-    {
-        List<AttackCardEvent> attackCardEvents = BuildRestrictionPreviewEvents()
-            .OfType<AttackCardEvent>()
-            .Where(attackCardEvent => attackCardEvent.manual)
-            .Select(attackCardEvent => attackCardEvent.Copy())
-            .ToList();
-
-        if (attackCardEvents.Count == 0)
-            return false;
-
-        _waitingForManualAttackResolution = true;
-        HexClickPlayerController.instance.BeginCardAttack(attackCardEvents, this);
-        return true;
-    }
-
-    public bool TryStartManualAttackPlay(out List<AttackCardEvent> attackCardEvents)
-    {
-        if (!_waitingForManualAttackResolution)
+        if (GameStateManager.Instance.GetCurrent<PlayingState>() is not { } playingState ||
+            !CardTargetResolver.TryResolveCardClickSelection(this, _card, playingState.player, playingState,
+                out TargetSelection selection))
         {
-            attackCardEvents = new List<AttackCardEvent>();
             return false;
         }
 
-        bool hasEnoughEnergy = RunInfo.Instance.CurrentEnergy >= ((CostOverride>-1)?CostOverride:_card.Cost);
-        bool isPlayerTurn = false;
-        if (GameStateManager.Instance.GetCurrent<PlayingState>() is { } playing)
-            isPlayerTurn = playing.CanPlayerPlayCards;
-
-        if (!hasEnoughEnergy || !isPlayerTurn || !CanPlayByRules(out _))
+        if (HexClickPlayerController.instance != null)
         {
-            attackCardEvents = new List<AttackCardEvent>();
-            CancelManualAttackTargeting();
+            HexClickPlayerController.instance.ClearPendingCardTargeting(false);
+            HexClickPlayerController.instance.ClearPendingAttackPreview();
+            HexClickPlayerController.instance.ClearAttackGlow();
+        }
+
+        return TryPlayWithTargets(selection);
+    }
+
+    /// <summary>Plays the selected card on these targets, if it can still be played. Otherwise deselects it.</summary>
+    public bool TryPlayWithTargets(TargetSelection selection)
+    {
+        if (!used || played || onlyDisplay || !CanPlayNow())
+        {
+            CancelTargeting();
             return false;
         }
 
-        PlayCard(out attackCardEvents);
+        PlayCard(selection);
         return true;
     }
 
-    public bool TryPlayNonManualAttackPreview()
+    /// <summary>Plays the selected card whose attack preview is showing.</summary>
+    public bool TryPlayPreviewedAttack()
     {
-        bool hasEnoughEnergy = RunInfo.Instance.CurrentEnergy >= ((CostOverride > -1) ? CostOverride : _card.Cost);
-        bool isPlayerTurn = false;
-        if (GameStateManager.Instance.GetCurrent<PlayingState>() is { } playing)
-            isPlayerTurn = playing.CanPlayerPlayCards;
-
-        if (!used || played || onlyDisplay || !hasEnoughEnergy || !isPlayerTurn || !CanPlayByRules(out _))
+        if (!used || played || onlyDisplay || !CanPlayNow())
             return false;
 
         TargetSelection selection = TargetSelection.Empty(_card.TargetDefinition);
         if (GameStateManager.Instance.GetCurrent<PlayingState>() is { } playingState &&
-            CardTargetResolver.TryResolveCardClickSelection(
-                this,
-                _card,
-                playingState.player,
-                playingState,
-                out TargetSelection resolvedSelection))
+            CardTargetResolver.TryResolveCardClickSelection(this, _card, playingState.player, playingState,
+                out TargetSelection resolvedSelection) &&
+            KeepsTargetsWithoutPicking(resolvedSelection.Definition.TargetType))
         {
-            if (KeepsTargetsWithoutPicking(resolvedSelection.Definition.TargetType))
-                selection = resolvedSelection;
+            selection = resolvedSelection;
         }
 
         PlayCard(selection);
-        FinishManualAttackResolution();
         return true;
     }
 
+    // Pays for the card, counts it as played, resolves its events, and marks it played.
     private void PlayCard(TargetSelection selection)
     {
-        sound?.PlaySound("play", 0.5f);
-        int currentCost = (int)((CostOverride > -1) ? CostOverride : _card.Cost);
+        if (sound != null)
+            sound.PlaySound("play", 0.5f);
+
+        int cost = (int)CurrentCost;
         Player player = GameStateManager.Instance.GetCurrent<PlayingState>().player;
 
         BattleStats.CardsPlayedThisBattle += 1;
         BattleStats.CardsPlayedThisTurn += 1;
 
-        CardPlayContext context = new CardPlayContext(
-            this,
-            _card,
-            player,
-            selection ?? TargetSelection.Empty(_card.TargetDefinition),
-            GameStateManager.Instance.GetCurrent<PlayingState>(),
-            false);
+        CardEventPipeline.ActivateResolved(
+            Events.ForPlay(selection ?? TargetSelection.Empty(_card.TargetDefinition)),
+            player);
+        RunInfo.Instance.CurrentEnergy -= cost;
 
-        List<CardEventPreviewSnapshot> unusedBaseEventSnapshots;
-        List<AbstractCardEvent> eventQueue = ApplyCardModifiers(
-            BuildBaseEventQueue(out unusedBaseEventSnapshots, context),
-            previewMode: false);
-
-        CardEventPipeline.ActivateResolved(eventQueue, player);
-        RunInfo.Instance.CurrentEnergy -= currentCost;
+        _waitingForTarget = false;
+        used = true;
+        played = true;
     }
 
-    private void PlayCard(out List<AttackCardEvent> attackCardEvents)
+    /// <summary>Deselects the card and stops any target pick.</summary>
+    public void CancelTargeting()
     {
-        sound.PlaySound("play", 0.5f);
-        int currentCost = (int)((CostOverride > -1) ? CostOverride : _card.Cost);
-        Player player = GameStateManager.Instance.GetCurrent<PlayingState>().player;
-
-        BattleStats.CardsPlayedThisBattle += 1;
-        BattleStats.CardsPlayedThisTurn += 1;
-
-        List<CardEventPreviewSnapshot> unusedBaseEventSnapshots;
-        List<AbstractCardEvent> eventQueue = ApplyCardModifiers(
-            BuildBaseEventQueue(out unusedBaseEventSnapshots, previewMode: false),
-            previewMode: false);
-
-        List<AttackCardEvent> manualAttackEvents = new List<AttackCardEvent>();
-
-        // Extract attack actions for HexClick whatever its called
-        foreach (AbstractCardEvent cardEvent in eventQueue)
-        {
-            if (cardEvent is AttackCardEvent attackCardEvent && attackCardEvent.manual)
-            {
-                manualAttackEvents.Add(attackCardEvent);
-            }
-        }
-
-        List<AbstractCardEvent> manualAttackDeferredEvents =
-            CollectManualAttackDeferredEvents(eventQueue, manualAttackEvents);
-
-        // Remove attack actions
-        HashSet<AbstractCardEvent> manualAttackEventSet = new HashSet<AbstractCardEvent>(manualAttackEvents);
-        HashSet<AbstractCardEvent> manualAttackDeferredEventSet = new HashSet<AbstractCardEvent>(manualAttackDeferredEvents);
-        eventQueue.RemoveAll(item => manualAttackEventSet.Contains(item) || manualAttackDeferredEventSet.Contains(item));
-        attackCardEvents = manualAttackEvents;
-
-        // Activate queue (excluding manual attacks)
-        CardEventPipeline.ActivateResolved(eventQueue, player);
-
-        RunInfo.Instance.CurrentEnergy -= currentCost;
+        Drag.RestoreVisuals();
+        _waitingForTarget = false;
+        used = false;
     }
 
-    private List<AbstractCardEvent> CollectManualAttackDeferredEvents(
-        List<AbstractCardEvent> eventQueue,
-        List<AttackCardEvent> manualAttackEvents)
+    public void ResetPlayState()
     {
-        _manualAttackFollowUpEvents.Clear();
-        List<AbstractCardEvent> deferredEvents = new List<AbstractCardEvent>();
-
-        if (manualAttackEvents.Count == 0)
-            return deferredEvents;
-
-        foreach (AbstractCardEvent cardEvent in eventQueue)
-        {
-            if (manualAttackEvents.Contains(cardEvent))
-                continue;
-
-            AttackCardEvent attackEvent = FindManualAttackAboveEvent(eventQueue, manualAttackEvents, cardEvent);
-            if (attackEvent == null)
-                continue;
-
-            deferredEvents.Add(cardEvent);
-
-            if (!_manualAttackFollowUpEvents.TryGetValue(attackEvent, out List<AbstractCardEvent> attackFollowUps))
-            {
-                attackFollowUps = new List<AbstractCardEvent>();
-                _manualAttackFollowUpEvents[attackEvent] = attackFollowUps;
-            }
-
-            attackFollowUps.Add(cardEvent);
-        }
-
-        return deferredEvents;
+        Drag.Cancel();
+        used = false;
+        played = false;
+        _waitingForTarget = false;
     }
 
-    private bool PushEventShouldUseAttackTarget(PushEntityAwayCardEvent pushEvent)
+    private void PlayCardClickSound()
     {
-        return pushEvent.target == null &&
-               !pushEvent.useTargetPosition &&
-               pushEvent.PreviewSourceActionIndex >= 0 &&
-               pushEvent.PreviewSourceActionIndex < _card.Actions.Count &&
-               _card.Actions[pushEvent.PreviewSourceActionIndex] is PushEnemyAwayAction;
+        if (sound != null)
+            sound.PlaySound("hover", 0.5f);
     }
 
-    private AttackCardEvent FindManualAttackAboveEvent(
-        List<AbstractCardEvent> eventQueue,
-        List<AttackCardEvent> manualAttackEvents,
-        AbstractCardEvent followUpEvent)
+    #endregion
+
+    #region Targets, rules and previews
+
+    public TargetSelection ResolveAvailableTargets(bool previewMode)
     {
-        int eventIndex = eventQueue.IndexOf(followUpEvent);
-        if (eventIndex >= 0)
-        {
-            for (int i = eventIndex - 1; i >= 0; i--)
-            {
-                if (eventQueue[i] is AttackCardEvent attackEvent && attackEvent.manual)
-                    return attackEvent;
-            }
-        }
-
-        if (followUpEvent.PreviewSourceActionIndex >= 0)
-        {
-            AttackCardEvent closestSourceAttack = manualAttackEvents
-                .Where(attackEvent =>
-                    attackEvent.PreviewSourceActionIndex >= 0 &&
-                    attackEvent.PreviewSourceActionIndex < followUpEvent.PreviewSourceActionIndex)
-                .OrderByDescending(attackEvent => attackEvent.PreviewSourceActionIndex)
-                .FirstOrDefault();
-
-            if (closestSourceAttack != null)
-                return closestSourceAttack;
-        }
-
-        return null;
+        PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
+        return CardTargetResolver.ResolveAvailableTargets(this, _card, playingState?.player, playingState, previewMode);
     }
 
-    public void ActivateManualAttackFollowUps(
-        AttackCardEvent attackEvent,
-        AbstractEntity target,
-        CardEventResult previousResult = null)
+    public void SetHoveredTargetPreview(TargetSelection selection)
     {
-        if (attackEvent == null || target == null)
-            return;
-
-        if (!_manualAttackFollowUpEvents.TryGetValue(attackEvent, out List<AbstractCardEvent> followUpEvents))
-            return;
-
-        foreach (AbstractCardEvent followUpEvent in followUpEvents)
-        {
-            if (followUpEvent is ApplyStatusToEntityCardEvent applyStatusEvent && applyStatusEvent.target == null)
-            {
-                applyStatusEvent.target = target;
-            }
-            else if (followUpEvent is PushEntityAwayCardEvent pushEvent && PushEventShouldUseAttackTarget(pushEvent))
-            {
-                pushEvent.target = target;
-            }
-        }
-
-        Player player = GameStateManager.Instance.GetCurrent<PlayingState>().player;
-        CardEventContext context = new CardEventContext();
-        if (previousResult != null)
-            context.Record(previousResult);
-
-        CardEventPipeline.ActivateResolved(followUpEvents, player, context);
-
-        _manualAttackFollowUpEvents.Remove(attackEvent);
+        HoveredTargetPreview = selection;
     }
 
-    public bool CanPlayByRestrictions(out string blockedReason)
+    public void ClearHoveredTargetPreview()
     {
-        return CardPlayRestrictionSystem.CanPlay(this, out blockedReason);
+        HoveredTargetPreview = null;
     }
 
-    public bool CanPlayByCardRule()
+    public List<AbstractCardEvent> BuildPreviewEventsForSelection(TargetSelection selection)
     {
-        return _card.CanPlayRule == null || _card.CanPlayRule(_card);
+        return Events.ForTargetPreview(selection);
     }
 
+    public List<AbstractCardEvent> BuildRestrictionPreviewEvents()
+    {
+        return Events.ForRestrictionCheck();
+    }
+
+    // Affordable, the player's card phase, and allowed by every restriction and the card's own rule.
+    private bool CanPlayNow()
+    {
+        return RunInfo.Instance.CurrentEnergy >= CurrentCost &&
+               GameStateManager.Instance != null &&
+               GameStateManager.Instance.GetCurrent<PlayingState>() is { } playingState &&
+               playingState.CanPlayerPlayCards &&
+               CanPlayByRules(out _);
+    }
+
+    /// <summary>Whether the play restrictions in force and the card's own play rule allow it.</summary>
     public bool CanPlayByRules(out string blockedReason)
     {
-        if (!CanPlayByRestrictions(out blockedReason))
+        if (!CardPlayRestrictionSystem.CanPlay(this, out blockedReason))
             return false;
 
-        if (!CanPlayByCardRule())
+        if (_card.CanPlayRule != null && !_card.CanPlayRule(_card))
         {
             blockedReason = "";
             return false;
@@ -1403,170 +829,15 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
         return true;
     }
 
+    // Outside fights every card counts as having a target.
     public bool HasPlayableTarget()
     {
-        if (GameStateManager.Instance == null ||
-            !GameStateManager.Instance.IsCurrent<PlayingState>())
-        {
+        if (GameStateManager.Instance == null || !GameStateManager.Instance.IsCurrent<PlayingState>())
             return true;
-        }
 
         PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
-        return CardTargetResolver.HasPlayableTargets(
-            this,
-            _card,
-            playingState.player,
-            playingState);
+        return CardTargetResolver.HasPlayableTargets(this, _card, playingState.player, playingState);
     }
 
-    public List<AbstractCardEvent> BuildRestrictionPreviewEvents()
-    {
-        int previousCardsPlayedThisBattle = BattleStats.CardsPlayedThisBattle;
-        int previousCardsPlayedThisTurn = BattleStats.CardsPlayedThisTurn;
-
-        try
-        {
-            BattleStats.CardsPlayedThisBattle += 1;
-            BattleStats.CardsPlayedThisTurn += 1;
-
-            List<CardEventPreviewSnapshot> unusedBaseEventSnapshots;
-            return ApplyCardModifiers(
-                BuildBaseEventQueue(out unusedBaseEventSnapshots, previewMode: true),
-                previewMode: true);
-        }
-        catch (Exception exception)
-        {
-            Debug.LogWarning("Could not build card restriction preview events for " + name + ": " + exception.Message);
-            return new List<AbstractCardEvent>();
-        }
-        finally
-        {
-            BattleStats.CardsPlayedThisBattle = previousCardsPlayedThisBattle;
-            BattleStats.CardsPlayedThisTurn = previousCardsPlayedThisTurn;
-        }
-    }
-
-    private List<AbstractCardEvent> BuildBaseEventQueue(
-        out List<CardEventPreviewSnapshot> baseEventSnapshots,
-        bool previewMode)
-    {
-        PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
-        TargetSelection targetSelection = TargetSelection.Empty(_card.TargetDefinition);
-        if (previewMode)
-        {
-            TargetSelection availableTargets = ResolveAvailableTargets(true);
-
-            if (_hoveredTargetPreviewSelection != null)
-            {
-                targetSelection = _hoveredTargetPreviewSelection;
-            }
-            else
-            {
-                // A general card-text preview has no world selection. Keeping every
-                // available target here made targeted actions silently use the first
-                // nearby entity, even when the player was not hovering it.
-                targetSelection = availableTargets.Definition.CanPlayFromCardClick
-                    ? availableTargets
-                    : TargetSelection.Empty(availableTargets.Definition);
-            }
-        }
-
-        CardPlayContext context = new CardPlayContext(
-            this,
-            _card,
-            playingState?.player,
-            targetSelection,
-            playingState,
-            previewMode);
-
-        return BuildBaseEventQueue(out baseEventSnapshots, context);
-    }
-
-    private List<AbstractCardEvent> BuildBaseEventQueue(
-        out List<CardEventPreviewSnapshot> baseEventSnapshots,
-        CardPlayContext context)
-    {
-        baseEventSnapshots = new List<CardEventPreviewSnapshot>();
-        List<AbstractCardEvent> eventQueue = new List<AbstractCardEvent>();
-
-        for (int actionIndex = 0; actionIndex < _card.Actions.Count; actionIndex++)
-        {
-            CardPlayContext actionContext = context.WithActionIndex(actionIndex);
-            List<AbstractCardEvent> cardEvents = _card.Actions[actionIndex].Activate(actionContext);
-
-            foreach (AbstractCardEvent cardEvent in cardEvents)
-            {
-                cardEvent.PreviewSourceActionIndex = actionIndex;
-                baseEventSnapshots.Add(new CardEventPreviewSnapshot(cardEvent));
-                eventQueue.Add(cardEvent);
-            }
-        }
-
-        return eventQueue;
-    }
-
-    private List<AbstractCardEvent> ApplyCardModifiers(List<AbstractCardEvent> eventQueue, bool previewMode)
-    {
-        PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
-        return CardEventPipeline.Apply(eventQueue, playingState?.player, _card, CardStatus, previewMode);
-    }
-
-    public void FinishManualAttackResolution()
-    {
-        if (this == null)
-            return;
-
-        _waitingForManualAttackResolution = false;
-        used = true;
-        played = true;
-        _manualAttackFollowUpEvents.Clear();
-    }
-
-
-    bool IsPointerOverThisUIElement()
-    {
-        if (ShouldUseDeckViewHover())
-        {
-            isPointerOver = IsPointerInsideRaycastRect();
-            return isPointerOver;
-        }
-
-        return isPointerOver;
-    }
-
-    private bool ShouldUseDeckViewHover()
-    {
-        return onlyDisplay && DeckView.Instance != null && DeckView.Instance.IsOpen;
-    }
-
-    private bool IsPointerInsideOwnRect()
-    {
-        RectTransform rectTransform = GetComponent<RectTransform>();
-        if (rectTransform == null)
-            return false;
-
-        return IsPointerInsideRect(rectTransform);
-    }
-
-    private bool IsPointerInsideRect(RectTransform rectTransform)
-    {
-        Canvas canvas = GetComponentInParent<Canvas>();
-        Camera eventCamera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay
-            ? canvas.worldCamera
-            : null;
-
-        return RectTransformUtility.RectangleContainsScreenPoint(
-            rectTransform,
-            Input.mousePosition,
-            eventCamera);
-    }
-
-    private bool IsPointerInsideRaycastRect()
-    {
-        if (transform.childCount == 0)
-            return IsPointerInsideOwnRect();
-
-        RectTransform raycastRect = transform.GetChild(0) as RectTransform;
-        return raycastRect != null && IsPointerInsideRect(raycastRect);
-    }
+    #endregion
 }

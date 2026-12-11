@@ -293,7 +293,7 @@ namespace StateManager
                 HexGridManager.Instance.GetWorldHexObject(pos).GetComponent<HexPreviewHandler>().ClearPreviewEvents();
 
             HexClickPlayerController.instance?.ClearMovableParticles();
-            HexClickPlayerController.instance?.ClearPendingAttacks();
+            HexClickPlayerController.instance?.ClearPendingCardActions();
 
             // Last: the cleanup above still uses the tiles, and the player was moved off the board earlier in
             // Exit, so it isn't destroyed with them. The next fight builds its own board from its encounter.
