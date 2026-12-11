@@ -980,30 +980,31 @@ namespace StateManager
         #region Spawning
 
         /// <summary>
-        /// Spawns an ally from the enemies database on a tile during a fight. It joins the other allies in the
-        /// turn order, so it acts at the end of the player's turn. Fails when the name isn't an ally in the
-        /// database, or the tile isn't on the board or already has someone standing on it.
+        /// Places an entity from the enemies database on a tile during a fight, like a turret (an ally) or a
+        /// crystal (a neutral). An ally joins the other allies in the turn order, so it acts at the end of the
+        /// player's turn; a neutral never takes a turn. Fails when the entry's side in the database isn't the one
+        /// asked for, or the tile isn't on the board or already has someone standing on it.
         /// </summary>
-        public bool TrySpawnAlly(string allyName, Vector2Int position, out AbstractEntity ally)
+        public bool TryPlaceEntity(string entryName, EnemiesData.Side side, Vector2Int position, out AbstractEntity placed)
         {
-            ally = null;
-            if (!Spawner.TryGetEntry(allyName, "ally", out EnemiesData.EnemyEntry entry))
+            placed = null;
+            if (!Spawner.TryGetEntry(entryName, side.ToString().ToLowerInvariant(), out EnemiesData.EnemyEntry entry))
                 return false;
 
-            if (entry.side != EnemiesData.Side.Ally)
+            if (entry.side != side)
             {
-                Debug.LogError($"Cannot spawn '{allyName}' as an ally: its side in the enemies database is {entry.side}, not Ally.");
+                Debug.LogError($"Cannot place '{entryName}' as {side}: its side in the enemies database is {entry.side}.");
                 return false;
             }
 
             if (!CanSpawnOn(position))
                 return false;
 
-            ally = Spawner.Spawn(entry, position, true);
-            if (ally == null)
+            placed = Spawner.Spawn(entry, position, true);
+            if (placed == null)
                 return false;
 
-            entities.Add(ally);
+            entities.Add(placed);
             RefreshTurnOrderAfterEntitySpawn();
             return true;
         }

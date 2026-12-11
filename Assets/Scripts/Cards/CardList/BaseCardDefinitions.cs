@@ -319,6 +319,21 @@ namespace Cards.CardList
         );
     }
 
+    // -- Crystal --
+    // Places the enemies database's "Crystal" entry, whose side must be Neutral (it never takes a turn).
+    [CardDefinition("Crystallize")]
+    public sealed class Crystallize : CardDefinition
+    {
+        public override string DisplayName => "Crystallize";
+        public override Rarity Rarity => Rarity.Common;
+        public override CardSet CardSet => CardSet.Base;
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.EmptyTile, 2);
+        public override bool CanShowInShop => true;
+        public override List<AbstractAction> BuildActions() => Actions(
+            new SpawnCrystalAction(2, "basic", null)
+        );
+    }
+
     // -- Powers --
     // A power lasts the rest of the combat and shows on the power shelf (see PowerStatus).
     [CardDefinition("Static Field")]
