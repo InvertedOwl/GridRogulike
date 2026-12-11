@@ -159,7 +159,7 @@ namespace Entities
             plannedActionSprite.transform.GetChild(0).GetComponent<TextMeshProUGUI>().text = text;
             LayoutRebuilder.ForceRebuildLayoutImmediate(plannedActionSprite.GetComponent<RectTransform>());
             _intentVisible = true;
-            ApplyIntentHoverState(IsMouseHoveringThisEntity(), force: true);
+            ApplyIntentHoverState(IsMouseOverEntity(), force: true);
         }
 
         /// <summary>
@@ -199,7 +199,7 @@ namespace Entities
             if (!_intentVisible || plannedActionSprite == null)
                 return;
 
-            ApplyIntentHoverState(IsMouseHoveringThisEntity());
+            ApplyIntentHoverState(IsMouseOverEntity());
         }
 
         private void ApplyIntentHoverState(bool isHovered, bool force = false)
