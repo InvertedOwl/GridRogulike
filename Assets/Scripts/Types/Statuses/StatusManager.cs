@@ -35,6 +35,7 @@ namespace Types.Statuses
             CacheIcon<VolatileStatus>("Volatile");
             CacheIcon<DizzyStatus>("Dizzy");
             CacheIcon<ShieldCarryoverStatus>("ShieldCarryover");
+            // Powers (PowerStatus) get no icon on purpose: they show on the PowerShelf, off the entity.
         }
 
         private void CacheIcon<T>(string name) where T : AbstractStatus

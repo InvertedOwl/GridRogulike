@@ -83,6 +83,12 @@ public class InfoPanelManager : MonoBehaviour
 
     public string FormatTextForInfo(string info)
     {
+        return FormatText(info);
+    }
+
+    // Swaps stat names and card tags (like <attack>) in action text for their values and icons.
+    public static string FormatText(string info)
+    {
         if (string.IsNullOrEmpty(info))
             return string.Empty;
 

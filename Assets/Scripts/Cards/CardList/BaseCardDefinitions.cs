@@ -304,4 +304,19 @@ namespace Cards.CardList
             new SpawnTurretAction(2, "basic", null)
         );
     }
+
+    // -- Powers --
+    // A power lasts the rest of the combat and shows on the power shelf (see PowerStatus).
+    [CardDefinition("Static Field")]
+    public sealed class StaticField : CardDefinition
+    {
+        public override string DisplayName => "Static Field";
+        public override Rarity Rarity => Rarity.Uncommon;
+        public override CardSet CardSet => CardSet.Base;
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.Self);
+        public override bool CanShowInShop => true;
+        public override List<AbstractAction> BuildActions() => Actions(
+            new GainPowerAction(1, "basic", null, () => new Types.Statuses.StaticFieldPower(3))
+        );
+    }
 }

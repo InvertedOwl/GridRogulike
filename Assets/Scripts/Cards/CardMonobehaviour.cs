@@ -633,6 +633,19 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
                     isPassiveAction = true;
                     break;
 
+                // Shown like a rule: the power's name and what it does, in its color.
+                case GainPowerAction gainPowerAction when gainPowerAction.ShownPower != null:
+                    PowerStatus power = gainPowerAction.ShownPower;
+                    text = Instantiate(GoList.GetValue("environPrefab"), MainPanel.transform);
+                    EnvironMonobehavior powerPanel = text.GetComponent<EnvironMonobehavior>();
+                    powerPanel.SetEnviron(power.PowerName, FormatTextForInfo(power.Description), power.Color);
+                    InfoPanel.AddTextSources(new[] { powerPanel.title, powerPanel.description });
+                    text.transform.localScale = new Vector3(4.5f, 4.5f, 1);
+                    posY -= 140;
+                    setText = false;
+                    isPassiveAction = true;
+                    break;
+
                 default:
                     text = Instantiate(GoList.GetValue("normalPrefab"), MainPanel.transform);
                     break;

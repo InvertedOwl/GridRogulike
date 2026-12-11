@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Cards;
+using Cards.Actions;
 using Cards.CardList;
 using Cards.CardStatuses;
 using Entities;
@@ -20,6 +21,9 @@ public class Deck : MonoBehaviour
     private List<CardMonobehaviour> _discard = new List<CardMonobehaviour>();
     private List<CardMonobehaviour> _hand = new List<CardMonobehaviour>();
     private List<CardMonobehaviour> _scrap = new List<CardMonobehaviour>();
+    // Power cards played this combat. Out of the draw and discard piles, so they can't be drawn or
+    // fetched again, and back in the deck once the combat is over (see ResetDeck).
+    private List<CardMonobehaviour> _powers = new List<CardMonobehaviour>();
 
     public RandomState _randomDeck;
     public static Deck Instance;
@@ -30,6 +34,8 @@ public class Deck : MonoBehaviour
     public Transform playTransform;
 
     public Transform scrapTransform;
+    [Tooltip("Where played power cards sit during combat, like the other pile spots (a sibling of the draw, discard and scrap spots). Uses the scrap spot if empty.")]
+    public Transform powersTransform;
 
     // The hand fans out: a card tilts and dips more the further it sits from the middle of the hand,
     // so the cards at either end of a full hand get the whole angle and dip, and a small hand barely fans.
@@ -43,6 +49,13 @@ public class Deck : MonoBehaviour
     public List<CardMonobehaviour> Discard { get { return _discard; } }
     public List<CardMonobehaviour> Hand { get { return _hand; } }
     public List<CardMonobehaviour> Scrap { get { return _scrap; } }
+    public List<CardMonobehaviour> Powers { get { return _powers; } }
+
+    // A card that gives a power goes to the powers pile when played, not the discard.
+    public static bool IsPowerCard(CardMonobehaviour card)
+    {
+        return card != null && card.Card.Actions != null && card.Card.Actions.Any(action => action is GainPowerAction);
+    }
 
     private RectTransform _handRect;
     private bool _layoutDirty = true;
@@ -91,6 +104,7 @@ public class Deck : MonoBehaviour
         foreach (var card in _discard) card.SetInactive(inactive, darken);
         foreach (var card in _hand) card.SetInactive(inactive, darken);
         foreach (var card in _scrap) card.SetInactive(inactive, darken);
+        foreach (var card in _powers) card.SetInactive(inactive, darken);
         MarkPlayabilityDirty();
     }
 
@@ -257,6 +271,7 @@ public class Deck : MonoBehaviour
             hash = hash * 31 + GetRoundedVectorHash(drawTransform != null ? drawTransform.localPosition : Vector3.zero);
             hash = hash * 31 + GetRoundedVectorHash(discardTransform != null ? discardTransform.localPosition : Vector3.zero);
             hash = hash * 31 + GetRoundedVectorHash(scrapTransform != null ? scrapTransform.localPosition : Vector3.zero);
+            hash = hash * 31 + GetRoundedVectorHash(powersTransform != null ? powersTransform.localPosition : Vector3.zero);
 
             RectTransform handRect = GetHandRect();
             hash = hash * 31 + (handRect != null ? Mathf.RoundToInt(handRect.rect.width * 100f) : 0);
@@ -264,6 +279,7 @@ public class Deck : MonoBehaviour
             hash = AppendPileSignature(hash, _discard, true);
             hash = AppendPileSignature(hash, _hand, true);
             hash = AppendPileSignature(hash, _scrap, false);
+            hash = AppendPileSignature(hash, _powers, false);
             return hash;
         }
     }
@@ -399,7 +415,10 @@ public class Deck : MonoBehaviour
     private void RemovePlayed(CardMonobehaviour cardMonobehaviour)
     {
         cardMonobehaviour.ResetPlayState();
-        _discard.Add(cardMonobehaviour);
+        if (IsPowerCard(cardMonobehaviour))
+            _powers.Add(cardMonobehaviour);
+        else
+            _discard.Add(cardMonobehaviour);
         _hand.Remove(cardMonobehaviour);
         _removingPlayed.Remove(cardMonobehaviour);
         MarkHandLayoutDirty();
@@ -495,6 +514,7 @@ public class Deck : MonoBehaviour
         Purge(_draw, card);
         Purge(_discard, card);
         Purge(_scrap, card);
+        Purge(_powers, card);
 
         PositionHandCards(0);
         MarkPlayabilityDirty();
@@ -555,11 +575,13 @@ public class Deck : MonoBehaviour
 
     public void ResetDeck()
     {
-        // IMPORTANT: Scrap does NOT get returned to draw.
+        // IMPORTANT: Scrap does NOT get returned to draw. Played powers do: they're only out for one combat.
         _draw.AddRange(_hand);
         _draw.AddRange(_discard);
+        _draw.AddRange(_powers);
         _hand.Clear();
         _discard.Clear();
+        _powers.Clear();
         _pendingHandCardStatuses.Clear();
         MarkHandLayoutDirty();
         MarkPlayabilityDirty();
@@ -853,6 +875,10 @@ public class Deck : MonoBehaviour
             foreach (CardMonobehaviour card in _hand)
                 SendToPile(card, drawTransform.localPosition);
 
+            // Out of combat, played powers are back in the deck.
+            foreach (CardMonobehaviour card in _powers)
+                SendToPile(card, drawTransform.localPosition);
+
             if (scrapTransform != null)
             {
                 foreach (CardMonobehaviour card in _scrap)
@@ -924,6 +950,10 @@ public class Deck : MonoBehaviour
         if (scrapTransform != null)
             foreach (CardMonobehaviour card in _scrap)
                 SendToPile(card, scrapTransform.localPosition);
+
+        Transform powersPile = powersTransform != null ? powersTransform : scrapTransform != null ? scrapTransform : discardTransform;
+        foreach (CardMonobehaviour card in _powers)
+            SendToPile(card, powersPile.localPosition);
 
         RememberLayoutSignature();
     }

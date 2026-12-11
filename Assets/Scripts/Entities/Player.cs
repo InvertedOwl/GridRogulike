@@ -59,6 +59,9 @@ namespace Entities
 
         public override void EndTurn()
         {
+            // Runs the player's statuses' OnEndTurn (powers like Static Field, Poison, Fall).
+            base.EndTurn();
+
             foreach (CardMonobehaviour card in Deck.Instance.Hand)
             {
                 if (card.CardStatus?.NotPlayed != null)
