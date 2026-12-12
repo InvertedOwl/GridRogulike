@@ -180,64 +180,11 @@ namespace Entities.Enemies
             }
 
             PlayingState state = GameStateManager.Instance.GetCurrent<PlayingState>();
-            List<AbstractAction> actions = new List<AbstractAction>(self.plannedAction);
-
-            for (int i = 0; i < actions.Count;)
+            foreach (List<AbstractAction> landing in GroupActionsThatLandTogether(new List<AbstractAction>(self.plannedAction)))
             {
-                AbstractAction action = actions[i];
-                if (action is DirectionalAttackAction)
-                {
-                    int runStartIndex = i;
-                    while (i < actions.Count && actions[i] is DirectionalAttackAction)
-                        i++;
-
-                    foreach (DirectionalAttackActionGroup group in BuildDirectionalAttackGroups(actions, runStartIndex, i))
-                    {
-                        bool activatedAny = false;
-                        bool attackWindupUsed = false;
-                        float delay = 0f;
-
-                        foreach (AbstractAction groupedAction in group.Actions)
-                        {
-                            if (!TryExecuteActionWithoutDelay(
-                                    groupedAction,
-                                    state,
-                                    suppressRepeatedAttackWindup: true,
-                                    ref attackWindupUsed))
-                            {
-                                continue;
-                            }
-
-                            activatedAny = true;
-                            delay = Mathf.Max(delay, GetActionDelay(groupedAction));
-                        }
-
-                        if (activatedAny)
-                            yield return new WaitForSeconds(delay);
-                    }
-
-                    continue;
-                }
-
-                if (action is AreaAttackAction)
-                {
-                    // Every tile lands together, with one wind-up and one pause, instead of a pause per tile.
-                    i++;
-                    bool areaWindupUsed = false;
-                    if (TryExecuteActionWithoutDelay(
-                            action,
-                            state,
-                            suppressRepeatedAttackWindup: true,
-                            ref areaWindupUsed))
-                    {
-                        yield return new WaitForSeconds(GetActionDelay(action));
-                    }
-
-                    continue;
-                }
-
-                i++;
-                yield return ExecuteActionWithDefaultDelay(action, state);
+                yield return ResolveActionsTogether(landing, state);
+                if (!GameStateManager.Instance.IsCurrent<PlayingState>())
+                    yield break;
             }
 
             self.plannedAction.Clear();
@@ -246,92 +193,43 @@ namespace Entities.Enemies
             _hasPrePlanned = false;
         }
 
-        private IEnumerator ExecuteActionWithDefaultDelay(AbstractAction action, PlayingState state)
+        protected override bool CanStillExecute(AbstractAction action, PlayingState state)
         {
-            _plannedActionSources.TryGetValue(action, out Vector2Int plannedSource);
-            Vector2Int? source = _plannedActionSources.ContainsKey(action) ? plannedSource : null;
-
-            if (!EnemyActionValidator.CanExecuteAction(action, self, state, source))
-            {
-                self.ClearNextTurnActionPreviewForAction(action);
-                yield break;
-            }
-
-            OnBeforeAction(action);
-
-            WorldEventContext context = new WorldEventContext();
-            foreach (AbstractWorldEvent modifiedEvent in self.ModifyEvents(action.Activate(Cards.CardPlayContext.ForEntity(self, previewMode: false))))
-            {
-                if (!EnemyActionValidator.CanExecuteEvent(modifiedEvent, self, state))
-                {
-                    if (modifiedEvent is AttackWorldEvent)
-                        self.ClearNextTurnActionPreviewForAction(action);
-
-                    continue;
-                }
-
-                OnBeforeEvent(modifiedEvent);
-                WorldEventResult result = modifiedEvent.ActivateWithResult(self, context);
-                context.Record(result);
-
-                if (modifiedEvent is AttackWorldEvent || modifiedEvent is MoveWorldEvent)
-                    self.ClearNextTurnActionPreviewForAction(action);
-
-                yield return new WaitForSeconds(GetActionDelay(action));
-            }
-
-            WorldEventPipeline.NotifyCardResolved(context);
-            OnAfterAction(action);
+            Vector2Int? source = _plannedActionSources.TryGetValue(action, out Vector2Int plannedSource)
+                ? plannedSource
+                : null;
+            return EnemyActionValidator.CanExecuteAction(action, self, state, source);
         }
 
-        private bool TryExecuteActionWithoutDelay(
-            AbstractAction action,
-            PlayingState state,
-            bool suppressRepeatedAttackWindup,
-            ref bool attackWindupUsed)
+        protected override bool CanStillExecute(AbstractWorldEvent worldEvent, PlayingState state)
         {
-            _plannedActionSources.TryGetValue(action, out Vector2Int plannedSource);
-            Vector2Int? source = _plannedActionSources.ContainsKey(action) ? plannedSource : null;
+            return EnemyActionValidator.CanExecuteEvent(worldEvent, self, state);
+        }
 
-            if (!EnemyActionValidator.CanExecuteAction(action, self, state, source))
+        // Which planned actions land together. Beams in a row land together per direction, and an area attack's
+        // tiles land together. Every other action lands on its own, so the turn waits between them.
+        private static List<List<AbstractAction>> GroupActionsThatLandTogether(List<AbstractAction> actions)
+        {
+            List<List<AbstractAction>> landings = new List<List<AbstractAction>>();
+            for (int i = 0; i < actions.Count;)
             {
-                self.ClearNextTurnActionPreviewForAction(action);
-                return false;
-            }
-
-            OnBeforeAction(action);
-
-            bool activatedAny = false;
-            WorldEventContext context = new WorldEventContext();
-            foreach (AbstractWorldEvent modifiedEvent in self.ModifyEvents(action.Activate(Cards.CardPlayContext.ForEntity(self, previewMode: false))))
-            {
-                if (!EnemyActionValidator.CanExecuteEvent(modifiedEvent, self, state))
+                if (actions[i] is DirectionalAttackAction)
                 {
-                    if (modifiedEvent is AttackWorldEvent)
-                        self.ClearNextTurnActionPreviewForAction(action);
+                    int runStartIndex = i;
+                    while (i < actions.Count && actions[i] is DirectionalAttackAction)
+                        i++;
+
+                    foreach (DirectionalAttackActionGroup group in BuildDirectionalAttackGroups(actions, runStartIndex, i))
+                        landings.Add(group.Actions);
 
                     continue;
                 }
 
-                bool isAttackEvent = modifiedEvent is AttackWorldEvent;
-                if (!isAttackEvent || !suppressRepeatedAttackWindup || !attackWindupUsed)
-                {
-                    OnBeforeEvent(modifiedEvent);
-                    if (isAttackEvent)
-                        attackWindupUsed = true;
-                }
-
-                WorldEventResult result = modifiedEvent.ActivateWithResult(self, context);
-                context.Record(result);
-                activatedAny = true;
-
-                if (isAttackEvent)
-                    self.ClearNextTurnActionPreviewForAction(action);
+                landings.Add(new List<AbstractAction> { actions[i] });
+                i++;
             }
 
-            WorldEventPipeline.NotifyCardResolved(context);
-            OnAfterAction(action);
-            return activatedAny;
+            return landings;
         }
 
         private static List<DirectionalAttackActionGroup> BuildDirectionalAttackGroups(

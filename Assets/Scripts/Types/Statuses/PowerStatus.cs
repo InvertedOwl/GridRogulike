@@ -71,7 +71,8 @@ namespace Types.Statuses
         /// <summary>
         /// Runs the trigger actions as this power's entity, through the same pipeline as a card (so other
         /// statuses still modify them), then announces the trigger. A power that fires on
-        /// <see cref="AbstractStatus.OnCardResolved"/> hears its own play resolve; this ignores that.
+        /// <see cref="AbstractStatus.OnCardResolved"/> hears its own play resolve; this ignores that. In a fight
+        /// the play lands over time, so the power counts as firing until it has.
         /// </summary>
         protected void Fire()
         {
@@ -80,6 +81,7 @@ namespace Types.Statuses
 
             IReadOnlyList<AbstractAction> actions = TriggerActions;
             _firing = true;
+            bool resolving = false;
             try
             {
                 CardPlayContext context = CardPlayContext.ForEntity(Entity, previewMode: false);
@@ -89,16 +91,34 @@ namespace Types.Statuses
                     AbstractAction action = actions[i];
                     action.entity = Entity;
                     List<AbstractWorldEvent> actionEvents = action.Activate(context.WithActionIndex(i));
-                    if (actionEvents != null)
-                        events.AddRange(actionEvents);
+                    if (actionEvents == null)
+                        continue;
+
+                    // Each action's events land together, and the next action waits for them.
+                    foreach (AbstractWorldEvent worldEvent in actionEvents)
+                    {
+                        if (worldEvent != null)
+                            worldEvent.PreviewSourceActionIndex = i;
+                    }
+
+                    events.AddRange(actionEvents);
                 }
 
                 if (events.Count > 0)
-                    WorldEventPipeline.Activate(events, Entity);
+                {
+                    resolving = true;
+                    WorldEventPipeline.Activate(events, Entity, onResolved: _ => _firing = false);
+                }
+            }
+            catch
+            {
+                _firing = false;
+                throw;
             }
             finally
             {
-                _firing = false;
+                if (!resolving)
+                    _firing = false;
             }
 
             AnnounceTrigger(actions);

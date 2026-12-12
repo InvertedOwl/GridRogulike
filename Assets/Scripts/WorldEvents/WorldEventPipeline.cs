@@ -162,18 +162,31 @@ namespace WorldEvents
             List<AbstractWorldEvent> eventQueue,
             AbstractEntity sourceEntity,
             Card? card = null,
-            CardStatusDatabase.CardStatus cardStatus = null)
+            CardStatusDatabase.CardStatus cardStatus = null,
+            System.Action<WorldEventContext> onResolved = null)
         {
             ActivateResolved(
                 Apply(eventQueue, sourceEntity, card, cardStatus),
-                sourceEntity);
+                sourceEntity,
+                onResolved: onResolved);
         }
 
+        /// <summary>
+        /// Resolves events whose modifiers are already applied. In a fight they go to the fight's
+        /// <see cref="WorldEventRunner"/> and land over time, one action at a time: after whatever is already
+        /// resolving, or right after the event landing now if that event set them off. Outside a fight they land
+        /// at once. <paramref name="onResolved"/> runs once they have all landed.
+        /// </summary>
+        /// <returns>The play's context. In a fight its results fill in as the events land.</returns>
         public static WorldEventContext ActivateResolved(
             List<AbstractWorldEvent> eventQueue,
             AbstractEntity sourceEntity,
-            WorldEventContext context = null)
+            WorldEventContext context = null,
+            System.Action<WorldEventContext> onResolved = null)
         {
+            if (TryGetRunner(out WorldEventRunner runner))
+                return runner.Enqueue(eventQueue, sourceEntity, context, onResolved: onResolved).Context;
+
             // A caller that passes its own context (nested events) is still mid-play, so only the
             // call that created the context reports the play as resolved.
             bool ownsPlay = context == null;
@@ -191,7 +204,19 @@ namespace WorldEvents
             if (ownsPlay)
                 NotifyCardResolved(context);
 
+            onResolved?.Invoke(context);
             return context;
+        }
+
+        // The fight's runner, if a fight is on.
+        private static bool TryGetRunner(out WorldEventRunner runner)
+        {
+            runner = null;
+            if (GameStateManager.Instance == null || !GameStateManager.Instance.IsCurrent<PlayingState>())
+                return false;
+
+            runner = GameStateManager.Instance.GetCurrent<PlayingState>().EventRunner;
+            return runner != null;
         }
 
         /// <summary>

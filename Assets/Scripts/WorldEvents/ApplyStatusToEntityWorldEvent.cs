@@ -8,6 +8,8 @@ namespace WorldEvents
 {
     public class ApplyStatusToEntityWorldEvent : AbstractWorldEvent
     {
+        public override float DurationSeconds => WorldEventTiming.BeatSeconds;
+
         public AbstractEntity target;
         public AbstractStatus status;
 

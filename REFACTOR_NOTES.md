@@ -258,6 +258,20 @@ Card-text names stay as they are: `CardActionPreview` and `CardPreviewKeys` desc
 
 ---
 
+## World events take time
+
+Events now set the pace of a fight, instead of fixed waits in the enemy code. In a fight, everything that resolves events goes through `PlayingState.EventRunner` (`WorldEvents/WorldEventRunner.cs`): card plays, enemy and ally turns, tile and battle tile triggers, powers, and queued next-turn actions. `WorldEventPipeline.ActivateResolved` hands its events to the runner during a fight, and lands them at once outside one.
+
+- **How long an event takes:** `AbstractWorldEvent.DurationSeconds`, in seconds at animation speed 1. Events you watch on the board (attacks, moves, pushes, swaps, teleports, spawns, battle tiles, shield, heals, self-damage, statuses, crystal bursts) take one beat, `WorldEventTiming.BeatSeconds` (1/3 s, what an enemy action used to wait). Card, energy, step, money and restriction events take no time. The animation speed setting scales it.
+- **What lands together:** the events of one action (same `PreviewSourceActionIndex`) land at once, and the next action waits for the longest of them. A card with two attack actions waits a beat between them; one action that hits three enemies hits them together. Enemies land each planned action on its own, beams in a row together per direction, and an area attack's tiles together, as before.
+- **Reactions go next:** something an event sets off while it lands (a crystal bursting, a tile the player is pushed onto) goes right after it, before the rest of the play. A reaction that passes the play's context joins the play, so statuses that wait for the play to end (Mark) see the whole chain as one play.
+- **Plays go in order.** A play started while others resolve waits its turn. `IsResolvingEvents` is true until everything has landed. Until then the player can't move, play cards, redraw, or end the turn (an end turn press goes through once the events land), and the hand keeps its look instead of dimming.
+- **Turns wait for events.** A turn starts after the last one's end-of-turn effects land. An enemy acts after its start-of-turn effects land (an ally plans again if they ran), and its turn ends after its own events and their reactions. The 0.25 s pauses around an enemy turn stay: they're for the camera.
+- **Crystal bursts** are `CrystalBurstWorldEvent`s now: a burst lands a beat after the hit that set it off, so a chain goes off one crystal at a time. "Once per play" is tracked per play, since plays can now overlap.
+- **"If it defeated an enemy" follow-ups** land with the conditional event, as part of its action.
+
+The enemy behaviors' `GetActionDelay`, `ExecuteActionWithDefaultDelay` and `TryExecuteActionWithoutDelay` are gone. `AbstractEntityBehavior.ResolveActionsTogether` lands a set of actions as one play; `EnemyBrainBehavior` overrides `CanStillExecute` to check its planned actions and events as they land.
+
 ## Removed code
 
 - **The manual-attack queue** (unreachable since the target-system rewrite in `a184d4b`: nothing called `BeginManualAttackTargeting`):

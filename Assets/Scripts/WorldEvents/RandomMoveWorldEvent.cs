@@ -9,6 +9,8 @@ namespace WorldEvents
 {
     public class RandomMoveWorldEvent : AbstractWorldEvent
     {
+        public override float DurationSeconds => WorldEventTiming.BeatSeconds;
+
         public int distance;
         private readonly RandomState _random;
 

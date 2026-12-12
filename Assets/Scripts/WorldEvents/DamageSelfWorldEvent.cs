@@ -6,6 +6,8 @@ namespace WorldEvents
 {
     public class DamageSelfWorldEvent : AbstractWorldEvent
     {
+        public override float DurationSeconds => WorldEventTiming.BeatSeconds;
+
         public int Amount { get; }
 
         public DamageSelfWorldEvent(int amount)

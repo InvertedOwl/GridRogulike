@@ -20,33 +20,107 @@ namespace Entities.Enemies
                 yield break;
             }
 
-            foreach (AbstractAction action in self.plannedAction)
+            PlayingState state = GameStateManager.Instance.GetCurrent<PlayingState>();
+            foreach (AbstractAction action in new List<AbstractAction>(self.plannedAction))
             {
-                OnBeforeAction(action);
-
-                WorldEventContext context = new WorldEventContext();
-                foreach (AbstractWorldEvent modifiedEvent in self.ModifyEvents(action.Activate(Cards.CardPlayContext.ForEntity(self, previewMode: false))))
-                {
-                    OnBeforeEvent(modifiedEvent);
-                    WorldEventResult result = modifiedEvent.ActivateWithResult(self, context);
-                    context.Record(result);
-
-                    if (modifiedEvent is AttackWorldEvent || modifiedEvent is MoveWorldEvent)
-                        self.ClearNextTurnActionPreviewForAction(action);
-
-                    yield return new WaitForSeconds(GetActionDelay(action));
-                }
-
-                WorldEventPipeline.NotifyCardResolved(context);
-                OnAfterAction(action);
+                yield return ResolveActionsTogether(new List<AbstractAction> { action }, state);
+                if (!GameStateManager.Instance.IsCurrent<PlayingState>())
+                    yield break;
             }
 
             self.plannedAction.Clear();
         }
 
-        protected virtual float GetActionDelay(AbstractAction action)
+        /// <summary>
+        /// Lands the events of these actions together, as one play on the fight's
+        /// <see cref="WorldEventRunner"/>: one wind-up, then as long as the longest of the events takes. Waits until
+        /// they, and anything they set off, have landed. An action or event that can no longer happen is skipped,
+        /// and its warning on the board cleared.
+        /// </summary>
+        protected IEnumerator ResolveActionsTogether(List<AbstractAction> actions, PlayingState state)
         {
-            return 2f * (1 / (GameSettings.AnimationSpeed * 6));
+            if (state == null)
+                yield break;
+
+            List<AbstractAction> acting = new List<AbstractAction>();
+            List<AbstractWorldEvent> events = new List<AbstractWorldEvent>();
+            Dictionary<AbstractWorldEvent, AbstractAction> eventActions = new Dictionary<AbstractWorldEvent, AbstractAction>();
+
+            foreach (AbstractAction action in actions)
+            {
+                if (!CanStillExecute(action, state))
+                {
+                    self.ClearNextTurnActionPreviewForAction(action);
+                    continue;
+                }
+
+                OnBeforeAction(action);
+                acting.Add(action);
+                foreach (AbstractWorldEvent worldEvent in self.ModifyEvents(
+                             action.Activate(Cards.CardPlayContext.ForEntity(self, previewMode: false))))
+                {
+                    if (worldEvent == null)
+                        continue;
+
+                    events.Add(worldEvent);
+                    eventActions[worldEvent] = action;
+                }
+            }
+
+            if (events.Count > 0)
+            {
+                bool windupUsed = false;
+                WorldEventHooks hooks = new WorldEventHooks
+                {
+                    CanActivate = worldEvent =>
+                    {
+                        if (CanStillExecute(worldEvent, state))
+                            return true;
+
+                        if (worldEvent is AttackWorldEvent)
+                            self.ClearNextTurnActionPreviewForAction(eventActions[worldEvent]);
+
+                        return false;
+                    },
+                    BeforeActivate = worldEvent =>
+                    {
+                        // Attacks that land together share one wind-up.
+                        if (worldEvent is AttackWorldEvent)
+                        {
+                            if (windupUsed)
+                                return;
+
+                            windupUsed = true;
+                        }
+
+                        OnBeforeEvent(worldEvent);
+                    },
+                    AfterActivate = (worldEvent, _) =>
+                    {
+                        // The warning goes once the attack or move it showed has happened.
+                        if (worldEvent is AttackWorldEvent || worldEvent is MoveWorldEvent)
+                            self.ClearNextTurnActionPreviewForAction(eventActions[worldEvent]);
+                    }
+                };
+
+                WorldEventRunner.Play play = state.EventRunner.Enqueue(events, self, hooks: hooks, landTogether: true);
+                yield return play.WaitUntilResolved();
+            }
+
+            foreach (AbstractAction action in acting)
+                OnAfterAction(action);
+        }
+
+        /// <summary>Whether a planned action can still happen now (its target may have moved or died).</summary>
+        protected virtual bool CanStillExecute(AbstractAction action, PlayingState state)
+        {
+            return true;
+        }
+
+        /// <summary>Whether one of an action's events can still happen as it lands.</summary>
+        protected virtual bool CanStillExecute(AbstractWorldEvent worldEvent, PlayingState state)
+        {
+            return true;
         }
 
         protected virtual void OnBeforeAction(AbstractAction action) { }

@@ -163,6 +163,15 @@ public class Deck : MonoBehaviour
             return;
 
         PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
+
+        // While events land the player can't play, but the hand keeps its look instead of flickering dark for
+        // a moment after every card. It catches up once they've landed (PlayingState refreshes it then).
+        if (playingState.IsResolvingEvents)
+        {
+            _playabilityDirty = true;
+            return;
+        }
+
         foreach (CardMonobehaviour card in _hand)
         {
             bool lit = card.IsWaitingForTarget
@@ -441,6 +450,13 @@ public class Deck : MonoBehaviour
     // The discard button: a fresh hand, after a short pause to see the old one go.
     public void DiscardButton()
     {
+        // Not while a card's events are still landing.
+        if (GameStateManager.Instance != null &&
+            GameStateManager.Instance.GetCurrent<PlayingState>() is { IsResolvingEvents: true })
+        {
+            return;
+        }
+
         StartCoroutine(DiscardThenDrawHand());
     }
 

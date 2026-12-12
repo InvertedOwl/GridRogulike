@@ -7,6 +7,8 @@ namespace WorldEvents
 {
     public class MoveWorldEvent : AbstractWorldEvent
     {
+        public override float DurationSeconds => WorldEventTiming.BeatSeconds;
+
         public int distance;
         public string direction;
 

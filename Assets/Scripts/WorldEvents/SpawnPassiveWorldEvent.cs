@@ -9,6 +9,8 @@ namespace WorldEvents
 {
     public class SpawnPassiveWorldEvent : AbstractWorldEvent
     {
+        public override float DurationSeconds => WorldEventTiming.BeatSeconds;
+
         private string _passive;
 
         public SpawnPassiveWorldEvent(string passive)

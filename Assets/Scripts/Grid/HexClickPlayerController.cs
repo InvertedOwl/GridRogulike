@@ -255,7 +255,7 @@ namespace Grid
             _lastHexClickFrame = Time.frameCount;
             PlayingState state = GameStateManager.Instance.GetCurrent<PlayingState>();
 
-            if (state.CurrentTurn.entityType != EntityType.Player || !state.AllowUserInput)
+            if (state.CurrentTurn.entityType != EntityType.Player || !state.AllowUserInput || state.IsResolvingEvents)
                 return;
 
             if (TryPlayPendingPreviewCard(hexPosition, state) || TryPlayPendingCardTarget(hexPosition, state))
@@ -427,6 +427,22 @@ namespace Grid
                 }
 
                 yield return new WaitForSeconds(0.3f / GameSettings.AnimationSpeed);
+
+                // A tile the player stepped on lands its events before the next step.
+                if (state.IsResolvingEvents)
+                    yield return state.EventRunner.WaitUntilIdle();
+                if (!GameStateManager.Instance.IsCurrent<PlayingState>())
+                {
+                    isMoving = false;
+                    yield break;
+                }
+
+                if (state.player == null || state.player.Health <= 0)
+                {
+                    isMoving = false;
+                    state.CaptureFinish();
+                    yield break;
+                }
 
                 if (state.player.positionRowCol != stepTo.Value)
                     break;

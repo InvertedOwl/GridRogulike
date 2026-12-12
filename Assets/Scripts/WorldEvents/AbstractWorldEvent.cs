@@ -131,7 +131,18 @@ namespace WorldEvents
 
     public abstract class AbstractWorldEvent
     {
+        /// <summary>
+        /// The card or entity action this event came from. Previews use it to match events to actions, and
+        /// <see cref="WorldEventRunner"/> lands the events of one action together.
+        /// </summary>
         public int PreviewSourceActionIndex = -1;
+
+        /// <summary>
+        /// How long the board shows this event before the next action's events land, in seconds at animation
+        /// speed 1. Events you watch happen on the board take <see cref="WorldEventTiming.BeatSeconds"/>; card,
+        /// energy and other bookkeeping events take no time.
+        /// </summary>
+        public virtual float DurationSeconds => 0f;
 
         public virtual Dictionary<string, PreviewValue> GetPreviewValues()
         {

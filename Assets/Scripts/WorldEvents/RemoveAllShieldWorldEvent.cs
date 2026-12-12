@@ -6,6 +6,8 @@ namespace WorldEvents
 {
     public class RemoveAllShieldWorldEvent : AbstractWorldEvent
     {
+        public override float DurationSeconds => WorldEventTiming.BeatSeconds;
+
         public override Dictionary<string, PreviewValue> GetPreviewValues()
         {
             return new Dictionary<string, PreviewValue>();

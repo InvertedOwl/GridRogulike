@@ -10,6 +10,8 @@ namespace WorldEvents
 {
     public class ShieldWorldEvent: AbstractWorldEvent
     {
+        public override float DurationSeconds => WorldEventTiming.BeatSeconds;
+
         private const string ShieldFxKey = "MagicBuffBlue";
 
         public int amount;

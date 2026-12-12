@@ -12,6 +12,8 @@ namespace WorldEvents
 {
     public class AttackWorldEvent: AbstractWorldEvent
     {
+        public override float DurationSeconds => WorldEventTiming.BeatSeconds;
+
         public const string DefaultAttackHitFxKey = "SmallExplosionFire";
 
         public Vector2Int position;

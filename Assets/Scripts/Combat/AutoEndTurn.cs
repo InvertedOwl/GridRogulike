@@ -31,6 +31,7 @@ namespace StateManager.Combat
             if (!GameSettings.AutoEndTurn ||
                 !_state.AllowUserInput ||
                 !_state.IsPlayerTurnActive() ||
+                _state.IsResolvingEvents ||
                 Deck.Instance == null ||
                 HexClickPlayerController.instance == null)
             {

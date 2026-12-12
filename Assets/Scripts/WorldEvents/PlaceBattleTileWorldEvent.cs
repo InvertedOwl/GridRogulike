@@ -7,6 +7,8 @@ namespace WorldEvents
 {
     public class PlaceBattleTileWorldEvent : AbstractWorldEvent
     {
+        public override float DurationSeconds => WorldEventTiming.BeatSeconds;
+
         public string DefinitionId { get; }
         public Vector2Int TargetPosition { get; }
         public int Power { get; }

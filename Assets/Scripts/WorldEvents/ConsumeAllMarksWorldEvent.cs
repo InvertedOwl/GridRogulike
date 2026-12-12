@@ -10,6 +10,8 @@ namespace WorldEvents
     // the event finds the Marked entities itself.
     public class ConsumeAllMarksWorldEvent : AbstractWorldEvent
     {
+        public override float DurationSeconds => WorldEventTiming.BeatSeconds;
+
         public override void Activate(AbstractEntity entity)
         {
             if (GameStateManager.Instance == null || !GameStateManager.Instance.IsCurrent<PlayingState>())

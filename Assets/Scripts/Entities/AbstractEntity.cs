@@ -190,13 +190,12 @@ namespace Entities
 
             ForEachStatus(status => status.OnStartTurn());
 
+            // Each queued action is its own play. In a fight they land one after another, over time.
             foreach (AbstractAction action in nextTurnActions)
             {
-                WorldEventContext context = new WorldEventContext();
-                foreach (AbstractWorldEvent worldEvent in ModifyEvents(action.Activate(Cards.CardPlayContext.ForEntity(this, previewMode: false))))
-                    context.Record(worldEvent.ActivateWithResult(this, context));
-
-                WorldEventPipeline.NotifyCardResolved(context);
+                WorldEventPipeline.ActivateResolved(
+                    ModifyEvents(action.Activate(Cards.CardPlayContext.ForEntity(this, previewMode: false))),
+                    this);
             }
 
             nextTurnActions.Clear();

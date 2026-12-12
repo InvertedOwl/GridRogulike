@@ -7,6 +7,8 @@ namespace WorldEvents
 {
     public class SwapEntitiesWorldEvent : AbstractWorldEvent
     {
+        public override float DurationSeconds => WorldEventTiming.BeatSeconds;
+
         public AbstractEntity first;
         public AbstractEntity second;
         public bool useSourceAsFirst;

@@ -108,6 +108,10 @@ namespace StateManager
         // Allies a card told to take an extra turn now (see TriggerAllies), and the routine running them.
         private readonly Queue<NonPlayerEntity> _alliesToTrigger = new();
         private Coroutine _triggerAlliesCoroutine;
+        // An entity's turn has ended and the next starts once its end-of-turn events have landed.
+        private bool _endingTurn;
+        // The player pressed end turn while events were landing; it goes through once they have.
+        private bool _endTurnQueued;
 
         private CombatCamera _combatCamera;
         private TurnOrder _turnOrder;
@@ -120,6 +124,7 @@ namespace StateManager
         private EntitySpawner _spawner;
         private AutoEndTurn _autoEndTurn;
         private CrystalBursts _crystals;
+        private WorldEventRunner _eventRunner;
 
         public CombatCamera CombatCamera => _combatCamera ??= new CombatCamera(
             cameraFollowRig, zoomCamera, cameraFollowSpeed, cameraResetDuration, () => player);
@@ -129,6 +134,13 @@ namespace StateManager
         public EnemyScaling EnemyScaling => _enemyScaling ??= new EnemyScaling(
             enemyScalingStartLayer, enemyHealthScalePerMapLayer, enemyDamageScalePerMapLayer);
         public CrystalBursts Crystals => _crystals ??= new CrystalBursts(this);
+
+        /// <summary>Lands the fight's world events over time (see <see cref="WorldEventRunner"/>).</summary>
+        public WorldEventRunner EventRunner => _eventRunner ??= CreateEventRunner();
+
+        /// <summary>Whether world events are still landing. The player can't act until they have.</summary>
+        public bool IsResolvingEvents => _eventRunner != null && _eventRunner.IsBusy;
+
         private TurnOrder TurnOrder => _turnOrder ??= new TurnOrder(entities);
         private EnemyPlanner EnemyPlanner => _enemyPlanner ??= new EnemyPlanner(this, TurnOrder);
         private TileCountdowns TileCountdowns => _tileCountdowns ??= new TileCountdowns(this);
@@ -154,8 +166,9 @@ namespace StateManager
         public bool IsMovePhaseActive => CurrentTurnPhase == TurnPhase.Move;
         public bool IsCardPhaseActive => CurrentTurnPhase == TurnPhase.Card;
         public bool IsEnemyTurnPhaseActive => CurrentTurnPhase == TurnPhase.Enemy;
-        public bool CanPlayerMove => IsMovePhaseActive && AllowUserInput && IsPlayerTurnActive();
-        public bool CanPlayerPlayCards => IsCardPhaseActive && AllowUserInput && IsPlayerTurnActive();
+        public bool CanPlayerMove => IsMovePhaseActive && AllowUserInput && IsPlayerTurnActive() && !IsResolvingEvents;
+        public bool CanPlayerPlayCards =>
+            IsCardPhaseActive && AllowUserInput && IsPlayerTurnActive() && !IsResolvingEvents;
 
         // Where the player started this fight.
         public Vector2Int PlayerStartPosition { get; private set; }
@@ -184,6 +197,9 @@ namespace StateManager
         public override void Enter()
         {
             _finishCoroutine = null;
+            _endingTurn = false;
+            _endTurnQueued = false;
+            EventRunner.Clear();
             PlayWindowInSound();
             playingHealth.targetLocation = Vector3.zero;
             BattleTiles.Reset();
@@ -253,6 +269,10 @@ namespace StateManager
 
         public override void Exit()
         {
+            // Whatever hasn't landed yet is dropped with the fight.
+            EventRunner.Clear();
+            _endingTurn = false;
+            _endTurnQueued = false;
             UnsubscribeFromRunInfoEvents();
             CombatCamera.End();
             CombatCamera.Follow(null);
@@ -613,6 +633,14 @@ namespace StateManager
                 return;
             }
 
+            if (IsResolvingEvents)
+            {
+                if (!_endTurnQueued)
+                    StartCoroutine(EndTurnAfterEvents());
+
+                return;
+            }
+
             if (IsMovePhaseActive)
             {
                 ActivateCardPhase();
@@ -638,8 +666,21 @@ namespace StateManager
             TurnsLeftManager.UpdateTurnsLeftVisuals();
         }
 
+        private IEnumerator EndTurnAfterEvents()
+        {
+            _endTurnQueued = true;
+            yield return EventRunner.WaitUntilIdle();
+            _endTurnQueued = false;
+
+            if (Manager.IsCurrent<PlayingState>())
+                PlayerEndTurn();
+        }
+
         public void EntityEndTurn()
         {
+            if (_endingTurn)
+                return;
+
             AbstractEntity entity = CurrentTurn;
             entity.ClearNextTurnActionPreviews();
             entity.EndTurn();
@@ -650,10 +691,25 @@ namespace StateManager
                 PlayerRestrictions.EndPlayerTurn();
             }
 
+            _endingTurn = true;
+            StartCoroutine(StartNextTurnAfterEvents());
+        }
+
+        // End-of-turn effects (powers, tiles) land before the next turn starts. With nothing landing, this all
+        // happens right away, inside EntityEndTurn.
+        private IEnumerator StartNextTurnAfterEvents()
+        {
+            if (IsResolvingEvents)
+                yield return EventRunner.WaitUntilIdle();
+
+            _endingTurn = false;
+            if (!Manager.IsCurrent<PlayingState>())
+                yield break;
+
             if (GetFightOutcome() != FightOutcome.Ongoing)
             {
                 CaptureFinish();
-                return;
+                yield break;
             }
 
             HexClickPlayerController.instance.UpdateMovableParticles(this);
@@ -700,13 +756,57 @@ namespace StateManager
                 yield break;
             }
 
+            bool startEffectsLanding = IsResolvingEvents;
+
+            // The pauses are for the camera moving between turns. The turn itself takes as long as its events.
             yield return new WaitForSeconds(TurnPauseSeconds);
+
+            // Its start-of-turn effects (powers, queued actions) land first.
+            if (IsResolvingEvents)
+                yield return EventRunner.WaitUntilIdle();
+            if (!Manager.IsCurrent<PlayingState>())
+                yield break;
+
+            // An ally planned against the board as its turn started; those effects may have changed it since.
+            if (startEffectsLanding && entity.entityType == EntityType.Friendly && entity.Health > 0)
+                EnemyPlanner.Plan(entity, showIntent: true, actingNow: true);
+
             yield return entity.behavior.MakeTurn();
+            if (IsResolvingEvents)
+                yield return EventRunner.WaitUntilIdle();
+
             yield return new WaitForSeconds(TurnPauseSeconds);
+            if (!Manager.IsCurrent<PlayingState>())
+                yield break;
+
             EntityEndTurn();
         }
 
         private static float TurnPauseSeconds => 0.25f / GameSettings.AnimationSpeed;
+
+        private WorldEventRunner CreateEventRunner()
+        {
+            WorldEventRunner runner = new WorldEventRunner(this);
+            runner.Settled += OnEventsSettled;
+            return runner;
+        }
+
+        // Everything has landed: end the fight if a side won, and show the player what they can do now.
+        private void OnEventsSettled()
+        {
+            if (!Manager.IsCurrent<PlayingState>())
+                return;
+
+            CaptureFinish();
+            if (_finishCoroutine != null || !Manager.IsCurrent<PlayingState>() || !IsPlayerTurnActive())
+                return;
+
+            if (IsMovePhaseActive)
+                HexClickPlayerController.instance?.UpdateMovableParticles(this);
+
+            Deck.Instance?.MarkPlayabilityDirty();
+            Deck.Instance?.UpdatePlayability();
+        }
 
         /// <summary>
         /// Every living ally spawned from the named enemies database entry (like "Turret") takes an extra turn
@@ -757,6 +857,11 @@ namespace StateManager
 
                 yield return new WaitForSeconds(TurnPauseSeconds);
                 yield return ally.behavior.MakeTurn();
+                if (IsResolvingEvents)
+                    yield return EventRunner.WaitUntilIdle();
+                if (!Manager.IsCurrent<PlayingState>())
+                    yield break;
+
                 ally.ClearNextTurnActionPreviews();
 
                 // Plan its real turn again, so its intent shows what it'll do at the end of the player's turn.
@@ -881,6 +986,10 @@ namespace StateManager
         private IEnumerator HandlePlayerWinAfterDeaths()
         {
             AllowUserInput = false;
+
+            // The rest of what's landing finishes first, like the gold from the card that won.
+            if (IsResolvingEvents)
+                yield return EventRunner.WaitUntilIdle();
 
             float waitSeconds = GetLongestPendingDeathAnimation();
             if (waitSeconds > 0f)

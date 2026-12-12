@@ -6,6 +6,8 @@ namespace WorldEvents
 {
     public class HealSelfWorldEvent : AbstractWorldEvent
     {
+        public override float DurationSeconds => WorldEventTiming.BeatSeconds;
+
         private readonly int _heal;
         public int Heal => _heal;
 

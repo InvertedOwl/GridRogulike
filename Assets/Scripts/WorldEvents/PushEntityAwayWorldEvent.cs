@@ -9,6 +9,8 @@ namespace WorldEvents
 {
     public class PushEntityAwayWorldEvent : AbstractWorldEvent
     {
+        public override float DurationSeconds => WorldEventTiming.BeatSeconds;
+
         public AbstractEntity target;
         public Vector2Int targetPosition;
         public int distance;

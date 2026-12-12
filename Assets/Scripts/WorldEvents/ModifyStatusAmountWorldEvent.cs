@@ -8,6 +8,8 @@ namespace WorldEvents
 {
     public class ModifyStatusAmountWorldEvent : AbstractWorldEvent
     {
+        public override float DurationSeconds => WorldEventTiming.BeatSeconds;
+
         private readonly AbstractStatus _status;
         private readonly int _delta;
 

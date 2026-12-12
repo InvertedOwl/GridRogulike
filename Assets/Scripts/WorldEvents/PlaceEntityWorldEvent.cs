@@ -12,6 +12,8 @@ namespace WorldEvents
     /// </summary>
     public class PlaceEntityWorldEvent : AbstractWorldEvent
     {
+        public override float DurationSeconds => WorldEventTiming.BeatSeconds;
+
         public string EntryName { get; }
         public EnemiesData.Side Side { get; }
         public Vector2Int TargetPosition { get; }

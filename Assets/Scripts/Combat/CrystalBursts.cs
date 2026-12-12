@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using WorldEvents;
 using Entities;
 using Grid;
@@ -11,7 +12,8 @@ namespace StateManager.Combat
     /// Crystals burst when attacked: the crystal attacks every enemy and every other crystal within
     /// <see cref="BurstRadius"/> for <see cref="BurstDamage"/>. A crystal hit by a burst bursts too, so crystals set
     /// each other off in a chain. Each crystal bursts at most once per play (one card, one enemy action, one tile
-    /// trigger), so two crystals can't keep setting each other off.
+    /// trigger), so two crystals can't keep setting each other off. A burst lands a beat after the hit that set it
+    /// off (see <see cref="CrystalBurstWorldEvent"/>), so a chain goes off one crystal at a time.
     /// </summary>
     public class CrystalBursts
     {
@@ -23,9 +25,10 @@ namespace StateManager.Combat
         private const string HitFxKey = "LaserExplosionBlue";
 
         private readonly PlayingState _state;
-        // Crystals that already burst during the current play.
-        private readonly HashSet<AbstractEntity> _burstThisPlay = new HashSet<AbstractEntity>();
-        private WorldEventContext _currentPlay;
+        // The crystals that already burst in each play. Plays can overlap (a tile trigger landing in the middle of
+        // a card), so this is kept per play, and forgotten with the play.
+        private readonly ConditionalWeakTable<WorldEventContext, HashSet<AbstractEntity>> _burstByPlay =
+            new ConditionalWeakTable<WorldEventContext, HashSet<AbstractEntity>>();
 
         public CrystalBursts(PlayingState state)
         {
@@ -38,29 +41,33 @@ namespace StateManager.Combat
         }
 
         /// <summary>
-        /// Call once an attack has landed, with everyone it hit (alive when it landed). Any crystal among them bursts,
-        /// even if the hit killed it. The bursts resolve as part of the same play, so statuses that wait for the
+        /// Call once an attack has landed, with everyone it hit (alive when it landed). Any crystal among them bursts
+        /// next, even if the hit killed it. The bursts are part of the same play, so statuses that wait for the
         /// play to finish (like Mark) treat the whole chain as one play.
         /// </summary>
         public void OnAttacked(IEnumerable<AbstractEntity> attacked, WorldEventContext play)
         {
-            // Every play has its own context, so a new one means the last play's chain is over.
-            if (!ReferenceEquals(play, _currentPlay))
-            {
-                _currentPlay = play;
-                _burstThisPlay.Clear();
-            }
+            if (play == null)
+                return;
 
+            HashSet<AbstractEntity> burst = _burstByPlay.GetOrCreateValue(play);
             foreach (AbstractEntity crystal in attacked.Where(IsCrystal).ToList())
             {
-                if (_burstThisPlay.Add(crystal))
-                    Burst(crystal, play);
+                if (burst.Add(crystal))
+                {
+                    WorldEventPipeline.ActivateResolved(
+                        new List<AbstractWorldEvent> { new CrystalBurstWorldEvent() }, crystal, play);
+                }
             }
         }
 
-        private void Burst(AbstractEntity crystal, WorldEventContext play)
+        /// <summary>
+        /// The crystal bursts now: it attacks every enemy and every other crystal within range, as part of the play.
+        /// Called by <see cref="CrystalBurstWorldEvent"/> as it lands.
+        /// </summary>
+        public void Burst(AbstractEntity crystal, WorldEventContext play)
         {
-            if (HexGridManager.Instance == null)
+            if (crystal == null || HexGridManager.Instance == null)
                 return;
 
             if (FXManager.Instance != null)
@@ -83,9 +90,10 @@ namespace StateManager.Combat
             if (attacks.Count == 0)
                 return;
 
-            // The crystal's attacks follow the usual rules (height, tiles, the targets' statuses). Passing the
-            // play's context keeps them part of that play instead of finishing it early.
-            WorldEventPipeline.ActivateResolved(WorldEventPipeline.Apply(attacks, crystal), crystal, play);
+            // The crystal's attacks follow the usual rules (height, tiles, the targets' statuses) and land with the
+            // burst. A crystal they hit bursts next, in the same play.
+            foreach (AbstractWorldEvent attack in WorldEventPipeline.Apply(attacks, crystal))
+                play.Record(attack.ActivateWithResult(crystal, play));
         }
     }
 }

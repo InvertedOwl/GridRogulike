@@ -10,6 +10,8 @@ namespace WorldEvents
 {
     public class ApplyStatusSelfWorldEvent: AbstractWorldEvent
     {
+        public override float DurationSeconds => WorldEventTiming.BeatSeconds;
+
         public AbstractStatus status;
 
         public ApplyStatusSelfWorldEvent(AbstractStatus status)
