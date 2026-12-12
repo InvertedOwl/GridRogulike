@@ -15072,7 +15072,7 @@ RectTransform:
   m_GameObject: {fileID: 900554493}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 2}
+  m_LocalScale: {x: 2, y: 2, z: 2}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 6097504617308708760}
@@ -22446,6 +22446,7 @@ MonoBehaviour:
   enemyScalingStartLayer: 1
   enemyHealthScalePerMapLayer: 0.05
   enemyDamageScalePerMapLayer: 0.05
+  firstBattleEnemyHealth: 0.5
   initialMapRadius: 4
   generatedTileType: basic
   tileHeightNoiseScale: 0.3
