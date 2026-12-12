@@ -60,6 +60,10 @@ namespace Entities.Enemies
             brainBehavior.enabled = thinks;
             entity.behavior = thinks ? brainBehavior : null;
 
+            // Only something with a brain plans, so only it gets an intent bubble. Without this, neutrals and
+            // brainless enemies would keep the prefab's example bubble, since the planner never touches them.
+            intent.gameObject.SetActive(thinks);
+
             ApplyLook(entry);
             ApplyUiPlacement(entry);
         }

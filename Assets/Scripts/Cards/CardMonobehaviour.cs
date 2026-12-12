@@ -72,6 +72,8 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
     private bool _isPointerOver;
     // Selected and waiting for the player to click one of its target tiles.
     private bool _waitingForTarget;
+    // Played while an earlier play was still landing: it waits in the play queue (see CardPlayQueue).
+    private bool _queued;
     private Color? _rangeBgDefaultColor;
     // Each normal action's text, to refresh with preview numbers.
     private readonly Dictionary<TextMeshProUGUI, AbstractAction> _actionTexts = new();
@@ -80,6 +82,8 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
 
     public Card Card => _card;
     public bool IsWaitingForTarget => _waitingForTarget;
+    /// <summary>Played while an earlier play was landing, and waiting in the play queue for its turn.</summary>
+    public bool IsQueued => _queued;
     /// <summary>The target the player is hovering while picking one; previews use it.</summary>
     public TargetSelection HoveredTargetPreview { get; private set; }
 
@@ -179,7 +183,7 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
 
     internal bool CanDragCard()
     {
-        return _cardSet && !onlyDisplay && !inactive && !played &&
+        return _cardSet && !onlyDisplay && !inactive && !played && !_queued &&
                Deck.Instance != null && Deck.Instance.Hand.Contains(this) &&
                RunInfo.Instance != null &&
                CanPlayNow() && HasPlayableTarget();
@@ -618,7 +622,7 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
     // click selects the card (starting its target pick or attack preview) and the second plays it.
     internal void HandleCardUsage(bool isLeftClick)
     {
-        if (!_cardSet || inactive)
+        if (!_cardSet || inactive || _queued)
             return;
 
         bool wasUsed = used;
@@ -727,25 +731,35 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
         return TryPlayWithTargets(selection);
     }
 
-    /// <summary>Plays the selected card on these targets, if it can still be played. Otherwise deselects it.</summary>
+    /// <summary>
+    /// Plays the selected card on these targets (or queues it, see <see cref="PlayOrQueue"/>), if it can still be
+    /// played. Otherwise deselects it.
+    /// </summary>
     public bool TryPlayWithTargets(TargetSelection selection)
     {
-        if (!used || played || onlyDisplay || !CanPlayNow())
+        if (!used || played || _queued || onlyDisplay || !CanPlayNow())
         {
             CancelTargeting();
             return false;
         }
 
-        PlayCard(selection);
+        PlayOrQueue(selection, () => FindSameTargets(selection));
         return true;
     }
 
-    /// <summary>Plays the selected card whose attack preview is showing.</summary>
+    /// <summary>Plays (or queues) the selected card whose attack preview is showing.</summary>
     public bool TryPlayPreviewedAttack()
     {
-        if (!used || played || onlyDisplay || !CanPlayNow())
+        if (!used || played || _queued || onlyDisplay || !CanPlayNow())
             return false;
 
+        PlayOrQueue(PreviewedAttackSelection(), PreviewedAttackSelection);
+        return true;
+    }
+
+    // A previewed attack card plays on the targets it picks itself (like every enemy in range), or on none.
+    private TargetSelection PreviewedAttackSelection()
+    {
         TargetSelection selection = TargetSelection.Empty(_card.TargetDefinition);
         if (GameStateManager.Instance.GetCurrent<PlayingState>() is { } playingState &&
             CardTargetResolver.TryResolveCardClickSelection(this, _card, playingState.player, playingState,
@@ -755,8 +769,100 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
             selection = resolvedSelection;
         }
 
+        return selection;
+    }
+
+    // Plays the card now, unless an earlier play is still landing (or cards are already waiting): then it joins
+    // the play queue and stays up in the hand until its turn. findTargets finds its targets again for then.
+    private void PlayOrQueue(TargetSelection selection, Func<TargetSelection> findTargets)
+    {
+        PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
+        if (playingState.IsResolvingEvents || !playingState.CardQueue.IsEmpty)
+        {
+            _queued = true;
+            _waitingForTarget = false;
+            used = true;
+            playingState.CardQueue.Enqueue(this, findTargets);
+            PlayCardClickSound();
+            Deck.Instance?.MarkPlayabilityDirty();
+            return;
+        }
+
+        PlayCard(selection);
+    }
+
+    // The targets a queued card was aimed at, found again on the board as it is now. One aimed at an entity
+    // follows it if it moved; one aimed at a tile keeps the tile; one that picks its own targets picks again.
+    // Null if they're no longer valid targets.
+    private TargetSelection FindSameTargets(TargetSelection chosen)
+    {
+        if (GameStateManager.Instance.GetCurrent<PlayingState>() is not { } playingState)
+            return null;
+
+        TargetSelection found;
+        if (chosen.Definition.CanPlayFromCardClick)
+        {
+            return CardTargetResolver.TryResolveCardClickSelection(
+                this, _card, playingState.player, playingState, out found) ? found : null;
+        }
+
+        Vector2Int position;
+        if (chosen.TargetEntities.Count > 0)
+        {
+            AbstractEntity entity = chosen.TargetEntities[0];
+            if (entity == null || entity.Health <= 0)
+                return null;
+
+            position = entity.positionRowCol;
+        }
+        else if (chosen.TargetPositions.Count > 0)
+        {
+            position = chosen.TargetPositions[0];
+        }
+        else
+        {
+            return null;
+        }
+
+        return CardTargetResolver.TryResolveSelectionForClick(
+            this, _card, playingState.player, playingState, position, out found) ? found : null;
+    }
+
+    /// <summary>
+    /// Plays the card from the play queue on its targets found again now. If it can't be played anymore (it left
+    /// the hand while it waited, can't be paid for, or lost its target) it drops back into the hand, unplayed.
+    /// Returns whether it played.
+    /// </summary>
+    internal bool PlayFromQueue(Func<TargetSelection> findTargets)
+    {
+        // A card that left the hand while it waited (a discard, say) had its queued state reset: it doesn't play.
+        if (!_queued)
+            return false;
+
+        _queued = false;
+        TargetSelection selection =
+            !played && Deck.Instance != null && Deck.Instance.Hand.Contains(this) && CanPlayNow()
+                ? findTargets()
+                : null;
+
+        if (selection == null)
+        {
+            ReturnFromQueue();
+            return false;
+        }
+
         PlayCard(selection);
         return true;
+    }
+
+    /// <summary>Takes the card out of the queue's waiting state and drops it back into the hand, deselected.</summary>
+    internal void ReturnFromQueue()
+    {
+        _queued = false;
+        if (!played)
+            CancelTargeting();
+
+        Deck.Instance?.MarkPlayabilityDirty();
     }
 
     // Pays for the card, counts it as played, resolves its events, and marks it played.
@@ -795,6 +901,8 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
         used = false;
         played = false;
         _waitingForTarget = false;
+        // A queued card that leaves the hand gives up its turn (see PlayFromQueue).
+        _queued = false;
     }
 
     private void PlayCardClickSound()
@@ -833,12 +941,15 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
         return Events.ForRestrictionCheck();
     }
 
-    /// <summary>Affordable, the player's card phase, and allowed by every restriction and the card's own rule.</summary>
+    /// <summary>
+    /// Affordable with the energy queued cards haven't set aside, the player's card phase, and allowed by every
+    /// restriction and the card's own rule.
+    /// </summary>
     public bool CanPlayNow()
     {
-        return RunInfo.Instance.CurrentEnergy >= CurrentCost &&
-               GameStateManager.Instance != null &&
+        return GameStateManager.Instance != null &&
                GameStateManager.Instance.GetCurrent<PlayingState>() is { } playingState &&
+               RunInfo.Instance.CurrentEnergy - playingState.CardQueue.ReservedEnergy >= CurrentCost &&
                playingState.CanPlayerPlayCards &&
                CanPlayByRules(out _);
     }

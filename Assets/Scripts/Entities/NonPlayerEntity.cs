@@ -124,9 +124,15 @@ namespace Entities
 
             foreach (AbstractAction action in plannedAction)
             {
+                // Aimed from where its planned moves leave it, like the intent's arrows.
+                Vector2Int? plannedSource = behavior != null &&
+                                            behavior.TryGetPlannedActionSource(action, out Vector2Int source)
+                    ? source
+                    : null;
                 List<AbstractWorldEvent> modifiedEvents = ModifyEvents(
                     action.Activate(Cards.CardPlayContext.ForEntity(this, previewMode: true)),
-                    previewMode: true
+                    previewMode: true,
+                    sourcePosition: plannedSource
                 );
 
                 foreach (AbstractStatus plannedSelfStatus in plannedSelfStatuses)

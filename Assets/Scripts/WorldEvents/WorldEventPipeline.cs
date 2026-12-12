@@ -19,12 +19,18 @@ namespace WorldEvents
         // deal 75% (see HeightDifferenceModifier). Set to false to turn it off.
         private static readonly bool HeightDamageModifierEnabled = true;
 
+        /// <param name="sourcePosition">
+        /// Where the source will stand when these events land, if not where it stands now: an entity's intent
+        /// previews each planned attack from where its planned moves leave it. Used to find the tile each attack
+        /// hits (for height, the target's tile and the target's statuses).
+        /// </param>
         public static List<AbstractWorldEvent> Apply(
             List<AbstractWorldEvent> eventQueue,
             AbstractEntity sourceEntity,
             Card? card = null,
             CardStatusDatabase.CardStatus cardStatus = null,
-            bool previewMode = false)
+            bool previewMode = false,
+            Vector2Int? sourcePosition = null)
         {
             List<AbstractWorldEvent> modifiedEvents = new List<AbstractWorldEvent>(eventQueue);
 
@@ -47,7 +53,7 @@ namespace WorldEvents
             }
             
             // Height diff
-            modifiedEvents = HeightDifferenceModifier(modifiedEvents, sourceEntity, card, previewMode);
+            modifiedEvents = HeightDifferenceModifier(modifiedEvents, sourceEntity, card, previewMode, sourcePosition);
 
             if (sourceEntity is Player && HexGridManager.Instance != null)
             {
@@ -85,20 +91,21 @@ namespace WorldEvents
                     .EnemyScaling.ApplyDamage(modifiedEvents);
             }
 
-            modifiedEvents = ApplyIncomingTileModifiers(modifiedEvents, sourceEntity, previewMode);
+            modifiedEvents = ApplyIncomingTileModifiers(modifiedEvents, sourceEntity, sourcePosition, previewMode);
 
             if (previewMode)
-                modifiedEvents = ApplyIncomingStatusModifiers(modifiedEvents, sourceEntity, previewMode);
+                modifiedEvents = ApplyIncomingStatusModifiers(modifiedEvents, sourceEntity, sourcePosition, previewMode);
 
             return modifiedEvents;
         }
 
-        // Statuses on the target modify each incoming attack. A status that reacts to being attacked
-        // (like Mark) waits for OnCardResolved to change itself, so every hit from one card is
-        // treated the same, in previews and real plays alike.
+        // Statuses on the target modify each incoming attack, knowing who made it (the attacker, or null).
+        // A status that reacts to being attacked (like Mark) waits for OnCardResolved to change itself,
+        // so every hit from one card is treated the same, in previews and real plays alike.
         public static List<AbstractWorldEvent> ApplyIncomingStatusModifiersForTarget(
             List<AbstractWorldEvent> eventQueue,
             Vector2Int targetPosition,
+            AbstractEntity attacker,
             bool previewMode = false)
         {
             if (eventQueue == null ||
@@ -126,7 +133,7 @@ namespace WorldEvents
                     if (status.Amount <= 0)
                         continue;
 
-                    status.ModifyIncomingAttack(attackEvent, previewMode);
+                    status.ModifyIncomingAttack(attackEvent, attacker, previewMode);
                 }
             }
 
@@ -136,17 +143,19 @@ namespace WorldEvents
         private static List<AbstractWorldEvent> ApplyIncomingStatusModifiers(
             List<AbstractWorldEvent> eventQueue,
             AbstractEntity sourceEntity,
+            Vector2Int? sourcePosition,
             bool previewMode)
         {
             List<AbstractWorldEvent> modifiedEvents = new List<AbstractWorldEvent>();
 
             foreach (AbstractWorldEvent worldEvent in eventQueue)
             {
-                if (TryGetIncomingTarget(worldEvent, sourceEntity, out Vector2Int targetPosition))
+                if (TryGetIncomingTarget(worldEvent, sourceEntity, sourcePosition, out Vector2Int targetPosition))
                 {
                     modifiedEvents.AddRange(ApplyIncomingStatusModifiersForTarget(
                         new List<AbstractWorldEvent> { worldEvent },
                         targetPosition,
+                        sourceEntity,
                         previewMode));
                 }
                 else
@@ -246,7 +255,8 @@ namespace WorldEvents
         private static List<AbstractWorldEvent> HeightDifferenceModifier(List<AbstractWorldEvent> eventQueue,
             AbstractEntity sourceEntity,
             Card? card,
-            bool previewMode)
+            bool previewMode,
+            Vector2Int? sourcePosition)
         {
             if (!HeightDamageModifierEnabled)
                 return eventQueue;
@@ -257,12 +267,12 @@ namespace WorldEvents
                 {
                     if (sourceEntity != null)
                     {
-                        if (!(TryGetIncomingTarget(attackWorldEvent, sourceEntity, out Vector2Int targetPosition)))
+                        if (!(TryGetIncomingTarget(attackWorldEvent, sourceEntity, sourcePosition, out Vector2Int targetPosition)))
                         {
                             continue;
                         }
                         
-                        int heightDiff = HexGridManager.Instance.GetHeight(sourceEntity.positionRowCol) 
+                        int heightDiff = HexGridManager.Instance.GetHeight(sourcePosition ?? sourceEntity.positionRowCol) 
                                          - HexGridManager.Instance.GetHeight(targetPosition);
 
                         if (heightDiff < 0)
@@ -306,13 +316,14 @@ namespace WorldEvents
         private static List<AbstractWorldEvent> ApplyIncomingTileModifiers(
             List<AbstractWorldEvent> eventQueue,
             AbstractEntity sourceEntity,
+            Vector2Int? sourcePosition,
             bool previewMode)
         {
             List<AbstractWorldEvent> modifiedEvents = new List<AbstractWorldEvent>();
 
             foreach (AbstractWorldEvent worldEvent in eventQueue)
             {
-                if (TryGetIncomingTarget(worldEvent, sourceEntity, out Vector2Int targetPosition))
+                if (TryGetIncomingTarget(worldEvent, sourceEntity, sourcePosition, out Vector2Int targetPosition))
                 {
                     modifiedEvents.AddRange(ApplyIncomingTileModifiersForTarget(
                         new List<AbstractWorldEvent> { worldEvent },
@@ -358,9 +369,12 @@ namespace WorldEvents
             return tile.incomingEventModifier.Invoke(eventQueue, tileContext) ?? eventQueue;
         }
 
+        // The tile an attack lands on. A directional attack is aimed from sourcePosition when it's given,
+        // otherwise from where the source stands now.
         private static bool TryGetIncomingTarget(
             AbstractWorldEvent worldEvent,
             AbstractEntity sourceEntity,
+            Vector2Int? sourcePosition,
             out Vector2Int targetPosition)
         {
             targetPosition = default;
@@ -381,7 +395,7 @@ namespace WorldEvents
                 return false;
 
             targetPosition = HexGridManager.MoveHex(
-                sourceEntity.positionRowCol,
+                sourcePosition ?? sourceEntity.positionRowCol,
                 attackWorldEvent.direction,
                 attackWorldEvent.distance);
             return true;

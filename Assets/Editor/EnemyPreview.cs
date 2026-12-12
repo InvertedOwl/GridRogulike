@@ -214,7 +214,9 @@ namespace GridRoguelike.EditorTools
             _guides.Clear();
             if (_withUi)
             {
-                AddGuide("Intent bubble", IntentColor, "intentHeight", _rig.Intent);
+                // Neutrals and enemies without a brain never plan, so the game hides their bubble (see EnemyRig.Apply).
+                AddGuide(_rig.Intent.gameObject.activeSelf ? "Intent bubble" : "Intent bubble (hidden in game: no brain)",
+                    IntentColor, "intentHeight", _rig.Intent);
                 // The base prefab squashes the status icon row flat, so enemies never show it. Say so,
                 // rather than leave a line with nothing on it.
                 Vector3 statusScale = _rig.StatusIcons.lossyScale;

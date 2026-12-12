@@ -32,8 +32,9 @@ namespace Types.Statuses
         }
 
         // Changes an attack landing on this status's entity. Return true if the attack was changed.
+        // The attacker is whoever made the attack, or null if it isn't known.
         // In preview mode, only change the attack; never change the status itself.
-        public virtual bool ModifyIncomingAttack(AttackWorldEvent attackEvent, bool previewMode)
+        public virtual bool ModifyIncomingAttack(AttackWorldEvent attackEvent, AbstractEntity attacker, bool previewMode)
         {
             return false;
         }

@@ -135,19 +135,26 @@ public class Deck : MonoBehaviour
         _playabilityDirty = true;
     }
 
-    /// <summary>Deselects every hand card and drops any pending target pick or attack preview.</summary>
+    /// <summary>
+    /// Deselects every hand card and drops any pending target pick or attack preview. Queued cards stay up: they're
+    /// already played, just waiting their turn.
+    /// </summary>
     public void SetHandToUnused()
     {
         if (HexClickPlayerController.instance != null)
             HexClickPlayerController.instance.ClearPendingCardActions();
 
         foreach (CardMonobehaviour card in _hand)
-            card.used = false;
+        {
+            if (!card.IsQueued)
+                card.used = false;
+        }
 
         MarkPlayabilityDirty();
     }
 
-    // Dims every hand card that can't be played now. A card waiting for its target stays lit.
+    // Dims every hand card that can't be played now. A card waiting for its target stays lit, and a queued one
+    // stays up and undimmed but can't be picked again.
     public void UpdatePlayability()
     {
         if (GameStateManager.Instance == null ||
@@ -164,16 +171,16 @@ public class Deck : MonoBehaviour
 
         PlayingState playingState = GameStateManager.Instance.GetCurrent<PlayingState>();
 
-        // While events land the player can't play, but the hand keeps its look instead of flickering dark for
-        // a moment after every card. It catches up once they've landed (PlayingState refreshes it then).
-        if (playingState.IsResolvingEvents)
-        {
-            _playabilityDirty = true;
-            return;
-        }
-
+        // Events landing don't stop card plays (a card played meanwhile queues), so the hand shows what can be
+        // played the whole time.
         foreach (CardMonobehaviour card in _hand)
         {
+            if (card.IsQueued)
+            {
+                card.SetInactive(true, false);
+                continue;
+            }
+
             bool lit = card.IsWaitingForTarget
                 ? !card.played && playingState.CanPlayerPlayCards
                 : IsPlayable(card);
@@ -233,6 +240,7 @@ public class Deck : MonoBehaviour
                     continue;
 
                 hash = hash * 31 + (card.used ? 1 : 0);
+                hash = hash * 31 + (card.IsQueued ? 1 : 0);
                 hash = hash * 31 + (card.played ? 1 : 0);
                 hash = hash * 31 + (card.inactive ? 1 : 0);
                 hash = hash * 31 + (card.IsWaitingForTarget ? 1 : 0);
@@ -365,7 +373,8 @@ public class Deck : MonoBehaviour
         PositionHandCards(0);
     }
 
-    // Scrapped cards stay out. Played powers come back: they're only out for one combat.
+    // Hand, discard and played powers go back to the draw pile. The scrap pile isn't touched here; scrapped cards
+    // come back because UpdateDeck rebuilds the draw pile from the deck's Cards.
     private void ReturnHandDiscardAndPowersToDraw()
     {
         _draw.AddRange(_hand);
@@ -597,7 +606,8 @@ public class Deck : MonoBehaviour
         PositionHandCards(0);
     }
 
-    // Moves the card to the scrap pile from wherever it is. Scrapped cards don't come back this run.
+    // Moves the card to the scrap pile from wherever it is. It's out for the rest of this combat only: the card stays
+    // in the deck's Cards, so the next combat's UpdateDeck builds it into the draw pile again.
     public void ScrapCard(CardMonobehaviour card)
     {
         _hand.Remove(card);

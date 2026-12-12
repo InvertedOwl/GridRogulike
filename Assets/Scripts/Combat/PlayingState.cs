@@ -170,8 +170,11 @@ namespace StateManager
         public bool IsCardPhaseActive => CurrentTurnPhase == TurnPhase.Card;
         public bool IsEnemyTurnPhaseActive => CurrentTurnPhase == TurnPhase.Enemy;
         public bool CanPlayerMove => IsMovePhaseActive && AllowUserInput && IsPlayerTurnActive() && !IsResolvingEvents;
-        public bool CanPlayerPlayCards =>
-            IsCardPhaseActive && AllowUserInput && IsPlayerTurnActive() && !IsResolvingEvents;
+        // Events still landing don't stop the player playing cards: one played meanwhile waits in the CardQueue.
+        public bool CanPlayerPlayCards => IsCardPhaseActive && AllowUserInput && IsPlayerTurnActive();
+
+        /// <summary>Cards the player played while events were landing, each waiting to play once they have.</summary>
+        public Cards.CardPlayQueue CardQueue { get; } = new Cards.CardPlayQueue();
 
         // Where the player started this fight.
         public Vector2Int PlayerStartPosition { get; private set; }
@@ -203,6 +206,7 @@ namespace StateManager
             _endingTurn = false;
             _endTurnQueued = false;
             EventRunner.Clear();
+            CardQueue.Clear();
             PlayWindowInSound();
             playingHealth.targetLocation = Vector3.zero;
             BattleTiles.Reset();
@@ -272,8 +276,9 @@ namespace StateManager
 
         public override void Exit()
         {
-            // Whatever hasn't landed yet is dropped with the fight.
+            // Whatever hasn't landed yet is dropped with the fight, and so are cards still waiting to play.
             EventRunner.Clear();
+            CardQueue.Clear();
             _endingTurn = false;
             _endTurnQueued = false;
             UnsubscribeFromRunInfoEvents();
@@ -794,7 +799,8 @@ namespace StateManager
             return runner;
         }
 
-        // Everything has landed: end the fight if a side won, and show the player what they can do now.
+        // Everything has landed: end the fight if a side won, play the next card the player queued meanwhile, and
+        // show the player what they can do now.
         private void OnEventsSettled()
         {
             if (!Manager.IsCurrent<PlayingState>())
@@ -802,6 +808,14 @@ namespace StateManager
 
             CaptureFinish();
             if (_finishCoroutine != null || !Manager.IsCurrent<PlayingState>() || !IsPlayerTurnActive())
+            {
+                CardQueue.Clear();
+                return;
+            }
+
+            // Its events land like any play's, and when they settle the card after it goes. While allies act on a
+            // card (like Volley) input is off, and queued cards wait for them (see TriggerQueuedAllies).
+            if (AllowUserInput && CardQueue.TryPlayNext())
                 return;
 
             if (IsMovePhaseActive)
@@ -809,6 +823,14 @@ namespace StateManager
 
             Deck.Instance?.MarkPlayabilityDirty();
             Deck.Instance?.UpdatePlayability();
+        }
+
+        /// <summary>The living allies spawned from the named enemies database entry (like "Turret").</summary>
+        public List<NonPlayerEntity> LivingAllies(string allyName)
+        {
+            return TurnOrder.LivingNonPlayers()
+                .Where(ally => ally.entityType == EntityType.Friendly && ally.EntryName == allyName)
+                .ToList();
         }
 
         /// <summary>
@@ -886,7 +908,13 @@ namespace StateManager
                 yield break;
 
             if (inputWasAllowed && IsPlayerTurnActive())
+            {
                 AllowUserInput = true;
+
+                // Cards the player queued before the allies went play now.
+                if (!IsResolvingEvents)
+                    CardQueue.TryPlayNext();
+            }
         }
 
         // Dead entities stay on the board until the end of a turn, then leave the fight and shrink away.
@@ -1460,6 +1488,15 @@ namespace StateManager
         public void RefreshIntent(AbstractEntity entity)
         {
             EnemyPlanner.QueueIntentRefresh(entity);
+        }
+
+        /// <summary>
+        /// Shows an entity's planned intent again with fresh numbers, without re-planning it, after something changed
+        /// how hard its plan hits but not what it does (see EnemyPlanner.QueueIntentReshow).
+        /// </summary>
+        public void ReshowIntent(AbstractEntity entity)
+        {
+            EnemyPlanner.QueueIntentReshow(entity);
         }
 
         /// <summary>Shows a tile's icon: a battle tile's, else a countdown's, else the tile type's own.</summary>

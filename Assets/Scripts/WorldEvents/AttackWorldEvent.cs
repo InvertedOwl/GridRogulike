@@ -112,7 +112,8 @@ namespace WorldEvents
 
                 List<AbstractWorldEvent> modifiedEvents = WorldEventPipeline.ApplyIncomingStatusModifiersForTarget(
                     new List<AbstractWorldEvent> { this },
-                    targetPosition);
+                    targetPosition,
+                    entity);
                 AttackWorldEvent modifiedAttack = modifiedEvents.OfType<AttackWorldEvent>().FirstOrDefault() ?? this;
                 WorldEventResult result = playing.DamageEntities(
                     targetPosition,

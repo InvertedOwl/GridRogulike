@@ -15,6 +15,7 @@ namespace StateManager.Combat
         private readonly PlayingState _state;
         private readonly TurnOrder _turnOrder;
         private readonly HashSet<NonPlayerEntity> _needingIntentRefresh = new();
+        private readonly HashSet<NonPlayerEntity> _needingIntentReshow = new();
         // Where each planned entity will stand once its planned moves are done.
         private readonly Dictionary<AbstractEntity, Vector2Int> _plannedPositions = new();
 
@@ -27,6 +28,7 @@ namespace StateManager.Combat
         public void Reset()
         {
             _needingIntentRefresh.Clear();
+            _needingIntentReshow.Clear();
             _plannedPositions.Clear();
         }
 
@@ -46,11 +48,22 @@ namespace StateManager.Combat
                 _needingIntentRefresh.Add(entity);
         }
 
-        // Runs every frame: re-plans the entities queued by QueueIntentRefresh. They wait until the move phase is
-        // over, since the player is still moving.
+        /// <summary>
+        /// Shows an entity's planned intent again with its numbers worked out afresh, without planning again: for a
+        /// change to how hard its plan hits but not to what it does (like Marking an enemy while the player has
+        /// Vigilance). Only while the player is playing cards, when every plan is shown in full.
+        /// </summary>
+        public void QueueIntentReshow(AbstractEntity changedEntity)
+        {
+            if (changedEntity is NonPlayerEntity entity && entity.Health > 0 && _state.IsCardPhaseActive)
+                _needingIntentReshow.Add(entity);
+        }
+
+        // Runs every frame: re-plans the entities queued by QueueIntentRefresh and shows again the ones queued by
+        // QueueIntentReshow. They wait until the move phase is over, since the player is still moving.
         public void RefreshQueuedIntents()
         {
-            if (_needingIntentRefresh.Count == 0 || _state.IsMovePhaseActive)
+            if ((_needingIntentRefresh.Count == 0 && _needingIntentReshow.Count == 0) || _state.IsMovePhaseActive)
                 return;
 
             if (_state.IsPlayerTurnActive())
@@ -60,9 +73,24 @@ namespace StateManager.Combat
                     if (entity != null && entity.Health > 0 && _state.entities.Contains(entity))
                         Plan(entity, showIntent: true);
                 }
+
+                // One that was just planned again already shows its new numbers.
+                foreach (NonPlayerEntity entity in _needingIntentReshow)
+                {
+                    if (entity != null &&
+                        entity.Health > 0 &&
+                        _state.entities.Contains(entity) &&
+                        _state.IsCardPhaseActive &&
+                        !_needingIntentRefresh.Contains(entity) &&
+                        entity.plannedAction is { Count: > 0 })
+                    {
+                        ShowIntent(entity);
+                    }
+                }
             }
 
             _needingIntentRefresh.Clear();
+            _needingIntentReshow.Clear();
         }
 
         // In turn order, so each one plans around where the ones acting before it will have moved.
@@ -116,13 +144,18 @@ namespace StateManager.Combat
 
             if (showIntent)
             {
-                entity.HandleNextTurnActions(entity.plannedAction);
-                entity.SetIntent();
+                ShowIntent(entity);
             }
             else
             {
                 entity.ClearIntentVisuals();
             }
+        }
+
+        private static void ShowIntent(NonPlayerEntity entity)
+        {
+            entity.HandleNextTurnActions(entity.plannedAction);
+            entity.SetIntent();
         }
 
         // Before the player moves, entities only show which kind of thing they'll do, not where.

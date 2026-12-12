@@ -255,10 +255,14 @@ namespace Grid
             _lastHexClickFrame = Time.frameCount;
             PlayingState state = GameStateManager.Instance.GetCurrent<PlayingState>();
 
-            if (state.CurrentTurn.entityType != EntityType.Player || !state.AllowUserInput || state.IsResolvingEvents)
+            if (state.CurrentTurn.entityType != EntityType.Player || !state.AllowUserInput)
                 return;
 
+            // A card can be aimed while events land (it waits in the play queue), but walking waits for them.
             if (TryPlayPendingPreviewCard(hexPosition, state) || TryPlayPendingCardTarget(hexPosition, state))
+                return;
+
+            if (state.IsResolvingEvents)
                 return;
 
             TryWalkTo(hexPosition, state);
@@ -361,7 +365,7 @@ namespace Grid
                 _lastHexClickFrame == Time.frameCount ||
                 !TryGetPlayingState(out _) ||
                 Deck.Instance == null ||
-                !Deck.Instance.Hand.Any(card => card != null && card.used && !card.played) ||
+                !Deck.Instance.Hand.Any(card => card != null && card.used && !card.played && !card.IsQueued) ||
                 (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()))
             {
                 return;

@@ -27,9 +27,10 @@ namespace Types.Statuses
             _usedThisCard = false;
 
             entity.GetComponent<GOList>().GetValue("MarkedIcon").SetActive(true);
+            VigilancePower.OnMarkChanged(entity);
         }
 
-        public override bool ModifyIncomingAttack(AttackWorldEvent attackEvent, bool previewMode)
+        public override bool ModifyIncomingAttack(AttackWorldEvent attackEvent, AbstractEntity attacker, bool previewMode)
         {
             if (Amount <= 0 || attackEvent == null)
                 return false;
@@ -84,6 +85,7 @@ namespace Types.Statuses
                 Entity.statusManager.UpdateStatuses(Entity.statusManager.statusList);
 
             Entity?.GetComponent<GOList>().GetValue("MarkedIcon").SetActive(false);
+            VigilancePower.OnMarkChanged(Entity);
         }
 
         public override List<AbstractWorldEvent> Modify(List<AbstractWorldEvent> worldEvents)

@@ -218,9 +218,13 @@ namespace Entities
             return preserving != null;
         }
 
-        public List<AbstractWorldEvent> ModifyEvents(List<AbstractWorldEvent> events, bool previewMode = false)
+        /// <param name="sourcePosition">Where this will stand when the events land, if not here (see WorldEventPipeline.Apply).</param>
+        public List<AbstractWorldEvent> ModifyEvents(
+            List<AbstractWorldEvent> events,
+            bool previewMode = false,
+            Vector2Int? sourcePosition = null)
         {
-            return WorldEventPipeline.Apply(events, this, previewMode: previewMode);
+            return WorldEventPipeline.Apply(events, this, previewMode: previewMode, sourcePosition: sourcePosition);
         }
 
         /// <summary>Adds the status, stacking onto one of the same type if the entity already has it.</summary>
