@@ -92,6 +92,9 @@ namespace StateManager
         [SerializeField] private float enemyHealthScalePerMapLayer = 0.15f;
         [Min(0f)]
         [SerializeField] private float enemyDamageScalePerMapLayer = 0.1f;
+        [Tooltip("Share of their health the enemies in the run's first fight start with, in place of map layer scaling.")]
+        [Range(0.05f, 1f)]
+        [SerializeField] private float firstBattleEnemyHealth = 0.5f;
 
         [Header("Default Board (encounters without maps)")]
         [SerializeField] private int initialMapRadius = 2;
@@ -132,7 +135,7 @@ namespace StateManager
         public TileTriggerTracker TileTriggers => _tileTriggers ??= new TileTriggerTracker(disabledTileOpacity);
         public PlayerTurnRestrictions PlayerRestrictions => _playerRestrictions ??= new PlayerTurnRestrictions(this);
         public EnemyScaling EnemyScaling => _enemyScaling ??= new EnemyScaling(
-            enemyScalingStartLayer, enemyHealthScalePerMapLayer, enemyDamageScalePerMapLayer);
+            enemyScalingStartLayer, enemyHealthScalePerMapLayer, enemyDamageScalePerMapLayer, firstBattleEnemyHealth);
         public CrystalBursts Crystals => _crystals ??= new CrystalBursts(this);
 
         /// <summary>Lands the fight's world events over time (see <see cref="WorldEventRunner"/>).</summary>

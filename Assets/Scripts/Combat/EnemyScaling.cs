@@ -7,23 +7,30 @@ namespace StateManager.Combat
 {
     /// <summary>
     /// Makes enemies tougher deeper into the map: more health and more damage for every map layer from the
-    /// start layer on. Neutrals and allies are never scaled.
+    /// start layer on. The run's first fight is the exception: its enemies get a fixed share of their health
+    /// instead, to ease the player in. Neutrals and allies are never scaled.
     /// </summary>
     public class EnemyScaling
     {
+        // The map's start node is layer 0, and layer 1 is always a regular fight.
+        private const int FirstBattleLayer = 1;
+
         private readonly int _startLayer;
         private readonly float _healthPerLayer;
         private readonly float _damagePerLayer;
+        private readonly float _firstBattleHealth;
 
-        public EnemyScaling(int startLayer, float healthPerLayer, float damagePerLayer)
+        public EnemyScaling(int startLayer, float healthPerLayer, float damagePerLayer, float firstBattleHealth)
         {
             _startLayer = startLayer;
             _healthPerLayer = healthPerLayer;
             _damagePerLayer = damagePerLayer;
+            _firstBattleHealth = firstBattleHealth;
         }
 
+        private static bool IsFirstBattle => PlayingState.MapProgressLayer == FirstBattleLayer;
         private int Steps => Mathf.Max(0, PlayingState.MapProgressLayer - _startLayer + 1);
-        private float HealthMultiplier => 1f + Steps * _healthPerLayer;
+        private float HealthMultiplier => IsFirstBattle ? _firstBattleHealth : 1f + Steps * _healthPerLayer;
         private float DamageMultiplier => 1f + Steps * _damagePerLayer;
 
         public void ApplyHealth(IEnumerable<AbstractEntity> entities)
