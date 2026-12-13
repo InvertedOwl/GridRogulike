@@ -24,13 +24,19 @@ namespace WorldEvents
         /// previews each planned attack from where its planned moves leave it. Used to find the tile each attack
         /// hits (for height, the target's tile and the target's statuses).
         /// </param>
+        /// <param name="plannedSourceStatuses">
+        /// Statuses the source will have given itself by the time these events land, but doesn't have yet: an
+        /// entity's intent previews a buff from an earlier planned action on its later ones. They modify the
+        /// events as if they were already on the source, at the same step as its other statuses.
+        /// </param>
         public static List<AbstractWorldEvent> Apply(
             List<AbstractWorldEvent> eventQueue,
             AbstractEntity sourceEntity,
             Card? card = null,
             CardStatusDatabase.CardStatus cardStatus = null,
             bool previewMode = false,
-            Vector2Int? sourcePosition = null)
+            Vector2Int? sourcePosition = null,
+            IReadOnlyList<AbstractStatus> plannedSourceStatuses = null)
         {
             List<AbstractWorldEvent> modifiedEvents = new List<AbstractWorldEvent>(eventQueue);
 
@@ -44,11 +50,28 @@ namespace WorldEvents
                 modifiedEvents = ApplyEnvironmentModifiers(modifiedEvents, sourceEntity, card, previewMode);
             }
 
-            if (sourceEntity?.statusManager != null)
+            // Statuses/Powers
+            // Every entity's statuses should get a say in every world event so we let every entity modify events
+            // ModifyAnyPlay only passes a status its own entity's plays unless the status overrides it to reach
+            // other entities' plays, so self buffs don't need to check whose play it is
+
+            // The main goal is to allow the player to buff crystals and turrets with their own status
+            if (sourceEntity?.statusManager != null && GameStateManager.Instance != null && GameStateManager.Instance.IsCurrent<PlayingState>())
             {
-                foreach (AbstractStatus status in sourceEntity.statusManager.statusList)
+                foreach (AbstractEntity entity in GameStateManager.Instance.GetCurrent<PlayingState>().entities)
                 {
-                    modifiedEvents = status.Modify(modifiedEvents, previewMode);
+                    foreach (AbstractStatus status in entity.statusManager.statusList)
+                    {
+                        modifiedEvents = status.ModifyAnyPlay(modifiedEvents, entity, sourceEntity, previewMode);
+                    }
+
+                    if (entity == sourceEntity && plannedSourceStatuses != null)
+                    {
+                        foreach (AbstractStatus status in plannedSourceStatuses)
+                        {
+                            modifiedEvents = status.ModifyAnyPlay(modifiedEvents, entity, sourceEntity, previewMode);
+                        }
+                    }
                 }
             }
             

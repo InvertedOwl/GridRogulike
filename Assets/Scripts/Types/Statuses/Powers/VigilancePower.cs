@@ -8,8 +8,8 @@ using WorldEvents;
 namespace Types.Statuses
 {
     /// <summary>
-    /// The player takes half damage, rounded down, from attacks made by Marked enemies. Neutrals, allies and the
-    /// player's own attacks are unchanged. More stacks don't halve it again.
+    /// The player takes half damage, rounded down, from attacks made by Marked enemies, halved again for each
+    /// further stack (50% less, then 75%, then 88%...). Neutrals, allies and the player's own attacks are unchanged.
     /// </summary>
     public class VigilancePower : PowerStatus
     {
@@ -19,7 +19,10 @@ namespace Types.Statuses
 
         public override string PowerName => "Vigilance";
 
-        public override string Description => "Take 50% less <attack> from Marked enemies";
+        public override string Description => "Take " + ReductionPercent + "% less <attack> from Marked enemies";
+
+        // 50 for one stack, 75 for two, 88 for three: each stack halves what's left.
+        private int ReductionPercent => Mathf.RoundToInt(100f * (1f - Mathf.Pow(0.5f, Mathf.Max(Amount, 1))));
 
         public override Color Color => HexColorUtility.HexToColor("#b8443f");
 
@@ -41,8 +44,9 @@ namespace Types.Statuses
             if (Amount <= 0 || attackEvent == null || attackEvent.amount <= 0 || !IsMarkedEnemy(attacker))
                 return false;
 
-            // Integer division rounds down: 5 becomes 2, 1 becomes 0.
-            attackEvent.amount /= 2;
+            // Halved once per stack. Integer division rounds down each time: 5 becomes 2, then 1, then 0.
+            for (int i = 0; i < Amount && attackEvent.amount > 0; i++)
+                attackEvent.amount /= 2;
 
             if (!previewMode)
                 AnnounceTrigger();

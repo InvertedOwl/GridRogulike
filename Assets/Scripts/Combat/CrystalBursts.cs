@@ -10,7 +10,9 @@ namespace StateManager.Combat
 {
     /// <summary>
     /// Crystals burst when attacked: the crystal attacks every enemy and every other crystal within
-    /// <see cref="BurstRadius"/> for <see cref="BurstDamage"/>. A crystal hit by a burst bursts too, so crystals set
+    /// <see cref="BurstRadius"/> for <see cref="BurstDamage"/>. Those are where a burst starts: each burst carries its
+    /// own radius and damage on its <see cref="CrystalBurstWorldEvent"/>, which statuses can change before it
+    /// lands. A crystal hit by a burst bursts too, so crystals set
     /// each other off in a chain. Each crystal bursts at most once per play (one card, one enemy action, one tile
     /// trigger), so two crystals can't keep setting each other off. A burst lands a beat after the hit that set it
     /// off (see <see cref="CrystalBurstWorldEvent"/>), so a chain goes off one crystal at a time.
@@ -55,17 +57,22 @@ namespace StateManager.Combat
             {
                 if (burst.Add(crystal))
                 {
-                    WorldEventPipeline.ActivateResolved(
-                        new List<AbstractWorldEvent> { new CrystalBurstWorldEvent() }, crystal, play);
+                    // Through the pipeline first, so statuses (like a power that strengthens crystals) can change
+                    // the burst's radius and damage.
+                    List<AbstractWorldEvent> burstEvents = WorldEventPipeline.Apply(
+                        new List<AbstractWorldEvent> { new CrystalBurstWorldEvent(BurstRadius, BurstDamage) },
+                        crystal);
+                    WorldEventPipeline.ActivateResolved(burstEvents, crystal, play);
                 }
             }
         }
 
         /// <summary>
-        /// The crystal bursts now: it attacks every enemy and every other crystal within range, as part of the play.
-        /// Called by <see cref="CrystalBurstWorldEvent"/> as it lands.
+        /// The crystal bursts now: it attacks every enemy and every other crystal within <paramref name="radius"/>
+        /// for <paramref name="damage"/>, as part of the play. Called by <see cref="CrystalBurstWorldEvent"/> as it
+        /// lands, with its own radius and damage.
         /// </summary>
-        public void Burst(AbstractEntity crystal, WorldEventContext play)
+        public void Burst(AbstractEntity crystal, int radius, int damage, WorldEventContext play)
         {
             if (crystal == null || HexGridManager.Instance == null)
                 return;
@@ -76,15 +83,17 @@ namespace StateManager.Combat
             Dictionary<Vector2Int, int> distances =
                 HexGridManager.Instance.CalculateDistanceMap(crystal.positionRowCol, new List<Vector2Int>());
 
+            
+            
             List<AbstractWorldEvent> attacks = _state.entities
                 .Where(target => target != null &&
                                  target != crystal &&
                                  target.Health > 0 &&
                                  (target.entityType == EntityType.Enemy || IsCrystal(target)) &&
                                  distances.TryGetValue(target.positionRowCol, out int distance) &&
-                                 distance <= BurstRadius)
+                                 distance <= radius)
                 .Select(target => (AbstractWorldEvent)new AttackWorldEvent(
-                    target.positionRowCol, BurstDamage, manual: false, hitFxKey: HitFxKey))
+                    target.positionRowCol, damage, manual: false, hitFxKey: HitFxKey))
                 .ToList();
 
             if (attacks.Count == 0)

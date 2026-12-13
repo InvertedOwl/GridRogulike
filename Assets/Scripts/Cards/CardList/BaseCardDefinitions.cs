@@ -382,4 +382,17 @@ namespace Cards.CardList
             new GainPowerAction(1, "basic", null, () => new Types.Statuses.VigilancePower())
         );
     }
+    
+    [CardDefinition("Resonance")]
+    public sealed class Resonance : CardDefinition
+    {
+        public override string DisplayName => "Resonance";
+        public override Rarity Rarity => Rarity.Uncommon;
+        public override CardSet CardSet => CardSet.Base;
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.Self);
+        public override bool CanShowInShop => true;
+        public override List<AbstractAction> BuildActions() => Actions(
+            new GainPowerAction(1, "basic", null, () => new Types.Statuses.ResonancePower())
+        );
+    }
 }

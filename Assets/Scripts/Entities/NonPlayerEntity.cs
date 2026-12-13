@@ -132,13 +132,9 @@ namespace Entities
                 List<AbstractWorldEvent> modifiedEvents = ModifyEvents(
                     action.Activate(Cards.CardPlayContext.ForEntity(this, previewMode: true)),
                     previewMode: true,
-                    sourcePosition: plannedSource
+                    sourcePosition: plannedSource,
+                    plannedStatuses: plannedSelfStatuses
                 );
-
-                foreach (AbstractStatus plannedSelfStatus in plannedSelfStatuses)
-                {
-                    modifiedEvents = plannedSelfStatus.Modify(modifiedEvents, previewMode: true);
-                }
 
                 foreach (AbstractWorldEvent worldEvent in modifiedEvents)
                 {

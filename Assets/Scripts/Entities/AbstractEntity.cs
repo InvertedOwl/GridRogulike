@@ -219,12 +219,19 @@ namespace Entities
         }
 
         /// <param name="sourcePosition">Where this will stand when the events land, if not here (see WorldEventPipeline.Apply).</param>
+        /// <param name="plannedStatuses">Statuses this will have given itself by then (see WorldEventPipeline.Apply).</param>
         public List<AbstractWorldEvent> ModifyEvents(
             List<AbstractWorldEvent> events,
             bool previewMode = false,
-            Vector2Int? sourcePosition = null)
+            Vector2Int? sourcePosition = null,
+            IReadOnlyList<AbstractStatus> plannedStatuses = null)
         {
-            return WorldEventPipeline.Apply(events, this, previewMode: previewMode, sourcePosition: sourcePosition);
+            return WorldEventPipeline.Apply(
+                events,
+                this,
+                previewMode: previewMode,
+                sourcePosition: sourcePosition,
+                plannedSourceStatuses: plannedStatuses);
         }
 
         /// <summary>Adds the status, stacking onto one of the same type if the entity already has it.</summary>

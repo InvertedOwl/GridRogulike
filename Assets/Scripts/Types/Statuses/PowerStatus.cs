@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Cards;
 using Cards.Actions;
+using Entities;
 using WorldEvents;
 using UnityEngine;
 

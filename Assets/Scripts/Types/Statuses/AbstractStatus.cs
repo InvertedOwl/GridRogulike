@@ -11,10 +11,27 @@ namespace Types.Statuses
     {
         public AbstractEntity Entity;
         public int Amount;
+        // Changes the events of a play made by this status's own entity.
         public abstract List<AbstractWorldEvent> Modify(List<AbstractWorldEvent> worldEvent);
         public virtual List<AbstractWorldEvent> Modify(List<AbstractWorldEvent> worldEvent, bool previewMode)
         {
             return Modify(worldEvent);
+        }
+
+        /// <summary>
+        /// Called on every status of every entity in the fight for every play, whoever makes it.
+        /// <paramref name="owner"/> is the entity this status is on and <paramref name="actor"/> is the one making
+        /// the play. By default a status only changes its own entity's plays (see <see cref="Modify(List{AbstractWorldEvent}, bool)"/>);
+        /// override this for one that reaches other entities' plays, like a power that buffs turrets.
+        /// Use <paramref name="owner"/> rather than <see cref="Entity"/>: a status can be asked before it's applied.
+        /// </summary>
+        public virtual List<AbstractWorldEvent> ModifyAnyPlay(
+            List<AbstractWorldEvent> worldEvent,
+            AbstractEntity owner,
+            AbstractEntity actor,
+            bool previewMode)
+        {
+            return owner == actor ? Modify(worldEvent, previewMode) : worldEvent;
         }
 
         public virtual int ModifyDrawCount(int drawCount)
