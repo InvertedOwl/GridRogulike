@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Entities.Enemies.DirectLineAttackRule
   alwaysPlan: 0
   hitVfx: ExplosionNovaSmallFire
-  targetSelector: 2
+  targetSelector: 6
   damage: 5
   range: 2
   baseCost: 0

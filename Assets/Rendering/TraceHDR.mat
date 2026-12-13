@@ -31,6 +31,6 @@ Material:
     m_Floats:
     - _DstBlend: 10
     m_Colors:
-    - _Color: {r: 0, g: 1.864095, b: 2.6785905, a: 1}
+    - _Color: {r: 0, g: 0.83749884, b: 1.7647059, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

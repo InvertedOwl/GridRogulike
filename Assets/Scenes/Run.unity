@@ -306,9 +306,7 @@ MonoBehaviour:
   widthX: 50
   widthY: 45
   grasslandColors:
-  - {r: 0.12156863, g: 0.19215687, b: 0.2509804, a: 0}
-  - {r: 0.080099694, g: 0.13333334, b: 0.18039216, a: 0}
-  - {r: 0.0627451, g: 0.11372549, b: 0.16078432, a: 0}
+  - {r: 0, g: 0.044510953, b: 0.11764706, a: 0}
   currentColors: []
   flipAnimDuration: 0.2
   radialRingPause: 0.2
@@ -10792,7 +10790,7 @@ Camera:
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 2
-  m_BackGroundColor: {r: 0, g: 0.036518548, b: 0.09433961, a: 0}
+  m_BackGroundColor: {r: 0, g: 0.036454685, b: 0.09411765, a: 0}
   m_projectionMatrixMode: 1
   m_GateFitMode: 2
   m_FOVAxisMode: 0

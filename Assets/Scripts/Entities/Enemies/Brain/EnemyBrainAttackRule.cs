@@ -66,7 +66,61 @@ namespace Entities.Enemies
             direction = "";
             distance = 0;
 
+            if (selector == EnemyBrainTargetSelector.RandomOpponent)
+                return TryFindRandomOpponentLine(context, range, out target, out direction, out distance);
+
             return TrySelectAttackTarget(context, selector, out target) &&
+                   TryFindDirectAttackLine(context, target, range, out direction, out distance);
+        }
+
+        /// <summary>
+        /// Picks a new random opponent each time it plans, from the ones this attack can hit in a straight line
+        /// within range, so it doesn't pick one it can't reach and do nothing. If none can be hit and the rule
+        /// always plans, it aims as close as it can at a random opponent instead.
+        /// </summary>
+        private bool TryFindRandomOpponentLine(
+            EnemyTurnContext context,
+            int range,
+            out AbstractEntity target,
+            out string direction,
+            out int distance)
+        {
+            target = null;
+            direction = "";
+            distance = 0;
+            if (context == null)
+                return false;
+
+            List<AbstractEntity> reachable = new List<AbstractEntity>();
+            List<string> directions = new List<string>();
+            List<int> distances = new List<int>();
+            foreach (AbstractEntity opponent in EnemyBrainTargeting.LivingOpponents(context))
+            {
+                if (EnemyBrainLine.TryFindDirectLine(
+                        context,
+                        context.SimulatedPosition,
+                        context.GetEntityPosition(opponent),
+                        ClampRange(range),
+                        out string lineDirection,
+                        out int lineDistance))
+                {
+                    reachable.Add(opponent);
+                    directions.Add(lineDirection);
+                    distances.Add(lineDistance);
+                }
+            }
+
+            if (reachable.Count > 0)
+            {
+                int index = context.PlanningRandom.Next(0, reachable.Count);
+                target = reachable[index];
+                direction = directions[index];
+                distance = distances[index];
+                return true;
+            }
+
+            return AlwaysPlan &&
+                   TrySelectAttackTarget(context, EnemyBrainTargetSelector.RandomOpponent, out target) &&
                    TryFindDirectAttackLine(context, target, range, out direction, out distance);
         }
 

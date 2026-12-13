@@ -143,6 +143,22 @@ namespace Entities.Enemies
             }
         }
 
+        // Every living opponent of this entity: the player and allies for an enemy, enemies for an ally.
+        public static List<AbstractEntity> LivingOpponents(EnemyTurnContext context)
+        {
+            List<AbstractEntity> opponents = new List<AbstractEntity>();
+            if (context?.State == null || context.Self == null)
+                return opponents;
+
+            foreach (AbstractEntity entity in context.State.GetEntities())
+            {
+                if (IsOpponent(context, entity))
+                    opponents.Add(entity);
+            }
+
+            return opponents;
+        }
+
         // Living entities of the same type as this one, itself included: enemies for an enemy, allies for
         // an ally. The player doesn't count for an ally, so an ally is alone once it's the last ally left.
         public static int CountLivingOfOwnType(EnemyTurnContext context)
