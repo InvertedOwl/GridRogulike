@@ -2,18 +2,25 @@ using System;
 using Entities;
 using Grid;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using Util;
 
 namespace StateManager.Combat
 {
     /// <summary>
     /// Moves the camera rig to follow one entity during a fight (whoever is taking their turn, or one the
-    /// player right-clicked), and lights the selection circle on that entity's tile.
+    /// player right-clicked), and lights the selection circle on that entity's tile. Dragging with the right
+    /// mouse button pans away from that entity until the camera moves on to another one.
     /// </summary>
     public class CombatCamera
     {
         // How many hexes away from its tile a sprite can be and still have the camera follow it there.
         private const float MaxFollowedSlideHexes = 6f;
+        // How far the mouse has to move with the right button held before it pans instead of clicking, when
+        // there's no EventSystem to ask.
+        private const float DefaultPanThresholdPixels = 10f;
+        // How far past the board's outermost tiles the camera can be panned, in hexes.
+        private const float PanMarginHexes = 1.5f;
 
         private readonly float _followSpeed;
         private readonly float _resetDuration;
@@ -30,24 +37,195 @@ namespace StateManager.Combat
         private bool _following;
         private GameObject _selectedHexCircle;
 
+        // The board's plane, which mouse rays are dropped onto to pan.
+        private Plane _boardPlane = new Plane(Vector3.forward, Vector3.zero);
+        // How far the player has dragged the camera away from the focus, and how far it has eased so far. Both
+        // are cleared whenever the focus changes.
+        private Vector3 _panTargetOffset;
+        private Vector3 _panOffset;
+        private readonly float _panSmoothSpeed;
+        // The right button went down over the board (not over UI), so moving it may pan.
+        private bool _rightPressOverBoard;
+        private bool _panning;
+        private Vector2 _rightPressMousePosition;
+        private Vector2 _lastPanMousePosition;
+        // The area the camera's focus can be panned around in: the board's tiles plus a margin.
+        private Vector2 _panMin;
+        private Vector2 _panMax;
+
         /// <summary>The entity the camera follows. Falls back to <c>fallbackFocus</c> once it's destroyed.</summary>
         public AbstractEntity Focus { get; private set; }
 
+        /// <summary>
+        /// Whether the right button's latest press dragged the camera. It stays set after the release, until the
+        /// next press, so a right-click handled on release can tell a click from the end of a pan.
+        /// </summary>
+        public bool RightPressPanned { get; private set; }
+
         public CombatCamera(Transform rig, ZoomCamera zoomCamera, float followSpeed, float resetDuration,
-            Func<AbstractEntity> fallbackFocus)
+            float panSmoothSpeed, Func<AbstractEntity> fallbackFocus)
         {
             _rig = rig;
             _zoomCamera = zoomCamera;
             _followSpeed = followSpeed;
             _resetDuration = resetDuration;
+            _panSmoothSpeed = panSmoothSpeed;
             _fallbackFocus = fallbackFocus;
         }
 
-        /// <summary>Follows an entity (null for none) and moves the selection circle to its tile.</summary>
+        /// <summary>
+        /// Follows an entity (null for none) and moves the selection circle to its tile. Drops any pan, so the
+        /// camera centers on it.
+        /// </summary>
         public void Follow(AbstractEntity entity)
         {
             Focus = entity;
+            _panTargetOffset = Vector3.zero;
+            _panOffset = Vector3.zero;
             RefreshSelectionCircle();
+        }
+
+        /// <summary>Pans the camera while the right mouse button is dragged over the board. Call every frame.</summary>
+        public void UpdatePanInput()
+        {
+            if (Input.GetMouseButtonDown(1))
+            {
+                RightPressPanned = false;
+                _panning = false;
+                _rightPressOverBoard = _following && _rig != null && !IsPointerBlocked();
+                _rightPressMousePosition = Input.mousePosition;
+                _lastPanMousePosition = _rightPressMousePosition;
+            }
+
+            if (!_rightPressOverBoard)
+                return;
+
+            if (!Input.GetMouseButton(1))
+            {
+                _rightPressOverBoard = false;
+                _panning = false;
+                return;
+            }
+
+            Vector2 mousePosition = Input.mousePosition;
+            if (!_panning)
+            {
+                // Small wobbles during a right-click stay a click.
+                float threshold = GetPanThresholdPixels();
+                if ((mousePosition - _rightPressMousePosition).sqrMagnitude < threshold * threshold)
+                    return;
+
+                _panning = true;
+                RightPressPanned = true;
+                UpdatePanBounds();
+            }
+
+            PanByMouse(_lastPanMousePosition, mousePosition);
+            _lastPanMousePosition = mousePosition;
+        }
+
+        // Sets where the pan is headed: far enough that the spot grabbed ends up under the mouse once the camera
+        // catches up. Both points are dropped onto the board with the camera as it is now, so the camera still
+        // easing behind the mouse doesn't skew the pan.
+        private void PanByMouse(Vector2 fromScreen, Vector2 toScreen)
+        {
+            Camera camera = GetCamera();
+            if (camera == null ||
+                !TryGetBoardPoint(camera, fromScreen, out Vector3 fromWorld) ||
+                !TryGetBoardPoint(camera, toScreen, out Vector3 toWorld))
+            {
+                return;
+            }
+
+            Vector3 delta = fromWorld - toWorld;
+            Vector3 focus = GetFocusWorldPosition();
+            Vector3 panned = focus + _panTargetOffset + delta;
+            _panTargetOffset = new Vector3(
+                Mathf.Clamp(panned.x, _panMin.x, _panMax.x) - focus.x,
+                Mathf.Clamp(panned.y, _panMin.y, _panMax.y) - focus.y,
+                0f);
+        }
+
+        // Eases the pan toward where it was dragged, moving the rig by each step directly. Going through the follow
+        // ease instead would tie the pan's feel to the animation speed setting and stack a second lag on top.
+        private void EasePan()
+        {
+            Vector3 next = _panSmoothSpeed <= 0f
+                ? _panTargetOffset
+                : Vector3.Lerp(_panOffset, _panTargetOffset, 1f - Mathf.Exp(-_panSmoothSpeed * Time.unscaledDeltaTime));
+
+            if ((next - _panTargetOffset).sqrMagnitude < 0.000001f)
+                next = _panTargetOffset;
+
+            _rig.position += next - _panOffset;
+            _panOffset = next;
+        }
+
+        private bool TryGetBoardPoint(Camera camera, Vector2 screenPosition, out Vector3 point)
+        {
+            Ray ray = camera.ScreenPointToRay(screenPosition);
+            if (_boardPlane.Raycast(ray, out float distance))
+            {
+                point = ray.GetPoint(distance);
+                return true;
+            }
+
+            point = default;
+            return false;
+        }
+
+        private void UpdatePanBounds()
+        {
+            _panMin = _panMax = _worldOrigin;
+            bool any = false;
+            if (HexGridManager.Instance != null)
+            {
+                foreach (GameObject hexObject in HexGridManager.Instance._hexObjects.Values)
+                {
+                    if (hexObject == null)
+                        continue;
+
+                    Vector2 position = hexObject.transform.position;
+                    _panMin = any ? Vector2.Min(_panMin, position) : position;
+                    _panMax = any ? Vector2.Max(_panMax, position) : position;
+                    any = true;
+                }
+            }
+
+            Vector2 margin = Vector2.one * (PanMarginHexes * _hexWorldSpacing);
+            _panMin -= margin;
+            _panMax += margin;
+        }
+
+        private bool IsPointerBlocked()
+        {
+            ResolveZoomCamera();
+            if (_zoomCamera != null)
+                return _zoomCamera.IsPointerBlocked();
+
+            Vector3 mousePosition = Input.mousePosition;
+            return mousePosition.x < 0f || mousePosition.y < 0f ||
+                   mousePosition.x > Screen.width || mousePosition.y > Screen.height;
+        }
+
+        private Camera GetCamera()
+        {
+            ResolveZoomCamera();
+            return _zoomCamera != null && _zoomCamera.targetCamera != null ? _zoomCamera.targetCamera : Camera.main;
+        }
+
+        private static float GetPanThresholdPixels()
+        {
+            EventSystem eventSystem = EventSystem.current;
+            return eventSystem != null ? eventSystem.pixelDragThreshold : DefaultPanThresholdPixels;
+        }
+
+        private void StopPanning()
+        {
+            _panTargetOffset = Vector3.zero;
+            _panOffset = Vector3.zero;
+            _rightPressOverBoard = false;
+            _panning = false;
         }
 
         public void HideAllSelectionCircles()
@@ -91,6 +269,8 @@ namespace StateManager.Combat
             if (_rig == null || !_following)
                 return;
 
+            EasePan();
+
             // Keeps pace with the turns, which also speed up with the animation speed setting.
             _rig.position = Vector3.Lerp(
                 _rig.position,
@@ -114,10 +294,16 @@ namespace StateManager.Combat
             // player wherever they spawn. Work it out from the grid rather than the tile there: a map can have a
             // wall or hole at (0, 0), and falling back to the player's tile pinned the camera.
             _worldOrigin = HexGridManager.Instance.GetHexWorldPosition(Vector2Int.zero);
-            _hexWorldSpacing = Vector3.Distance(
-                _worldOrigin,
-                HexGridManager.Instance.GetHexWorldPosition(
-                    HexGridManager.MoveHex(Vector2Int.zero, HexGridManager.HexDirections[0], 1)));
+            Vector3 firstNeighbor = HexGridManager.Instance.GetHexWorldPosition(
+                HexGridManager.MoveHex(Vector2Int.zero, HexGridManager.HexDirections[0], 1));
+            Vector3 secondNeighbor = HexGridManager.Instance.GetHexWorldPosition(
+                HexGridManager.MoveHex(Vector2Int.zero, HexGridManager.HexDirections[1], 1));
+            _hexWorldSpacing = Vector3.Distance(_worldOrigin, firstNeighbor);
+            Vector3 boardNormal = Vector3.Cross(firstNeighbor - _worldOrigin, secondNeighbor - _worldOrigin);
+            _boardPlane = new Plane(
+                boardNormal.sqrMagnitude > 0.0001f ? boardNormal.normalized : Vector3.forward,
+                _worldOrigin);
+            StopPanning();
             _following = true;
 
             EasePosition resetEase = _rig.GetComponent<EasePosition>();
@@ -132,6 +318,7 @@ namespace StateManager.Combat
         public void End()
         {
             _following = false;
+            StopPanning();
             if (!_hasResetPosition || _rig == null)
                 return;
 
@@ -178,7 +365,7 @@ namespace StateManager.Combat
 
         private Vector3 GetFollowTarget()
         {
-            Vector3 focusOffset = GetFocusWorldPosition() - _worldOrigin;
+            Vector3 focusOffset = GetFocusWorldPosition() + _panOffset - _worldOrigin;
             return new Vector3(
                 _resetPosition.x + focusOffset.x,
                 _resetPosition.y + focusOffset.y,

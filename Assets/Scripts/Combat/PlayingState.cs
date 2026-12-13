@@ -76,6 +76,8 @@ namespace StateManager
         [SerializeField] private Transform cameraFollowRig;
         [SerializeField, Min(0f)] private float cameraFollowSpeed = 5f;
         [SerializeField, Min(0f)] private float cameraResetDuration = 0.5f;
+        [Tooltip("How quickly the camera catches up to a right-drag pan. Higher is snappier; 0 sticks to the mouse.")]
+        [SerializeField, Min(0f)] private float cameraPanSmoothSpeed = 12f;
         [Tooltip("Zooming out on this camera blends the focus from the followed entity to hex (0, 0). Found automatically if empty.")]
         [SerializeField] private ZoomCamera zoomCamera;
 
@@ -130,7 +132,7 @@ namespace StateManager
         private WorldEventRunner _eventRunner;
 
         public CombatCamera CombatCamera => _combatCamera ??= new CombatCamera(
-            cameraFollowRig, zoomCamera, cameraFollowSpeed, cameraResetDuration, () => player);
+            cameraFollowRig, zoomCamera, cameraFollowSpeed, cameraResetDuration, cameraPanSmoothSpeed, () => player);
         public BattleTileTracker BattleTiles => _battleTiles ??= new BattleTileTracker(this);
         public TileTriggerTracker TileTriggers => _tileTriggers ??= new TileTriggerTracker(disabledTileOpacity);
         public PlayerTurnRestrictions PlayerRestrictions => _playerRestrictions ??= new PlayerTurnRestrictions(this);
@@ -503,6 +505,7 @@ namespace StateManager
             if (!GameStateManager.Instance.IsCurrent<PlayingState>())
                 return;
 
+            CombatCamera.UpdatePanInput();
             EnemyPlanner.RefreshQueuedIntents();
 
             if (GetFightOutcome() != FightOutcome.Ongoing)
@@ -523,10 +526,14 @@ namespace StateManager
             CombatCamera.LateUpdate();
         }
 
-        // Right-clicking an entity points the camera at it.
+        // Right-clicking an entity points the camera at it. A click only reaches here when the right button went
+        // down and came up on the same tile; one that dragged the camera in between was a pan, not a click.
         private void FocusCameraOnRightClick(Vector2Int position, GameObject hex, PointerEventData.InputButton button)
         {
-            if (button == PointerEventData.InputButton.Right && EntitiesOnHex(position, out List<AbstractEntity> onHex))
+            if (button != PointerEventData.InputButton.Right || CombatCamera.RightPressPanned)
+                return;
+
+            if (EntitiesOnHex(position, out List<AbstractEntity> onHex))
                 CombatCamera.Follow(onHex[0]);
         }
 

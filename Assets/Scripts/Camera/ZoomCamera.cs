@@ -59,23 +59,32 @@ public class ZoomCamera : MonoBehaviour
             return;
         }
 
-        if (requireMouseOnScreen && !IsMouseOnScreen())
-        {
-            return;
-        }
-
         float scroll = GetScroll();
         if (Mathf.Approximately(scroll, 0f))
         {
             return;
         }
 
-        if (ShouldIgnoreScroll())
+        if (IsPointerBlocked())
         {
             return;
         }
 
         SetZoomTarget(scroll);
+    }
+
+    /// <summary>
+    /// Whether the mouse is somewhere the camera controls (zoom, pan) should leave alone: off screen, over UI,
+    /// or with the deck view open.
+    /// </summary>
+    public bool IsPointerBlocked()
+    {
+        if (requireMouseOnScreen && !IsMouseOnScreen())
+        {
+            return true;
+        }
+
+        return ShouldIgnoreScroll();
     }
 
     private void LateUpdate()
