@@ -11,13 +11,20 @@ namespace Entities.Enemies
     [Serializable]
     public class EncounterData
     {
-        public float DifficultyMin; 
+        [Tooltip("What this encounter is called, like \"Sniper Nest\". Shown in the encounter editors.")]
+        public string encounterName;
+        public float DifficultyMin;
         public float DifficultyMax;
         public List<string> enemies;
         public List<string> environmentPassives = new List<string>();
         public EnemyType EncounterType;
+        [Tooltip("Starting combats are what the run's first fight picks from, and later fights leave them out. " +
+                 "Either side falls back to the other when it has nothing of the type it needs.")]
+        public bool startingCombat;
         public int PerlinNoiseSeed;
-        public int TurnsLeft = 5;
+        [Tooltip("Enemies that join partway through the fight. Once the last of them arrive, the list starts over, " +
+                 "for as long as the fight lasts. The fight is still won once every enemy on the board is down.")]
+        public List<TimedSpawn> timedSpawns = new();
         // Additional victory rewards; map-node gold is supplied by PlayingState separately.
         public List<EncounterResult> rewards = new();
 
@@ -35,6 +42,8 @@ namespace Entities.Enemies
         {
             EncounterData copy = new EncounterData
             {
+                encounterName = encounterName,
+                startingCombat = startingCombat,
                 DifficultyMin = DifficultyMin,
                 DifficultyMax = DifficultyMax,
                 enemies = enemies != null ? new List<string>(enemies) : new List<string>(),
@@ -43,7 +52,8 @@ namespace Entities.Enemies
                     : new List<string>(),
                 EncounterType = EncounterType,
                 PerlinNoiseSeed = perlinNoiseSeed,
-                TurnsLeft = TurnsLeft,
+                timedSpawns = timedSpawns?.Where(spawn => spawn != null).Select(spawn => spawn.Copy()).ToList()
+                              ?? new List<TimedSpawn>(),
                 rewards = rewards?.Select(result => result?.Copy()).ToList() ?? new List<EncounterResult>(),
                 maps = maps != null ? new List<BoardMap>(maps) : new List<BoardMap>()
             };

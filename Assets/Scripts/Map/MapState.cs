@@ -143,8 +143,9 @@ namespace StateManager
         /// <summary>
         /// Picks an encounter of this type not used yet this run, from the encounter database (or an EnemyData
         /// component on this object if there's none). Null when there's nothing to pick; the node is skipped then.
+        /// startingCombat: the node is the run's first fight (see EncounterData.startingCombat).
         /// </summary>
-        public EncounterData GetRandomEncounter(EnemyType enemyType, RandomState random)
+        public EncounterData GetRandomEncounter(EnemyType enemyType, RandomState random, bool startingCombat = false)
         {
             const float encounterDifficulty = 0f;
             random ??= RunInfo.NewRandom("encounters");
@@ -156,7 +157,8 @@ namespace StateManager
 
             EncounterData encounter = null;
             if (encounterDatabase != null)
-                encounter = encounterDatabase.GetRandomEncounter(encounterDifficulty, enemyType, random, usedEncounters);
+                encounter = encounterDatabase.GetRandomEncounter(
+                    encounterDifficulty, enemyType, random, usedEncounters, startingCombat);
 
             EnemyData fallbackEncounterData = GetComponent<EnemyData>();
             if (encounter == null && fallbackEncounterData != null)

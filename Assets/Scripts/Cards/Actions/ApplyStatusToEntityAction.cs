@@ -27,7 +27,9 @@ namespace Cards.Actions
         Dizzy,
         Daze,
         ShieldCarryover,
-        Mark
+        Mark,
+        Failsafe,
+        LoadBalancer
     }
 
     public class ApplyStatusToEntityAction : AbstractAction
@@ -145,6 +147,10 @@ namespace Cards.Actions
                     return new ShieldCarryoverStatus(amount);
                 case StatusApplicationType.Mark:
                     return new MarkedStatus();
+                case StatusApplicationType.Failsafe:
+                    return new FailsafeStatus(amount);
+                case StatusApplicationType.LoadBalancer:
+                    return new LoadBalancerStatus(amount);
                 case StatusApplicationType.Buffed:
                 default:
                     return new BuffedStatus(amount);
@@ -189,6 +195,10 @@ namespace Cards.Actions
                     return "<sprite name=\"shield\">";
                 case StatusApplicationType.Mark:
                     return "Mark";
+                case StatusApplicationType.Failsafe:
+                    return "Failsafe";
+                case StatusApplicationType.LoadBalancer:
+                    return "Load Balancer";
                 case StatusApplicationType.Buffed:
                 default:
                     return "<sprite name=\"buffenemies\">";

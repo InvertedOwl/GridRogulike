@@ -200,6 +200,51 @@ namespace GridRoguelike.EditorTools
             return element.FindPropertyRelative(field)?.stringValue ?? "";
         }
 
+        public static List<TimedSpawn> ReadTimedSpawns(SerializedProperty array)
+        {
+            List<TimedSpawn> spawns = new List<TimedSpawn>();
+            if (array == null)
+                return spawns;
+
+            for (int i = 0; i < array.arraySize; i++)
+            {
+                SerializedProperty element = array.GetArrayElementAtIndex(i);
+                spawns.Add(new TimedSpawn
+                {
+                    enemy = element.FindPropertyRelative("enemy").stringValue,
+                    count = element.FindPropertyRelative("count").intValue,
+                    afterTurns = element.FindPropertyRelative("afterTurns").intValue
+                });
+            }
+
+            return spawns;
+        }
+
+        public static void WriteTimedSpawns(SerializedProperty array, List<TimedSpawn> spawns)
+        {
+            array.ClearArray();
+            for (int i = 0; i < spawns.Count; i++)
+            {
+                array.InsertArrayElementAtIndex(i);
+                SerializedProperty element = array.GetArrayElementAtIndex(i);
+                element.FindPropertyRelative("enemy").stringValue = spawns[i].enemy ?? "";
+                element.FindPropertyRelative("count").intValue = spawns[i].Count;
+                element.FindPropertyRelative("afterTurns").intValue = spawns[i].AfterTurns;
+            }
+        }
+
+        // One wave per turn count, in the order they arrive: "Spy ×2, Sector after 3 turns; Slime after 6 turns".
+        // Empty when there are none.
+        public static string DescribeTimedSpawns(IEnumerable<TimedSpawn> spawns)
+        {
+            return string.Join("; ", spawns
+                .Where(spawn => spawn != null)
+                .GroupBy(spawn => spawn.AfterTurns)
+                .OrderBy(wave => wave.Key)
+                .Select(wave => CountNames(wave.SelectMany(spawn => Enumerable.Repeat(spawn.enemy, spawn.Count))) +
+                                " after " + wave.Key + (wave.Key == 1 ? " turn" : " turns")));
+        }
+
         // How many entries use each value of a string field, for spotting duplicate keys.
         public static Dictionary<string, int> CountValues(SerializedProperty array, string field)
         {

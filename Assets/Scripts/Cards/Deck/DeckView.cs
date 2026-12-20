@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Cards;
 using Entities;
 using StateManager;
@@ -45,6 +46,75 @@ public class DeckView : MonoBehaviour
     public void Start()
     {
         Instance = this;
+    }
+
+    // A pile button's label, like "Draw (50)": the number in its text is swapped for the pile's card count.
+    private sealed class PileCountLabel
+    {
+        private static readonly Regex Number = new Regex(@"\d+");
+
+        private readonly TMP_Text _text;
+        private readonly string _template;
+        private int _shownCount = -1;
+
+        public PileCountLabel(TMP_Text text)
+        {
+            _text = text;
+            _template = text.text;
+        }
+
+        public void Show(int count)
+        {
+            if (_text == null || count == _shownCount)
+                return;
+
+            _shownCount = count;
+            _text.text = Number.IsMatch(_template)
+                ? Number.Replace(_template, count.ToString(), 1)
+                : _template + " (" + count + ")";
+        }
+    }
+
+    private PileCountLabel _drawPileLabel;
+    private PileCountLabel _discardPileLabel;
+    private bool _pileLabelsFound;
+
+    private void Update()
+    {
+        if (Deck.Instance == null)
+            return;
+
+        FindPileLabels();
+        _drawPileLabel?.Show(Deck.Instance.Draw.Count);
+        _discardPileLabel?.Show(Deck.Instance.Discard.Count);
+    }
+
+    // The labels belong to whichever buttons open the draw and discard piles here, so nothing has to be wired up
+    // for them, and renaming or moving the buttons doesn't break them.
+    private void FindPileLabels()
+    {
+        if (_pileLabelsFound)
+            return;
+
+        _pileLabelsFound = true;
+        foreach (Button button in FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            for (int i = 0; i < button.onClick.GetPersistentEventCount(); i++)
+            {
+                if (button.onClick.GetPersistentTarget(i) != this)
+                    continue;
+
+                TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
+                if (label == null)
+                    continue;
+
+                string method = button.onClick.GetPersistentMethodName(i);
+                if (method == nameof(ViewDrawPileButton))
+                    _drawPileLabel = new PileCountLabel(label);
+                else if (method == nameof(ViewDiscardPileButton))
+                    _discardPileLabel = new PileCountLabel(label);
+            }
+        }
     }
 
     public void ViewDeckButton()

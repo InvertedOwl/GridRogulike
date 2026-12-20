@@ -13,7 +13,8 @@ MonoBehaviour:
   m_Name: EncountersDatabase
   m_EditorClassIdentifier: Assembly-CSharp::ScriptableObjects.EncounterDatabase
   encounters:
-  - DifficultyMin: 0
+  - encounterName: Spy Ring
+    DifficultyMin: 0
     DifficultyMax: 2
     enemies:
     - Spy
@@ -21,29 +22,60 @@ MonoBehaviour:
     - Spy
     environmentPassives: []
     EncounterType: 0
+    startingCombat: 1
     PerlinNoiseSeed: 0
-    TurnsLeft: 10
+    timedSpawns:
+    - enemy: Spy
+      count: 2
+      afterTurns: 5
+    - enemy: Sector
+      count: 1
+      afterTurns: 8
+    - enemy: Snake
+      count: 2
+      afterTurns: 11
+    - enemy: Brute
+      count: 1
+      afterTurns: 20
     rewards: []
     maps:
     - {fileID: 11400000, guid: 18c1d62e836c6604ea6f4a3bf7b310d3, type: 2}
     - {fileID: 11400000, guid: c7b28da786595874d833329d1cf9bba8, type: 2}
     - {fileID: 11400000, guid: 498e218ecfb83d342abb90ddf8d5a48e, type: 2}
     - {fileID: 11400000, guid: b457d09deb13680448e570c790975e4e, type: 2}
-  - DifficultyMin: 0
+  - encounterName: 
+    DifficultyMin: 0
     DifficultyMax: 2
     enemies:
-    - Snake
-    - Flyer
-    - Sector
+    - Bug
     environmentPassives: []
     EncounterType: 0
+    startingCombat: 0
     PerlinNoiseSeed: 0
-    TurnsLeft: 11
+    timedSpawns:
+    - enemy: Snake
+      count: 1
+      afterTurns: 5
+    - enemy: Flyer
+      count: 1
+      afterTurns: 5
+    - enemy: Sector
+      count: 1
+      afterTurns: 5
+    - enemy: Sector
+      count: 1
+      afterTurns: 8
+    - enemy: Flyer
+      count: 1
+      afterTurns: 8
+    - enemy: Snake
+      count: 1
+      afterTurns: 8
     rewards: []
     maps:
-    - {fileID: 11400000, guid: c7b28da786595874d833329d1cf9bba8, type: 2}
-    - {fileID: 11400000, guid: 498e218ecfb83d342abb90ddf8d5a48e, type: 2}
-  - DifficultyMin: 0
+    - {fileID: 11400000, guid: 2027bcccfa8649d6ba41bb2228f6c65d, type: 2}
+  - encounterName: Brute Squad
+    DifficultyMin: 0
     DifficultyMax: 2
     enemies:
     - Brute
@@ -53,12 +85,26 @@ MonoBehaviour:
     - Sector
     environmentPassives: []
     EncounterType: 1
+    startingCombat: 0
     PerlinNoiseSeed: 0
-    TurnsLeft: 15
+    timedSpawns:
+    - enemy: Brute
+      count: 1
+      afterTurns: 15
+    - enemy: Flyer
+      count: 2
+      afterTurns: 15
+    - enemy: Snake
+      count: 1
+      afterTurns: 15
+    - enemy: Sector
+      count: 1
+      afterTurns: 15
     rewards: []
     maps:
     - {fileID: 11400000, guid: 974dd115f10ed2f4c8c6802186fe165f, type: 2}
-  - DifficultyMin: 0
+  - encounterName: Block Party
+    DifficultyMin: 0
     DifficultyMax: 2
     enemies:
     - Block
@@ -67,9 +113,116 @@ MonoBehaviour:
     - Flyer
     environmentPassives: []
     EncounterType: 1
+    startingCombat: 0
     PerlinNoiseSeed: 0
-    TurnsLeft: 13
+    timedSpawns:
+    - enemy: Block
+      count: 1
+      afterTurns: 13
+    - enemy: Flyer
+      count: 3
+      afterTurns: 13
     rewards: []
     maps:
     - {fileID: 11400000, guid: 974dd115f10ed2f4c8c6802186fe165f, type: 2}
     - {fileID: 11400000, guid: c7b28da786595874d833329d1cf9bba8, type: 2}
+  - encounterName: Sniper Nest
+    DifficultyMin: 0
+    DifficultyMax: 2
+    enemies:
+    - Sniper
+    - Sector
+    - Bug
+    - Bug
+    environmentPassives: []
+    EncounterType: 0
+    startingCombat: 0
+    PerlinNoiseSeed: 0
+    timedSpawns:
+    - enemy: Bug
+      count: 2
+      afterTurns: 4
+    rewards: []
+    maps:
+    - {fileID: 11400000, guid: 2027bcccfa8649d6ba41bb2228f6c65d, type: 2}
+  - encounterName: Minefield
+    DifficultyMin: 0
+    DifficultyMax: 2
+    enemies:
+    - Ping
+    - Ping
+    - Bug
+    - Bug
+    - Bug
+    - Spy
+    environmentPassives: []
+    EncounterType: 0
+    startingCombat: 0
+    PerlinNoiseSeed: 0
+    timedSpawns:
+    - enemy: Ping
+      count: 1
+      afterTurns: 5
+    rewards: []
+    maps:
+    - {fileID: 11400000, guid: 79e59c29378d4edea9ec3f637faf7b28, type: 2}
+  - encounterName: Leak
+    DifficultyMin: 0
+    DifficultyMax: 2
+    enemies:
+    - Flyer
+    - Flyer
+    - Memory Leak
+    environmentPassives: []
+    EncounterType: 1
+    startingCombat: 0
+    PerlinNoiseSeed: 0
+    timedSpawns:
+    - enemy: Flyer
+      count: 1
+      afterTurns: 4
+    rewards: []
+    maps:
+    - {fileID: 11400000, guid: 8506cc7d469946d9a40ef89c9b1f307f, type: 2}
+  - encounterName: DDoS
+    DifficultyMin: 0
+    DifficultyMax: 2
+    enemies:
+    - Load Balancer
+    - Bug
+    - Bug
+    - Bug
+    - Bug
+    - Bug
+    - Bug
+    environmentPassives: []
+    EncounterType: 0
+    startingCombat: 0
+    PerlinNoiseSeed: 0
+    timedSpawns:
+    - enemy: Bug
+      count: 1
+      afterTurns: 3
+    rewards: []
+    maps:
+    - {fileID: 11400000, guid: 3a0b4357827540bbbc10f825695171f9, type: 2}
+  - encounterName: Kernel Panic
+    DifficultyMin: 0
+    DifficultyMax: 2
+    enemies:
+    - Kernel
+    - Ping
+    - Ping
+    - Ping
+    - Ping
+    environmentPassives: []
+    EncounterType: 1
+    startingCombat: 0
+    PerlinNoiseSeed: 0
+    timedSpawns:
+    - enemy: Ping
+      count: 1
+      afterTurns: 4
+    rewards: []
+    maps:
+    - {fileID: 11400000, guid: d94b17f951784810baf97313c3aeb2ea, type: 2}

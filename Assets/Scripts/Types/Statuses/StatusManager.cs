@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Grid;
 using TMPro;
 using UnityEngine;
 
@@ -68,7 +69,7 @@ namespace Types.Statuses
                 }
 
                 var type = status.GetType();
-                if (_iconCache.TryGetValue(type, out var icon))
+                if (_iconCache.TryGetValue(type, out var icon) || TryCreateIcon(status, out icon))
                 {
                     icon.SetActive(true);
                     if (_textCache.TryGetValue(type, out TextMeshPro text) && text != null)
@@ -81,6 +82,31 @@ namespace Types.Statuses
                 statusList.Remove(status);
             }
              
+        }
+
+        // A status with no icon built into the prefab (see AbstractStatus.IconKey) gets a copy of another status icon
+        // showing its own sprite. The copy sits next to the others, so the icon layout places it like them.
+        private bool TryCreateIcon(AbstractStatus status, out GameObject icon)
+        {
+            icon = null;
+            if (string.IsNullOrEmpty(status.IconKey))
+                return false;
+
+            GameObject template = _iconCache.Values.FirstOrDefault(cached => cached != null);
+            Sprite sprite = HexGridManager.Instance != null && HexGridManager.Instance.spriteDatabase != null
+                ? HexGridManager.Instance.spriteDatabase.Get(status.IconKey)?.sprite
+                : null;
+            if (template == null || sprite == null)
+                return false;
+
+            icon = Instantiate(template, template.transform.parent);
+            icon.name = status.GetType().Name;
+            if (icon.TryGetComponent(out SpriteRenderer spriteRenderer))
+                spriteRenderer.sprite = sprite;
+
+            _iconCache[status.GetType()] = icon;
+            _textCache[status.GetType()] = icon.GetComponentInChildren<TextMeshPro>();
+            return true;
         }
 
         public void ClearStatuses()

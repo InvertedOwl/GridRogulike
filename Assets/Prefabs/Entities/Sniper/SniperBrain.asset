@@ -1,0 +1,96 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29d69805d2524895bdb1fb09da535ddb, type: 3}
+  m_Name: SniperBrain
+  m_EditorClassIdentifier: Assembly-CSharp::Entities.Enemies.EnemyBrainData
+  startNodeGuid: 7a3c56d7-ee47-4fff-bc30-9aa94efeada5
+  prePlanStartNodeGuid: 293964a7-6cbb-452e-affc-de0a040cbd50
+  nodes:
+  - guid: 293964a7-6cbb-452e-affc-de0a040cbd50
+    title: Pre Plan
+    type: 3
+    editorPosition: {x: -300, y: 0}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 7a3c56d7-ee47-4fff-bc30-9aa94efeada5
+    title: Plan
+    type: 0
+    editorPosition: {x: 600, y: 0}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 2f7d8b8e-fbe2-4456-8892-f47d6daa5b55
+    title: SniperSight
+    type: 2
+    editorPosition: {x: -45, y: 0}
+    rule: {fileID: 0}
+    condition: {fileID: 11400000, guid: cc2e21be2f0b43a6aa98dc01e23950d8, type: 2}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: ce0729be-bc73-4705-a053-2e987e953c77
+    title: Preplan
+    type: 4
+    editorPosition: {x: 195, y: 0}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: Aiming
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: c508fe13-15a2-4ce8-bf0b-8618856e3b48
+    title: Preplan
+    type: 4
+    editorPosition: {x: 195, y: 120}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: Repositioning
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 537cab1d-cf72-4e8a-8ad9-986f40e3fd8a
+    title: SniperShot
+    type: 1
+    editorPosition: {x: 855, y: -135}
+    rule: {fileID: 11400000, guid: b32218c45c5242969d6386a2a4da311c, type: 2}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: a6b85f36-b0cc-4687-af4d-0dafd21d50b2
+    title: SniperReposition
+    type: 1
+    editorPosition: {x: 855, y: 180}
+    rule: {fileID: 11400000, guid: 867bef499a114437b0b3042ece1a6b8c, type: 2}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  connections:
+  - fromNodeGuid: 293964a7-6cbb-452e-affc-de0a040cbd50
+    toNodeGuid: 2f7d8b8e-fbe2-4456-8892-f47d6daa5b55
+    outputName: Out
+  - fromNodeGuid: 2f7d8b8e-fbe2-4456-8892-f47d6daa5b55
+    toNodeGuid: ce0729be-bc73-4705-a053-2e987e953c77
+    outputName: True
+  - fromNodeGuid: 2f7d8b8e-fbe2-4456-8892-f47d6daa5b55
+    toNodeGuid: c508fe13-15a2-4ce8-bf0b-8618856e3b48
+    outputName: False
+  - fromNodeGuid: 7a3c56d7-ee47-4fff-bc30-9aa94efeada5
+    toNodeGuid: 537cab1d-cf72-4e8a-8ad9-986f40e3fd8a
+    outputName: Aiming
+  - fromNodeGuid: 7a3c56d7-ee47-4fff-bc30-9aa94efeada5
+    toNodeGuid: a6b85f36-b0cc-4687-af4d-0dafd21d50b2
+    outputName: Repositioning

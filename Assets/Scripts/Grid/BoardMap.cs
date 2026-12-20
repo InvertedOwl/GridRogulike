@@ -82,6 +82,10 @@ namespace Grid
         // Background tiles pick randomly from these. Empty keeps the normal background.
         public List<BoardColor> backgroundColors = new List<BoardColor>();
 
+        // The glowing traces in the background grid. HDR: channels past 1 glow under bloom. Starts at the traces'
+        // usual color; the game reads the real usual color from their material and goes back to it after the fight.
+        public BoardColor traceColor = new Color(0f, 0.8375f, 1.7647f, 1f);
+
         public Color GetHeightColor(int height)
         {
             if (heightColors == null || heightColors.Count == 0)
@@ -99,7 +103,8 @@ namespace Grid
                 wallColor = wallColor,
                 backgroundColors = backgroundColors != null
                     ? new List<BoardColor>(backgroundColors)
-                    : new List<BoardColor>()
+                    : new List<BoardColor>(),
+                traceColor = traceColor
             };
         }
     }

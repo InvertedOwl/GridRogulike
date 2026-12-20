@@ -11,6 +11,12 @@ namespace Types.Statuses
     {
         public AbstractEntity Entity;
         public int Amount;
+
+        /// <summary>
+        /// Sprite database key for a status with no icon built into the entity prefab. StatusManager makes its icon
+        /// from a copy of another status icon showing this sprite. Null shows no icon.
+        /// </summary>
+        public virtual string IconKey => null;
         // Changes the events of a play made by this status's own entity.
         public abstract List<AbstractWorldEvent> Modify(List<AbstractWorldEvent> worldEvent);
         public virtual List<AbstractWorldEvent> Modify(List<AbstractWorldEvent> worldEvent, bool previewMode)
@@ -85,6 +91,15 @@ namespace Types.Statuses
         public virtual bool BlocksMovement(AbstractEntity entity, int distance)
         {
             return false;
+        }
+
+        /// <summary>
+        /// How much of the damage about to reach this status's entity's health (after shield) gets through. Called
+        /// for all damage, not only attacks. Only ever asked about positive damage.
+        /// </summary>
+        public virtual float LimitHealthDamage(float damage)
+        {
+            return damage;
         }
 
         public virtual void OnDamageReceived(int damage)

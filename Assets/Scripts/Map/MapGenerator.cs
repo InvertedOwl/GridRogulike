@@ -16,6 +16,9 @@ namespace Map
     /// </summary>
     public class MapGenerator
     {
+        /// <summary>The layer right after the start, which is always a regular fight: the run's first fight.</summary>
+        public const int FirstFightLayer = 1;
+
         private readonly MapState _map;
         private readonly RandomState _random;
         private readonly Action<MapNode> _onNodeClicked;
@@ -72,6 +75,9 @@ namespace Map
                 GameObject nodeObject = Object.Instantiate(prefab, Prefab("anchor").transform);
                 nodeObject.transform.localPosition = position;
                 MapNode node = nodeObject.GetComponent<MapNode>();
+                // Set before the node's Start, which picks its encounter by layer.
+                if (node != null)
+                    node.layerIndex = layerIndex;
                 nodeObject.GetComponent<Button>().onClick.AddListener(() => _onNodeClicked(node));
                 layer.Add(node);
             }
@@ -210,7 +216,7 @@ namespace Map
             if (layerIndex == 0 || layerIndex >= LayerCount - 1)
                 return prefab;
 
-            if (layerIndex == 1)
+            if (layerIndex == FirstFightLayer)
                 return Prefab("enemy");
 
             MapNode node = prefab.GetComponent<MapNode>();

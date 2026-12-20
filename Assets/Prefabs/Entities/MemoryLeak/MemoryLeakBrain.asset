@@ -1,0 +1,111 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29d69805d2524895bdb1fb09da535ddb, type: 3}
+  m_Name: MemoryLeakBrain
+  m_EditorClassIdentifier: Assembly-CSharp::Entities.Enemies.EnemyBrainData
+  startNodeGuid: d9a4f5d4-5877-463e-bb12-e1878ba3fc57
+  prePlanStartNodeGuid: 1ee8fe32-fd38-42f9-9811-55cc0373f678
+  nodes:
+  - guid: 1ee8fe32-fd38-42f9-9811-55cc0373f678
+    title: Pre Plan
+    type: 3
+    editorPosition: {x: -300, y: 0}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: d9a4f5d4-5877-463e-bb12-e1878ba3fc57
+    title: Plan
+    type: 0
+    editorPosition: {x: 600, y: 0}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: f431230e-c832-4256-b486-5853c4fc0461
+    title: LeakNear
+    type: 2
+    editorPosition: {x: -45, y: 0}
+    rule: {fileID: 0}
+    condition: {fileID: 11400000, guid: 7a27820f8c3540cb8c48129ab7688a7e, type: 2}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 6d19fa3b-4f9b-40e0-ab36-2beeee58f4d1
+    title: Preplan
+    type: 4
+    editorPosition: {x: 195, y: 0}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: Purging
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 39442f13-cd7c-46d8-add0-b66afdd3afb1
+    title: Preplan
+    type: 4
+    editorPosition: {x: 195, y: 120}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: Leaking
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 1bc9fc05-9bb0-410c-a89f-f5bfde4c807b
+    title: LeakPurge
+    type: 1
+    editorPosition: {x: 855, y: 0}
+    rule: {fileID: 11400000, guid: 48ca67883dae44558aec319eed590d26, type: 2}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 911736b9-893d-4fe4-a4f7-f374c4b97b3e
+    title: LeakGrow
+    type: 1
+    editorPosition: {x: 1095, y: 0}
+    rule: {fileID: 11400000, guid: a596957e1db0422e8e8e774037274ab0, type: 2}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: c640ee1f-c5c7-4808-adb4-8d7a9b30263a
+    title: LeakShot
+    type: 1
+    editorPosition: {x: 855, y: 180}
+    rule: {fileID: 11400000, guid: 8d730dd067ac4fae97e80545a6a65ed3, type: 2}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  connections:
+  - fromNodeGuid: 1ee8fe32-fd38-42f9-9811-55cc0373f678
+    toNodeGuid: f431230e-c832-4256-b486-5853c4fc0461
+    outputName: Out
+  - fromNodeGuid: f431230e-c832-4256-b486-5853c4fc0461
+    toNodeGuid: 6d19fa3b-4f9b-40e0-ab36-2beeee58f4d1
+    outputName: True
+  - fromNodeGuid: f431230e-c832-4256-b486-5853c4fc0461
+    toNodeGuid: 39442f13-cd7c-46d8-add0-b66afdd3afb1
+    outputName: False
+  - fromNodeGuid: d9a4f5d4-5877-463e-bb12-e1878ba3fc57
+    toNodeGuid: 1bc9fc05-9bb0-410c-a89f-f5bfde4c807b
+    outputName: Purging
+  - fromNodeGuid: d9a4f5d4-5877-463e-bb12-e1878ba3fc57
+    toNodeGuid: 911736b9-893d-4fe4-a4f7-f374c4b97b3e
+    outputName: Purging
+  - fromNodeGuid: d9a4f5d4-5877-463e-bb12-e1878ba3fc57
+    toNodeGuid: c640ee1f-c5c7-4808-adb4-8d7a9b30263a
+    outputName: Leaking
+  - fromNodeGuid: d9a4f5d4-5877-463e-bb12-e1878ba3fc57
+    toNodeGuid: 911736b9-893d-4fe4-a4f7-f374c4b97b3e
+    outputName: Leaking

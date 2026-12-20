@@ -270,21 +270,20 @@ namespace Entities
             PlayHurtParticles();
 
             float healthBeforeDamage = Health;
+            float healthDamage = damage;
             if (Shield > 0)
             {
-                Shield -= damage;
-                if (Shield < 0)
-                {
-                    float overflowDamage = -Shield;
-                    Shield = 0;
-                    Health -= overflowDamage;
-                }
-            }
-            else
-            {
-                Health -= damage;
+                float absorbed = Mathf.Min(Shield, damage);
+                Shield -= absorbed;
+                healthDamage = damage - absorbed;
             }
 
+            // A status like Failsafe can hold back what would reach health. The number shown drops by as much.
+            float heldBack = healthDamage - LimitHealthDamage(healthDamage);
+            healthDamage -= heldBack;
+            damage -= Mathf.RoundToInt(heldBack);
+
+            Health -= healthDamage;
             Health = Mathf.Clamp(Health, 0, initialHealth);
             int healthDamageReceived = Mathf.Max(0, Mathf.RoundToInt(healthBeforeDamage - Health));
             if (triggerDamageReceivedStatuses && healthDamageReceived > 0)
@@ -326,6 +325,21 @@ namespace Entities
         protected void TriggerTurnResourcesReadyStatuses()
         {
             ForEachStatus(status => status.OnTurnResourcesReady());
+        }
+
+        // Lets each status hold back some of the damage about to reach health (see AbstractStatus.LimitHealthDamage).
+        private float LimitHealthDamage(float healthDamage)
+        {
+            if (healthDamage <= 0f || statusManager == null)
+                return healthDamage;
+
+            foreach (AbstractStatus status in statusManager.statusList.ToList())
+            {
+                if (status.Amount > 0)
+                    healthDamage = Mathf.Max(0f, status.LimitHealthDamage(healthDamage));
+            }
+
+            return healthDamage;
         }
 
         // Runs a hook on every status, over a copy of the list since a hook can add or remove statuses.

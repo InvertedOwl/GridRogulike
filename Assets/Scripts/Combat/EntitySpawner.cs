@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Cards.Actions;
 using Entities;
 using ScriptableObjects;
 using UnityEngine;
@@ -72,6 +73,7 @@ namespace StateManager.Combat
 
             entity.positionRowCol = position;
             entity.Health = entity.initialHealth;
+            ApplyStartingStatuses(entity, entry);
             if (placeOnBoardImmediately)
             {
                 entity.MoveEntity(position);
@@ -79,6 +81,20 @@ namespace StateManager.Combat
             }
 
             return entity;
+        }
+
+        // The statuses an entry always starts with, like Failsafe on an elite.
+        private static void ApplyStartingStatuses(AbstractEntity entity, EnemiesData.EnemyEntry entry)
+        {
+            if (entry.startingStatuses == null || entry.startingStatuses.Count == 0)
+                return;
+
+            RandomState statusRandom = RunInfo.NewRandom("starting_status:" + entry.enemyName);
+            foreach (EnemiesData.StartingStatus starting in entry.startingStatuses)
+            {
+                if (starting != null && starting.amount > 0)
+                    entity.ApplyStatus(ApplyStatusToEntityAction.CreateStatus(starting.status, starting.amount, statusRandom));
+            }
         }
 
         // LerpPosition.Start() resets its target to wherever the object is on its first frame. An entity spawned

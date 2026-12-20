@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using Cards.Actions;
 using WorldEvents;
@@ -41,6 +42,20 @@ namespace Entities
 
         public override void Damage(int damage, bool triggerDamageReceivedStatuses = true)
         {
+            // A load balancer nearby spreads the hit across everyone it covers, each taking a share as their own
+            // damage (see LoadBalancerStatus). Split before the stats below, so the damage counts once.
+            if (damage > 0 && !_takingSharedDamage)
+            {
+                List<NonPlayerEntity> sharers = LoadBalancerStatus.SharersOf(this).OfType<NonPlayerEntity>().ToList();
+                if (sharers.Count > 1)
+                {
+                    int share = Mathf.CeilToInt(damage / (float)sharers.Count);
+                    foreach (NonPlayerEntity sharer in sharers)
+                        sharer.TakeSharedDamage(share, triggerDamageReceivedStatuses);
+                    return;
+                }
+            }
+
             // Hitting a neutral never counted as damage dealt (they used to be a separate entity class).
             if (entityType == EntityType.Enemy)
             {
@@ -49,6 +64,22 @@ namespace Entities
             }
 
             base.Damage(damage, triggerDamageReceivedStatuses);
+        }
+
+        // Set while taking a share of a load-balanced hit, so the share isn't split again.
+        private bool _takingSharedDamage;
+
+        private void TakeSharedDamage(int damage, bool triggerDamageReceivedStatuses)
+        {
+            _takingSharedDamage = true;
+            try
+            {
+                Damage(damage, triggerDamageReceivedStatuses);
+            }
+            finally
+            {
+                _takingSharedDamage = false;
+            }
         }
 
         public override void Die()

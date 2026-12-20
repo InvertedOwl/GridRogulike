@@ -124,9 +124,9 @@ MonoBehaviour:
     comment: 
     legacyPrePlanIntent: 0
   connections:
-  - fromNodeGuid: 732be1ce-4188-45a3-8b70-60f2a89eb5ed
+  - fromNodeGuid: 0ecacac0-9606-4bce-9221-98c3fe7f8386
     toNodeGuid: 478335be-6c8a-492c-aeeb-ceca17db0665
-    outputName: Out
+    outputName: Attacking
   - fromNodeGuid: a64d199b-7bb9-4561-911d-b0e465154746
     toNodeGuid: 79a98a61-404a-4e70-9ef6-e97c37391df4
     outputName: Out

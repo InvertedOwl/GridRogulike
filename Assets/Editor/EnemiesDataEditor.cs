@@ -262,6 +262,8 @@ namespace GridRoguelike.EditorTools
                     Field(element, "moveBudget", "Move budget");
             }
 
+            Field(element, "startingStatuses", "Starting statuses");
+
             if (neutral)
                 DrawHint("Neutrals never take a turn, so they don't use a brain.");
             else if (IsAlly(element))
@@ -504,10 +506,13 @@ namespace GridRoguelike.EditorTools
 
                 for (int i = 0; i < encounters.arraySize; i++)
                 {
-                    SerializedProperty enemies = encounters.GetArrayElementAtIndex(i).FindPropertyRelative("enemies");
+                    SerializedProperty encounter = encounters.GetArrayElementAtIndex(i);
+                    SerializedProperty enemies = encounter.FindPropertyRelative("enemies");
                     HashSet<string> names = new HashSet<string>();
                     for (int j = 0; j < enemies.arraySize; j++)
                         names.Add(enemies.GetArrayElementAtIndex(j).stringValue);
+                    foreach (TimedSpawn spawn in DataInspectorKit.ReadTimedSpawns(encounter.FindPropertyRelative("timedSpawns")))
+                        names.Add(spawn.enemy);
 
                     foreach (string name in names)
                         _encountersUsing[name] = _encountersUsing.TryGetValue(name, out int count) ? count + 1 : 1;
@@ -535,10 +540,22 @@ namespace GridRoguelike.EditorTools
                 int renamedHere = 0;
                 for (int i = 0; i < encounters.arraySize; i++)
                 {
-                    SerializedProperty enemies = encounters.GetArrayElementAtIndex(i).FindPropertyRelative("enemies");
+                    SerializedProperty encounter = encounters.GetArrayElementAtIndex(i);
+                    SerializedProperty enemies = encounter.FindPropertyRelative("enemies");
                     for (int j = 0; j < enemies.arraySize; j++)
                     {
                         SerializedProperty slot = enemies.GetArrayElementAtIndex(j);
+                        if (slot.stringValue != oldName)
+                            continue;
+
+                        slot.stringValue = newName;
+                        renamedHere++;
+                    }
+
+                    SerializedProperty timedSpawns = encounter.FindPropertyRelative("timedSpawns");
+                    for (int j = 0; timedSpawns != null && j < timedSpawns.arraySize; j++)
+                    {
+                        SerializedProperty slot = timedSpawns.GetArrayElementAtIndex(j).FindPropertyRelative("enemy");
                         if (slot.stringValue != oldName)
                             continue;
 

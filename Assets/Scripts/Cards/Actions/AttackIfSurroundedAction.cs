@@ -91,7 +91,7 @@ namespace Cards.Actions
         public override string GetText(CardActionPreview preview)
         {
             int finalAmount = preview.GetFirstFinalValue(CardPreviewKeys.Damage, Amount);
-            return preview.FormatValue("<attack>", Amount, finalAmount) + " if you have not moved this turn.";
+            return preview.FormatValue("<attack>", Amount, finalAmount) + " If there are 2+ adjacent enemies.";
         }
 
         public override string ToString()

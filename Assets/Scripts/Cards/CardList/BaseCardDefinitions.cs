@@ -5,10 +5,12 @@ using Types;
 
 namespace Cards.CardList
 {
+    // Cards are grouped by rarity, and by category inside each rarity.
+    // The registry reads them in this order, so anything that lists every card shows them this way too.
 
 
 
-    // -- Developer cards --
+    // ===== Developer =====
     [CardDefinition("DeveloperAttack")]
     [StartingDeck(StartingDecks.developer, 2)]
     public sealed class DeveloperAttackDefinition : CardDefinition
@@ -49,13 +51,14 @@ namespace Cards.CardList
 
 
 
+    // ===== Common =====
+
     // -- Direct Offense --
-    // Common
-    [CardDefinition("Strike")]
+    [CardDefinition("Attack")]
     [StartingDeck(StartingDecks.basic, 4)]
-    public sealed class Strike : CardDefinition
+    public sealed class Attack : CardDefinition
     {
-        public override string DisplayName => "Strike";
+        public override string DisplayName => "Attack";
         public override Rarity Rarity => Rarity.Common;
         public override CardSet CardSet => CardSet.Base;
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
@@ -63,74 +66,22 @@ namespace Cards.CardList
         public override List<AbstractAction> BuildActions() =>
             Actions(new AttackAction(1, "basic", null, 6, "EnergyExplosionYellow"));
     }
-    [CardDefinition("Finishing Blow")]
-    public sealed class FinishingBlow : CardDefinition
+    [CardDefinition("Bot")]
+    public sealed class Bot : CardDefinition
     {
-        public override string DisplayName => "Force Quit";
-        public override Rarity Rarity => Rarity.Uncommon;
+        public override string DisplayName => "Bot Swarm";
+        public override Rarity Rarity => Rarity.Common;
         public override CardSet CardSet => CardSet.Base;
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
-        public override bool CanShowInShop => true;
+        public override bool CanShowInShop => false;
         public override List<AbstractAction> BuildActions() => Actions(
-            new AttackAction(1, "basic", null, 15),
-            new ScrapCurrentCardAction(0, "basic", null));
-    }
-
-
-    // -- Conditional offense --
-    
-    // Uncommon
-    [CardDefinition("Surrounded")]
-    public sealed class Surrounded : CardDefinition
-    {
-        public override string DisplayName => "Overload";
-        public override Rarity Rarity => Rarity.Uncommon;
-        public override CardSet CardSet => CardSet.Base;
-        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
-        public override bool CanShowInShop => true;
-        public override List<AbstractAction> BuildActions() => Actions(
-            new AttackAction(1, "basic", null, 4),
-            new AttackIfSurroundedAction(0, "basic", null, 6)
+            new AttackAction(1, "basic", null, 3),
+            new AttackAction(0, "basic", null, 3),
+            new AttackAction(0, "basic", null, 3)
         );
     }
-    
-    // -- Area Offense --
-    // Uncommon
-
-    // -- Player Displacement --
-    // Uncommon
-    // Cool but doesnt fit really
-    // [CardDefinition("Force")]
-    // public sealed class Force : CardDefinition
-    // {
-    //     public override string DisplayName => "Backspace";
-    //     public override Rarity Rarity => Rarity.Uncommon;
-    //     public override CardSet CardSet => CardSet.Base;
-    //     public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
-    //     public override bool CanShowInShop => true;
-    //     public override List<AbstractAction> BuildActions() => Actions(
-    //         new AttackAction(4, "basic", null, 8),
-    //         new PushPlayerAwayFromTargetAction(0, "basic", null, 1)
-    //     );
-    // }
-    // Rare
-    // Cool card but not helpful right now
-    // [CardDefinition("Warp")]
-    // public sealed class Warp : CardDefinition
-    // {
-    //     public override string DisplayName => "Hot Swap";
-    //     public override Rarity Rarity => Rarity.Rare;
-    //     public override CardSet CardSet => CardSet.Base;
-    //     public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.RandomEnemy);
-    //     public override bool CanShowInShop => true;
-    //     public override List<AbstractAction> BuildActions() => Actions(
-    //         new SwapWithEntityAction(0, "basic", null),
-    //         new ScrapCurrentCardAction(0, "basic", null)
-    //     );
-    // }
 
     // -- Direct Defense --
-    // Common
     [CardDefinition("Block")]
     [StartingDeck(StartingDecks.basic, 4)]
     public sealed class Block : CardDefinition
@@ -141,62 +92,10 @@ namespace Cards.CardList
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.Self);
         public override bool CanShowInShop => false;
         public override List<AbstractAction> BuildActions() => Actions(
-            new ShieldAction(1, "basic", null, 8)
-        );
-    }
-    
-    // This card does not scale with anything and does not do anything. bad
-    [CardDefinition("Lockdown")]
-    public sealed class Lockdown : CardDefinition
-    {
-        public override string DisplayName => "Lockdown";
-        public override Rarity Rarity => Rarity.Common;
-        public override CardSet CardSet => CardSet.Base;
-        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
-        public override bool CanShowInShop => true;
-        public override List<AbstractAction> BuildActions() => Actions(
-            new ShieldAction(2, "basic", null, 10),
-            new ApplyStatusToEntityAction(0, "basic", null, StatusApplicationType.Mark, 1)
+            new ShieldAction(1, "basic", null, 6)
         );
     }
 
-    // -- Conditional Defense --
-    // Uncommon
-    
-    
-    // -- Draw and Filtering -- 
-    // Uncommon
-    [CardDefinition("Quick Draw")]
-    public sealed class QuickDraw : CardDefinition
-    {
-        public override string DisplayName => "Download";
-        public override Rarity Rarity => Rarity.Uncommon;
-        public override CardSet CardSet => CardSet.Base;
-        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.Self);
-        public override bool CanShowInShop => true;
-        public override List<AbstractAction> BuildActions() => Actions(
-            new RaiseCostAction(0, "basic", null),
-            new DrawCardAction(1, "basic", null, 2)
-        );
-    }
-    
-    // -- Draw and Filtering -- 
-    // Uncommon
-    [CardDefinition("Opening Act")]
-    public sealed class OpeningAct : CardDefinition
-    {
-        public override string DisplayName => "Opening Act";
-        public override Rarity Rarity => Rarity.Uncommon;
-        public override CardSet CardSet => CardSet.Base;
-        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
-        public override bool CanShowInShop => true;
-        public override List<AbstractAction> BuildActions() => Actions(
-            new AttackAction(0, "basic", null, 2),
-            new FirstCardEnergyCardAction(0,  "basic", null, 1),
-            new ScrapCurrentCardAction(0, "basic", null)
-        );
-    }
-    
     // -- Mark --
     [CardDefinition("Mark")]
     public sealed class MarkCard : CardDefinition
@@ -211,59 +110,30 @@ namespace Cards.CardList
             new ScrapCurrentCardAction(0, "basic", null)
         );
     }
-    
-    [CardDefinition("Email Chain")]
-    public sealed class EmailChain : CardDefinition
+    [CardDefinition("Lockdown")]
+    public sealed class Lockdown : CardDefinition
     {
-        public override string DisplayName => "Email Chain";
-        public override Rarity Rarity => Rarity.Rare;
-        public override CardSet CardSet => CardSet.Base;
-        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.EveryEnemy, 2);
-        public override bool CanShowInShop => true;
-        public override List<AbstractAction> BuildActions() => Actions(
-            new AttackAction(4, "basic", null, 1),
-            new ApplyStatusToEntityAction(0, "basic", null, StatusApplicationType.Mark, 1)
-        );
-    }
-    
-    [CardDefinition("Spear Phishing")]
-    public sealed class SpearPhishing : CardDefinition
-    {
-        public override string DisplayName => "Spear Phishing";
-        public override Rarity Rarity => Rarity.Uncommon;
+        public override string DisplayName => "Lockdown";
+        public override Rarity Rarity => Rarity.Common;
         public override CardSet CardSet => CardSet.Base;
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
-            new AttackIfMarkedAction(1, "basic", null, 10)
+            new ShieldAction(2, "basic", null, 10),
+            new ApplyStatusToEntityAction(0, "basic", null, StatusApplicationType.Mark, 1)
         );
     }
-    
-    [CardDefinition("Track")]
-    public sealed class Track : CardDefinition
+    [CardDefinition("Tunnel")]
+    public sealed class Tunnel : CardDefinition
     {
-        public override string DisplayName => "Track";
-        public override Rarity Rarity => Rarity.Uncommon;
+        public override string DisplayName => "Tunnel";
+        public override Rarity Rarity => Rarity.Common;
         public override CardSet CardSet => CardSet.Base;
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
-            new AttackAction(2, "basic", null, 4),
-            new ApplyStatusToEntityAction(0, "basic", null, StatusApplicationType.Mark, 1)
-        );
-    }
-    
-    [CardDefinition("Incognito")]
-    public sealed class Incognito : CardDefinition
-    {
-        public override string DisplayName => "Incognito";
-        public override Rarity Rarity => Rarity.Uncommon;
-        public override CardSet CardSet => CardSet.Base;
-        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.Self);
-        public override bool CanShowInShop => true;
-        public override List<AbstractAction> BuildActions() => Actions(
-            new GainEnergyPerMarkedEnemyAction(1, "basic", null),
-            new ConsumeAllMarksAction(0, "basic", null)
+            new ApplyStatusToEntityAction(0, "basic", null, StatusApplicationType.Mark, 1),
+            new DrawCardAction(0, "basic", null, 1)
         );
     }
 
@@ -279,20 +149,6 @@ namespace Cards.CardList
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
             new SpawnTurretAction(2, "basic", null)
-        );
-    }
-
-    // Every turret fires now, as an extra shot on top of its own turn.
-    [CardDefinition("Volley")]
-    public sealed class Volley : CardDefinition
-    {
-        public override string DisplayName => "Volley";
-        public override Rarity Rarity => Rarity.Common;
-        public override CardSet CardSet => CardSet.Base;
-        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.Self);
-        public override bool CanShowInShop => true;
-        public override List<AbstractAction> BuildActions() => Actions(
-            new TriggerTurretsAction(1, "basic", null)
         );
     }
 
@@ -325,6 +181,149 @@ namespace Cards.CardList
         );
     }
 
+    // -- Crystal --
+    // Places the enemies database's "Crystal" entry, whose side must be Neutral (it never takes a turn).
+    [CardDefinition("Crystallize")]
+    public sealed class Crystallize : CardDefinition
+    {
+        public override string DisplayName => "Crystallize";
+        public override Rarity Rarity => Rarity.Common;
+        public override CardSet CardSet => CardSet.Base;
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.EmptyTile, 1);
+        public override bool CanShowInShop => true;
+        public override List<AbstractAction> BuildActions() => Actions(
+            new SpawnCrystalAction(2, "basic", null)
+        );
+    }
+
+
+
+
+
+    // ===== Uncommon =====
+
+    // -- Direct Offense --
+    [CardDefinition("Finishing Blow")]
+    public sealed class FinishingBlow : CardDefinition
+    {
+        public override string DisplayName => "Force Quit";
+        public override Rarity Rarity => Rarity.Uncommon;
+        public override CardSet CardSet => CardSet.Base;
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
+        public override bool CanShowInShop => true;
+        public override List<AbstractAction> BuildActions() => Actions(
+            new AttackAction(1, "basic", null, 15),
+            new ScrapCurrentCardAction(0, "basic", null));
+    }
+
+    // -- Conditional offense --
+    [CardDefinition("Surrounded")]
+    public sealed class Surrounded : CardDefinition
+    {
+        public override string DisplayName => "Overload";
+        public override Rarity Rarity => Rarity.Uncommon;
+        public override CardSet CardSet => CardSet.Base;
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
+        public override bool CanShowInShop => true;
+        public override List<AbstractAction> BuildActions() => Actions(
+            new AttackAction(1, "basic", null, 4),
+            new AttackIfSurroundedAction(0, "basic", null, 6)
+        );
+    }
+
+    // -- Area Offense --
+
+    // -- Player Displacement --
+    // Cool but doesnt fit really
+    // [CardDefinition("Force")]
+    // public sealed class Force : CardDefinition
+    // {
+    //     public override string DisplayName => "Backspace";
+    //     public override Rarity Rarity => Rarity.Uncommon;
+    //     public override CardSet CardSet => CardSet.Base;
+    //     public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
+    //     public override bool CanShowInShop => true;
+    //     public override List<AbstractAction> BuildActions() => Actions(
+    //         new AttackAction(4, "basic", null, 8),
+    //         new PushPlayerAwayFromTargetAction(0, "basic", null, 1)
+    //     );
+    // }
+
+    // -- Conditional Defense --
+
+    // -- Draw and Filtering --
+    [CardDefinition("Quick Draw")]
+    public sealed class QuickDraw : CardDefinition
+    {
+        public override string DisplayName => "Download";
+        public override Rarity Rarity => Rarity.Uncommon;
+        public override CardSet CardSet => CardSet.Base;
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.Self);
+        public override bool CanShowInShop => true;
+        public override List<AbstractAction> BuildActions() => Actions(
+            new RaiseCostAction(0, "basic", null),
+            new DrawCardAction(0, "basic", null, 3)
+        );
+    }
+
+    [CardDefinition("Opening Act")]
+    public sealed class OpeningAct : CardDefinition
+    {
+        public override string DisplayName => "Opening Act";
+        public override Rarity Rarity => Rarity.Uncommon;
+        public override CardSet CardSet => CardSet.Base;
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
+        public override bool CanShowInShop => true;
+        public override List<AbstractAction> BuildActions() => Actions(
+            new AttackAction(0, "basic", null, 2),
+            new FirstCardEnergyCardAction(0,  "basic", null, 1),
+            new ScrapCurrentCardAction(0, "basic", null)
+        );
+    }
+
+    // -- Mark --
+    [CardDefinition("Spear Phishing")]
+    public sealed class SpearPhishing : CardDefinition
+    {
+        public override string DisplayName => "Spear Phishing";
+        public override Rarity Rarity => Rarity.Uncommon;
+        public override CardSet CardSet => CardSet.Base;
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
+        public override bool CanShowInShop => true;
+        public override List<AbstractAction> BuildActions() => Actions(
+            new AttackIfMarkedAction(1, "basic", null, 10)
+        );
+    }
+
+    [CardDefinition("Track")]
+    public sealed class Track : CardDefinition
+    {
+        public override string DisplayName => "Track";
+        public override Rarity Rarity => Rarity.Uncommon;
+        public override CardSet CardSet => CardSet.Base;
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
+        public override bool CanShowInShop => true;
+        public override List<AbstractAction> BuildActions() => Actions(
+            new AttackAction(2, "basic", null, 4),
+            new ApplyStatusToEntityAction(0, "basic", null, StatusApplicationType.Mark, 1)
+        );
+    }
+
+    [CardDefinition("Incognito")]
+    public sealed class Incognito : CardDefinition
+    {
+        public override string DisplayName => "Incognito";
+        public override Rarity Rarity => Rarity.Uncommon;
+        public override CardSet CardSet => CardSet.Base;
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.Self);
+        public override bool CanShowInShop => true;
+        public override List<AbstractAction> BuildActions() => Actions(
+            new GainEnergyPerMarkedEnemyAction(1, "basic", null),
+            new ConsumeAllMarksAction(0, "basic", null)
+        );
+    }
+
+    // -- Turret --
     // Every turret on the board gains 10 max health (and 10 health) for the rest of the combat.
     [CardDefinition("Reinforce")]
     public sealed class Reinforce : CardDefinition
@@ -339,19 +338,18 @@ namespace Cards.CardList
             new ScrapCurrentCardAction(0, "basic", null)
         );
     }
-
-    // -- Crystal --
-    // Places the enemies database's "Crystal" entry, whose side must be Neutral (it never takes a turn).
-    [CardDefinition("Crystallize")]
-    public sealed class Crystallize : CardDefinition
+    
+    // Every turret fires now, as an extra shot on top of its own turn.
+    [CardDefinition("Volley")]
+    public sealed class Volley : CardDefinition
     {
-        public override string DisplayName => "Crystallize";
-        public override Rarity Rarity => Rarity.Common;
+        public override string DisplayName => "Volley";
+        public override Rarity Rarity => Rarity.Uncommon;
         public override CardSet CardSet => CardSet.Base;
-        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.EmptyTile, 1);
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.Self);
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
-            new SpawnCrystalAction(2, "basic", null)
+            new TriggerTurretsAction(1, "basic", null)
         );
     }
 
@@ -382,7 +380,7 @@ namespace Cards.CardList
             new GainPowerAction(1, "basic", null, () => new Types.Statuses.VigilancePower())
         );
     }
-    
+
     [CardDefinition("Resonance")]
     public sealed class Resonance : CardDefinition
     {
@@ -393,6 +391,43 @@ namespace Cards.CardList
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
             new GainPowerAction(1, "basic", null, () => new Types.Statuses.ResonancePower())
+        );
+    }
+
+
+
+
+
+    // ===== Rare =====
+
+    // -- Player Displacement --
+    // Cool card but not helpful right now
+    // [CardDefinition("Warp")]
+    // public sealed class Warp : CardDefinition
+    // {
+    //     public override string DisplayName => "Hot Swap";
+    //     public override Rarity Rarity => Rarity.Rare;
+    //     public override CardSet CardSet => CardSet.Base;
+    //     public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.RandomEnemy);
+    //     public override bool CanShowInShop => true;
+    //     public override List<AbstractAction> BuildActions() => Actions(
+    //         new SwapWithEntityAction(0, "basic", null),
+    //         new ScrapCurrentCardAction(0, "basic", null)
+    //     );
+    // }
+
+    // -- Mark --
+    [CardDefinition("Email Chain")]
+    public sealed class EmailChain : CardDefinition
+    {
+        public override string DisplayName => "Email Chain";
+        public override Rarity Rarity => Rarity.Rare;
+        public override CardSet CardSet => CardSet.Base;
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.EveryEnemy, 2);
+        public override bool CanShowInShop => true;
+        public override List<AbstractAction> BuildActions() => Actions(
+            new AttackAction(4, "basic", null, 1),
+            new ApplyStatusToEntityAction(0, "basic", null, StatusApplicationType.Mark, 1)
         );
     }
 }

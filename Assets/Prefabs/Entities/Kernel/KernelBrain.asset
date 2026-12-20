@@ -1,0 +1,123 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29d69805d2524895bdb1fb09da535ddb, type: 3}
+  m_Name: KernelBrain
+  m_EditorClassIdentifier: Assembly-CSharp::Entities.Enemies.EnemyBrainData
+  startNodeGuid: 519f42e2-18a6-4512-a1d6-48e223bb2ccd
+  prePlanStartNodeGuid: 3c694bf3-3654-4b13-a0f8-926e5d283e36
+  nodes:
+  - guid: 3c694bf3-3654-4b13-a0f8-926e5d283e36
+    title: Pre Plan
+    type: 3
+    editorPosition: {x: -225, y: 0}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 519f42e2-18a6-4512-a1d6-48e223bb2ccd
+    title: Plan
+    type: 0
+    editorPosition: {x: 600, y: 0}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: cf4a8510-bdce-4405-801a-6073340d62e7
+    title: Preplan
+    type: 4
+    editorPosition: {x: 210, y: 0}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: Crashing
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 1db3644b-15fc-4029-bb89-8442eefd4d7e
+    title: Preplan
+    type: 4
+    editorPosition: {x: 210, y: 120}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: Hunting
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 2845b42a-e141-47ae-bcd9-b251b7063481
+    title: KernelCrash
+    type: 1
+    editorPosition: {x: 825, y: -240}
+    rule: {fileID: 11400000, guid: 7904c7d39b7947f28fd58c7256f6e6ff, type: 2}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 2fdb5980-f16a-47b3-8d8a-7b987ace5535
+    title: KernelOverclock
+    type: 1
+    editorPosition: {x: 1305, y: -240}
+    rule: {fileID: 11400000, guid: c0652b6d6feb49f48ed1758999bfcaf9, type: 2}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 88287436-aa19-4075-a072-f73b0fe39c4b
+    title: KernelStalk
+    type: 1
+    editorPosition: {x: 1050, y: 165}
+    rule: {fileID: 11400000, guid: dd1db33d8d5c435c929cd3ca5677e4f9, type: 2}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 41797a58-f2fc-4dda-a394-a4b4043b1119
+    title: KernelTrace
+    type: 1
+    editorPosition: {x: 795, y: 135}
+    rule: {fileID: 11400000, guid: 3f6861091e3e41819708e720870ba77d, type: 2}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: a9dfbbde-e7a4-4e0d-ba76-37ba76253d5e
+    title: CycleCondition
+    type: 2
+    editorPosition: {x: -45, y: 0}
+    rule: {fileID: 0}
+    condition: {fileID: 11400000, guid: b01a85a1e60471848a0869a2ef97bcbb, type: 2}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  connections:
+  - fromNodeGuid: 519f42e2-18a6-4512-a1d6-48e223bb2ccd
+    toNodeGuid: 2845b42a-e141-47ae-bcd9-b251b7063481
+    outputName: Crashing
+  - fromNodeGuid: 519f42e2-18a6-4512-a1d6-48e223bb2ccd
+    toNodeGuid: 41797a58-f2fc-4dda-a394-a4b4043b1119
+    outputName: Hunting
+  - fromNodeGuid: 41797a58-f2fc-4dda-a394-a4b4043b1119
+    toNodeGuid: 88287436-aa19-4075-a072-f73b0fe39c4b
+    outputName: Out
+  - fromNodeGuid: 88287436-aa19-4075-a072-f73b0fe39c4b
+    toNodeGuid: 2fdb5980-f16a-47b3-8d8a-7b987ace5535
+    outputName: Out
+  - fromNodeGuid: 2845b42a-e141-47ae-bcd9-b251b7063481
+    toNodeGuid: 2fdb5980-f16a-47b3-8d8a-7b987ace5535
+    outputName: Out
+  - fromNodeGuid: 3c694bf3-3654-4b13-a0f8-926e5d283e36
+    toNodeGuid: a9dfbbde-e7a4-4e0d-ba76-37ba76253d5e
+    outputName: Out
+  - fromNodeGuid: a9dfbbde-e7a4-4e0d-ba76-37ba76253d5e
+    toNodeGuid: cf4a8510-bdce-4405-801a-6073340d62e7
+    outputName: 1
+  - fromNodeGuid: a9dfbbde-e7a4-4e0d-ba76-37ba76253d5e
+    toNodeGuid: 1db3644b-15fc-4029-bb89-8442eefd4d7e
+    outputName: 2

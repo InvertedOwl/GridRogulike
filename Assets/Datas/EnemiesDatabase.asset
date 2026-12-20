@@ -17,10 +17,12 @@ MonoBehaviour:
   - enemyName: Spy
     enemyType: 0
     side: 0
+    immuneToEnemies: 0
     enemyIconPrefab: {fileID: 0}
     maxHealth: 13
     brain: {fileID: 11400000, guid: 63b23b316ac2c774bbdc7473872ea2f9, type: 2}
     moveBudget: 5
+    startingStatuses: []
     skeleton: {fileID: 11400000, guid: d04a448df87e4bb498a9978d9fb0e451, type: 2}
     sprite: {fileID: 0}
     characterOffset: {x: 0, y: 0.0968728, z: 0.13}
@@ -32,10 +34,12 @@ MonoBehaviour:
   - enemyName: Sector
     enemyType: 0
     side: 0
+    immuneToEnemies: 0
     enemyIconPrefab: {fileID: 0}
     maxHealth: 13
     brain: {fileID: 11400000, guid: 5ed79507416e0ed41a55140cb755487d, type: 2}
     moveBudget: 5
+    startingStatuses: []
     skeleton: {fileID: 11400000, guid: 1aef03007b5d3b147aa922e63fadbc33, type: 2}
     sprite: {fileID: 0}
     characterOffset: {x: 0, y: 0.0317699, z: 0.13}
@@ -47,10 +51,12 @@ MonoBehaviour:
   - enemyName: Flyer
     enemyType: 0
     side: 0
+    immuneToEnemies: 0
     enemyIconPrefab: {fileID: 0}
     maxHealth: 9
     brain: {fileID: 11400000, guid: 57799d452cc82c249bb77699ce8883a3, type: 2}
     moveBudget: 5
+    startingStatuses: []
     skeleton: {fileID: 11400000, guid: fb9318e740c0f9948af33a734402991b, type: 2}
     sprite: {fileID: 0}
     characterOffset: {x: 0, y: 0.2084243, z: 0.13}
@@ -62,10 +68,12 @@ MonoBehaviour:
   - enemyName: Snake
     enemyType: 0
     side: 0
+    immuneToEnemies: 0
     enemyIconPrefab: {fileID: 0}
     maxHealth: 11
     brain: {fileID: 11400000, guid: 361332e5b5597444db4fc46c6929ed42, type: 2}
     moveBudget: 5
+    startingStatuses: []
     skeleton: {fileID: 11400000, guid: 132b7ce038ec8134fa9ed3a79d26bb6d, type: 2}
     sprite: {fileID: 0}
     characterOffset: {x: 0, y: 0.0863175, z: 0.14}
@@ -77,10 +85,12 @@ MonoBehaviour:
   - enemyName: Brute
     enemyType: 1
     side: 0
+    immuneToEnemies: 0
     enemyIconPrefab: {fileID: 0}
     maxHealth: 30
     brain: {fileID: 11400000, guid: 15b4451feaf09a34a91a4dae0f171cec, type: 2}
     moveBudget: 5
+    startingStatuses: []
     skeleton: {fileID: 11400000, guid: 41ff37eca747a6f4bb5e5221336121cb, type: 2}
     sprite: {fileID: 0}
     characterOffset: {x: 0.009, y: 0.153944, z: 0.13}
@@ -92,10 +102,12 @@ MonoBehaviour:
   - enemyName: Ball
     enemyType: 2
     side: 0
+    immuneToEnemies: 0
     enemyIconPrefab: {fileID: 0}
     maxHealth: 50
     brain: {fileID: 0}
     moveBudget: 3
+    startingStatuses: []
     skeleton: {fileID: 11400000, guid: 82e4f4e5cfaa1424296a47eeb920f7e7, type: 2}
     sprite: {fileID: 0}
     characterOffset: {x: 0, y: 0.0171885, z: 0.13}
@@ -107,10 +119,12 @@ MonoBehaviour:
   - enemyName: Neutral1
     enemyType: 0
     side: 1
+    immuneToEnemies: 0
     enemyIconPrefab: {fileID: 0}
     maxHealth: 10
     brain: {fileID: 0}
     moveBudget: 3
+    startingStatuses: []
     skeleton: {fileID: 0}
     sprite: {fileID: -2460070352395405645, guid: 408cff638f628a244beaf759555334b5, type: 3}
     characterOffset: {x: 0, y: 0.601, z: -0.123}
@@ -122,10 +136,12 @@ MonoBehaviour:
   - enemyName: Block
     enemyType: 1
     side: 0
+    immuneToEnemies: 0
     enemyIconPrefab: {fileID: -3030794605390870092, guid: b589a0225f1dd3c4c8cfa6d6b628882b, type: 3}
     maxHealth: 35
     brain: {fileID: 11400000, guid: c668d38e4673cd54f95d94ae50793148, type: 2}
     moveBudget: 5
+    startingStatuses: []
     skeleton: {fileID: 0}
     sprite: {fileID: -3030794605390870092, guid: b589a0225f1dd3c4c8cfa6d6b628882b, type: 3}
     characterOffset: {x: 0, y: 0.3, z: 0.13}
@@ -137,10 +153,12 @@ MonoBehaviour:
   - enemyName: Turret
     enemyType: 0
     side: 2
+    immuneToEnemies: 0
     enemyIconPrefab: {fileID: 0}
     maxHealth: 10
     brain: {fileID: 11400000, guid: 3d2c57f020cc3b74eb0a203069704b1f, type: 2}
     moveBudget: 3
+    startingStatuses: []
     skeleton: {fileID: 0}
     sprite: {fileID: 21300000, guid: 841d6d5597c1aeb45b426094bfe2a978, type: 3}
     characterOffset: {x: 0.1, y: 0.28, z: 0.13}
@@ -157,6 +175,7 @@ MonoBehaviour:
     maxHealth: 10
     brain: {fileID: 0}
     moveBudget: 3
+    startingStatuses: []
     skeleton: {fileID: 0}
     sprite: {fileID: 21300000, guid: f4d30a9e84585094cbc39a5efcf171a7, type: 3}
     characterOffset: {x: 0, y: 0.1, z: 0.13}
@@ -165,3 +184,109 @@ MonoBehaviour:
     healthBarHeight: -0.9
     statusIconsHeight: 1.6
     intentHeight: -0.056
+  - enemyName: Bug
+    enemyType: 0
+    side: 0
+    immuneToEnemies: 0
+    enemyIconPrefab: {fileID: 21300000, guid: c624eb31dbb8c9d45b2cd92798106cb0, type: 3}
+    maxHealth: 5
+    brain: {fileID: 11400000, guid: 060bae8cb3604e5eb635d1cd1b9c2a17, type: 2}
+    moveBudget: 4
+    startingStatuses: []
+    skeleton: {fileID: 0}
+    sprite: {fileID: -3438905571476058607, guid: 3fe66b08074c3e444843142f1d90af40, type: 3}
+    characterOffset: {x: 0, y: -0.12, z: 0.13}
+    characterScale: 0.89
+    turnOrderIcon: {fileID: 0}
+    healthBarHeight: -1.354
+    statusIconsHeight: 1.15
+    intentHeight: 1.064
+  - enemyName: Ping
+    enemyType: 0
+    side: 0
+    immuneToEnemies: 0
+    enemyIconPrefab: {fileID: 21300000, guid: f0bd5203b89a0234ab6809ccf9341219, type: 3}
+    maxHealth: 7
+    brain: {fileID: 11400000, guid: 3b30be4e8b6f4f7bbcfb9ebfa6b9a564, type: 2}
+    moveBudget: 5
+    startingStatuses: []
+    skeleton: {fileID: 0}
+    sprite: {fileID: 21300000, guid: ff069ddb387650949ab83771431aeda6, type: 3}
+    characterOffset: {x: 0, y: -0.11, z: 0.13}
+    characterScale: 1
+    turnOrderIcon: {fileID: 0}
+    healthBarHeight: -1.199
+    statusIconsHeight: 1.35
+    intentHeight: 1.2
+  - enemyName: Sniper
+    enemyType: 0
+    side: 0
+    immuneToEnemies: 0
+    enemyIconPrefab: {fileID: 0}
+    maxHealth: 12
+    brain: {fileID: 11400000, guid: 800c06b94d5e44d08d5e3dcf486361b1, type: 2}
+    moveBudget: 4
+    startingStatuses: []
+    skeleton: {fileID: 0}
+    sprite: {fileID: 21300000, guid: 810f9bdba8f3e184f9bb2b282418ed16, type: 3}
+    characterOffset: {x: 0, y: 0.0863175, z: 0.14}
+    characterScale: 0.94
+    turnOrderIcon: {fileID: 21300000, guid: 05276d63814eb304da039bf0ce305ed9, type: 3}
+    healthBarHeight: -0.962
+    statusIconsHeight: 1.698
+    intentHeight: 1.43
+  - enemyName: Memory Leak
+    enemyType: 1
+    side: 0
+    immuneToEnemies: 0
+    enemyIconPrefab: {fileID: 21300000, guid: 1ada5d0e3887d3c45b4505a76f2a907f, type: 3}
+    maxHealth: 30
+    brain: {fileID: 11400000, guid: 5ea2dbda1f134524858410dae893bb71, type: 2}
+    moveBudget: 0
+    startingStatuses: []
+    skeleton: {fileID: 0}
+    sprite: {fileID: 1880325685721550665, guid: b908c71345ffa49cf89b8ba1368895ff, type: 3}
+    characterOffset: {x: 0, y: 0.06, z: 0.13}
+    characterScale: 3.67
+    turnOrderIcon: {fileID: 0}
+    healthBarHeight: -0.95
+    statusIconsHeight: 1.75
+    intentHeight: 1.65
+  - enemyName: Load Balancer
+    enemyType: 0
+    side: 0
+    immuneToEnemies: 0
+    enemyIconPrefab: {fileID: 21300000, guid: b15dea6345bf9354cb1299446475f8a0, type: 3}
+    maxHealth: 14
+    brain: {fileID: 11400000, guid: e363a7efbef144599649bc32aaeb293a, type: 2}
+    moveBudget: 4
+    startingStatuses:
+    - status: 20
+      amount: 2
+    skeleton: {fileID: 0}
+    sprite: {fileID: 21300000, guid: 1ac46c079411cb540ab3d0c5f748b2db, type: 3}
+    characterOffset: {x: 0, y: 0.3, z: 0.13}
+    characterScale: 0.81
+    turnOrderIcon: {fileID: 0}
+    healthBarHeight: -0.85
+    statusIconsHeight: 1.5
+    intentHeight: 1.4
+  - enemyName: Kernel
+    enemyType: 1
+    side: 0
+    immuneToEnemies: 0
+    enemyIconPrefab: {fileID: 0}
+    maxHealth: 60
+    brain: {fileID: 11400000, guid: 8d340b1f9d794b048c4b2b1264e3e3a9, type: 2}
+    moveBudget: 3
+    startingStatuses:
+    - status: 19
+      amount: 15
+    skeleton: {fileID: 11400000, guid: 82e4f4e5cfaa1424296a47eeb920f7e7, type: 2}
+    sprite: {fileID: 0}
+    characterOffset: {x: 0, y: 0.0171885, z: 0.13}
+    characterScale: 0.86
+    turnOrderIcon: {fileID: 21300000, guid: f5d1f5b2731078d44b06fd515ebc0bd7, type: 3}
+    healthBarHeight: -0.95
+    statusIconsHeight: 1.65
+    intentHeight: 1.62

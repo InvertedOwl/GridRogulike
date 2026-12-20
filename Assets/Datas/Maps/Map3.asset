@@ -306,7 +306,7 @@ MonoBehaviour:
     enemyMinDistance: 1
     enemyMaxDistance: 6
     colors:
-      enabled: 1
+      enabled: 0
       heightColors:
       - r: 0.17
         g: 0.25

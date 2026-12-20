@@ -178,11 +178,13 @@ namespace GridRoguelike.EditorTools
 
             EditorGUI.BeginChangeCheck();
             bool enabled = EditorGUILayout.Toggle(
-                new GUIContent("Custom colors", "Use these colors for this map's fights. Off uses the normal tile and background colors."),
+                new GUIContent("Custom colors", "Use these colors for this map's fights. Off uses the normal tile, " +
+                                                "background and trace colors, so a default-looking map needs none set."),
                 colors.enabled);
 
             Color[] heightColors = new Color[BoardMapData.MaxHeight + 1];
             Color wallColor = colors.wallColor;
+            Color traceColor = colors.traceColor;
             List<Color> backgroundColors = colors.backgroundColors?.Select(color => (Color)color).ToList() ?? new List<Color>();
             int removeIndex = -1;
             bool addBackground = false;
@@ -198,6 +200,10 @@ namespace GridRoguelike.EditorTools
                 }
 
                 wallColor = ColorField("Wall", "Wall tiles.", wallColor);
+                traceColor = EditorGUILayout.ColorField(
+                    new GUIContent("Traces", "The glowing traces in the background grid. HDR: raise Intensity in the " +
+                                             "picker to make them glow. They go back to their usual color after the fight."),
+                    traceColor, true, true, true);
 
                 EditorGUILayout.LabelField(new GUIContent(
                     "Background",
@@ -227,6 +233,7 @@ namespace GridRoguelike.EditorTools
             colors.enabled = enabled;
             colors.heightColors = heightColors.Select(color => (BoardColor)color).ToList();
             colors.wallColor = wallColor;
+            colors.traceColor = traceColor;
 
             if (removeIndex >= 0)
                 backgroundColors.RemoveAt(removeIndex);

@@ -18,6 +18,8 @@ namespace Map
 
         public int rewardMoney;
         public EncounterData encounterData;
+        // Which map layer this node is on; the map generator sets it.
+        [HideInInspector] public int layerIndex;
         public EnemiesData enemiesData;
         
         
@@ -49,7 +51,8 @@ namespace Map
 
             if (target == MapTarget.Enemy)
             {
-                encounterData = mapState.GetRandomEncounter(EnemyType.Normal, _mapNodeRandom);
+                encounterData = mapState.GetRandomEncounter(EnemyType.Normal, _mapNodeRandom,
+                    startingCombat: layerIndex == MapGenerator.FirstFightLayer);
             }
             
             if (target == MapTarget.HardEnemy)

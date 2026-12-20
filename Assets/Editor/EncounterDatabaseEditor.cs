@@ -208,13 +208,15 @@ namespace GridRoguelike.EditorTools
 
             // Inserting copies the last encounter, so reset everything to a blank one.
             SerializedProperty encounter = _encounters.GetArrayElementAtIndex(index);
+            encounter.FindPropertyRelative("encounterName").stringValue = "";
+            encounter.FindPropertyRelative("startingCombat").boolValue = false;
             encounter.FindPropertyRelative("DifficultyMin").floatValue = 0f;
             encounter.FindPropertyRelative("DifficultyMax").floatValue = 0f;
             encounter.FindPropertyRelative("EncounterType").intValue =
                 _typeFilter > 0 ? (int)EnemyTypes[_typeFilter - 1] : (int)EnemyType.Normal;
             encounter.FindPropertyRelative("PerlinNoiseSeed").intValue = 0;
-            encounter.FindPropertyRelative("TurnsLeft").intValue = 5;
             encounter.FindPropertyRelative("enemies").ClearArray();
+            encounter.FindPropertyRelative("timedSpawns").ClearArray();
             encounter.FindPropertyRelative("environmentPassives").ClearArray();
             encounter.FindPropertyRelative("rewards").ClearArray();
             encounter.FindPropertyRelative("maps").ClearArray();
@@ -348,12 +350,16 @@ namespace GridRoguelike.EditorTools
 
         private void DrawEncounterBody(SerializedProperty encounter)
         {
+            EditorGUILayout.PropertyField(encounter.FindPropertyRelative("encounterName"), new GUIContent("Name"));
             EditorGUILayout.PropertyField(encounter.FindPropertyRelative("EncounterType"), new GUIContent("Type"));
+            EditorGUILayout.PropertyField(encounter.FindPropertyRelative("startingCombat"),
+                new GUIContent("Starting Combat", "Only starting combats show up on the run's first fight, and later " +
+                                                  "fights leave them out."));
             DrawDifficultyRow(encounter);
-            EditorGUILayout.PropertyField(encounter.FindPropertyRelative("TurnsLeft"), new GUIContent("Turns Left"));
 
             EditorGUILayout.Space(4);
             GetList(encounter, "enemies").DoLayoutList();
+            GetList(encounter, "timedSpawns").DoLayoutList();
             GetList(encounter, "maps").DoLayoutList();
             GetList(encounter, "environmentPassives").DoLayoutList();
             GetList(encounter, "rewards").DoLayoutList();
@@ -385,12 +391,22 @@ namespace GridRoguelike.EditorTools
         {
             List<string> enemies = ReadStrings(encounter.FindPropertyRelative("enemies"));
             string enemyText = enemies.Count == 0 ? "<i>No enemies</i>" : CountNames(enemies);
+            // A named encounter leads with its name, and its enemies follow in plain text.
+            string name = encounter.FindPropertyRelative("encounterName").stringValue;
+            string title = string.IsNullOrWhiteSpace(name)
+                ? "<b>" + enemyText + "</b>"
+                : "<b>" + name + "</b>  " + enemyText;
 
             List<string> details = new List<string>();
+            if (encounter.FindPropertyRelative("startingCombat").boolValue)
+                details.Add("starting combat");
             float min = encounter.FindPropertyRelative("DifficultyMin").floatValue;
             float max = encounter.FindPropertyRelative("DifficultyMax").floatValue;
             details.Add("difficulty " + min.ToString("0.##") + "–" + max.ToString("0.##"));
-            details.Add(encounter.FindPropertyRelative("TurnsLeft").intValue + " turns");
+            string timedSpawns = DataInspectorKit.DescribeTimedSpawns(
+                DataInspectorKit.ReadTimedSpawns(encounter.FindPropertyRelative("timedSpawns")));
+            if (timedSpawns.Length > 0)
+                details.Add("then " + timedSpawns);
 
             int maps = encounter.FindPropertyRelative("maps").arraySize;
             details.Add(maps == 0 ? "default board" : maps == 1 ? "1 map" : maps + " maps");
@@ -403,7 +419,7 @@ namespace GridRoguelike.EditorTools
             if (rewards > 0)
                 details.Add(rewards == 1 ? "1 reward" : rewards + " rewards");
 
-            return "<b>" + enemyText + "</b>   <color=" + DetailColor + ">" + string.Join("  ·  ", details) + "</color>";
+            return title + "   <color=" + DetailColor + ">" + string.Join("  ·  ", details) + "</color>";
         }
 
         private static string CountNames(List<string> names)
@@ -416,8 +432,14 @@ namespace GridRoguelike.EditorTools
             if (string.IsNullOrWhiteSpace(_search))
                 return true;
 
-            List<string> haystack = new List<string> { GetEncounterType(encounter).ToString() };
+            List<string> haystack = new List<string>
+            {
+                GetEncounterType(encounter).ToString(),
+                encounter.FindPropertyRelative("encounterName").stringValue
+            };
             haystack.AddRange(ReadStrings(encounter.FindPropertyRelative("enemies")));
+            haystack.AddRange(DataInspectorKit.ReadTimedSpawns(encounter.FindPropertyRelative("timedSpawns"))
+                .Select(spawn => spawn.enemy));
             haystack.AddRange(ReadStrings(encounter.FindPropertyRelative("environmentPassives")));
 
             SerializedProperty maps = encounter.FindPropertyRelative("maps");
@@ -459,6 +481,17 @@ namespace GridRoguelike.EditorTools
                     problems.Add("An enemy slot is empty.");
                 else if (_enemyNames.Count > 0 && !_enemyNames.Contains(enemy))
                     problems.Add("\"" + enemy + "\" isn't in the enemies database.");
+            }
+
+            List<string> timedEnemies = DataInspectorKit.ReadTimedSpawns(encounter.FindPropertyRelative("timedSpawns"))
+                .Select(spawn => spawn.enemy)
+                .ToList();
+            foreach (string enemy in timedEnemies.Distinct())
+            {
+                if (string.IsNullOrEmpty(enemy))
+                    problems.Add("A timed spawn has no enemy.");
+                else if (_enemyNames.Count > 0 && !_enemyNames.Contains(enemy))
+                    problems.Add("Timed spawn \"" + enemy + "\" isn't in the enemies database.");
             }
 
             float min = encounter.FindPropertyRelative("DifficultyMin").floatValue;
@@ -522,6 +555,9 @@ namespace GridRoguelike.EditorTools
                     SetUpPickerList(list, "Environment Passives", "Passive", _passiveOptions, _passiveNames,
                         "(choose a passive)", "None");
                     break;
+                case "timedSpawns":
+                    SetUpTimedSpawnList(list);
+                    break;
                 case "rewards":
                     SetUpRewardList(list);
                     break;
@@ -549,6 +585,61 @@ namespace GridRoguelike.EditorTools
                     DrawPicker(contentRect, element, pickerTitle, options, known, emptyValueLabel));
 
             list.drawNoneElementCallback = rect => EditorGUI.LabelField(rect, emptyListLabel, _hintStyle);
+        }
+
+        private void SetUpTimedSpawnList(ReorderableList list)
+        {
+            list.drawHeaderCallback = rect => DrawListHeader(rect, list, "Timed Spawns", addRect =>
+            {
+                string path = list.serializedProperty.propertyPath;
+                // A new spawn comes a few turns after the last one, which is usually the next wave.
+                SerializedProperty array = list.serializedProperty;
+                int afterTurns = array.arraySize > 0
+                    ? array.GetArrayElementAtIndex(array.arraySize - 1).FindPropertyRelative("afterTurns").intValue + 3
+                    : 3;
+
+                ShowPicker(addRect, "Enemy", _enemyOptions, value => AppendElement(path, element =>
+                {
+                    element.FindPropertyRelative("enemy").stringValue = value;
+                    element.FindPropertyRelative("count").intValue = 1;
+                    element.FindPropertyRelative("afterTurns").intValue = afterTurns;
+                }));
+            });
+
+            list.drawElementCallback = (rect, index, active, focused) =>
+                DrawElementRow(rect, list, index, DrawTimedSpawn);
+
+            list.drawNoneElementCallback = rect =>
+                EditorGUI.LabelField(rect, "None. Press + to bring in more enemies partway through.", _hintStyle);
+        }
+
+        // [enemy] × [count]  after [turns] turns
+        private void DrawTimedSpawn(Rect rect, SerializedProperty spawn)
+        {
+            const float timesWidth = 14f;
+            const float numberWidth = 36f;
+            const float afterWidth = 34f;
+            const float turnsWidth = 34f;
+            float enemyWidth = rect.width - timesWidth - numberWidth - afterWidth - numberWidth - turnsWidth - 16f;
+
+            Rect enemyRect = new Rect(rect.x, rect.y, enemyWidth, rect.height);
+            Rect timesRect = new Rect(enemyRect.xMax + 4f, rect.y, timesWidth, rect.height);
+            Rect countRect = new Rect(timesRect.xMax, rect.y, numberWidth, rect.height);
+            Rect afterRect = new Rect(countRect.xMax + 4f, rect.y, afterWidth, rect.height);
+            Rect turnsRect = new Rect(afterRect.xMax, rect.y, numberWidth, rect.height);
+            Rect turnsLabelRect = new Rect(turnsRect.xMax + 4f, rect.y, turnsWidth, rect.height);
+
+            DrawPicker(enemyRect, spawn.FindPropertyRelative("enemy"), "Enemy", _enemyOptions, _enemyNames,
+                "(choose an enemy)");
+
+            EditorGUI.LabelField(timesRect, "×", _hintStyle);
+            SerializedProperty count = spawn.FindPropertyRelative("count");
+            count.intValue = Mathf.Max(1, EditorGUI.IntField(countRect, count.intValue));
+
+            EditorGUI.LabelField(afterRect, "after", _hintStyle);
+            SerializedProperty afterTurns = spawn.FindPropertyRelative("afterTurns");
+            afterTurns.intValue = Mathf.Max(1, EditorGUI.IntField(turnsRect, afterTurns.intValue));
+            EditorGUI.LabelField(turnsLabelRect, afterTurns.intValue == 1 ? "turn" : "turns", _hintStyle);
         }
 
         private void SetUpRewardList(ReorderableList list)

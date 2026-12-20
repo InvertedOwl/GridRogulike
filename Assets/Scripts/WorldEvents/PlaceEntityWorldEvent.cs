@@ -24,7 +24,7 @@ namespace WorldEvents
             Side = side;
             TargetPosition = targetPosition;
         }
-
+    
         public override void Activate(AbstractEntity entity)
         {
             if (GameStateManager.Instance == null)

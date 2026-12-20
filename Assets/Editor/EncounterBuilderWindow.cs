@@ -73,9 +73,11 @@ namespace GridRoguelike.EditorTools
         [SerializeField] private List<string> _roster = new List<string>();
         [SerializeField] private EnemyType _type = EnemyType.Normal;
         [SerializeField] private bool _typeChosen;
+        [SerializeField] private string _name = "";
+        [SerializeField] private bool _startingCombat;
         [SerializeField] private float _difficultyMin;
         [SerializeField] private float _difficultyMax;
-        [SerializeField] private int _turnsLeft = 5;
+        [SerializeField] private List<TimedSpawn> _timedSpawns = new List<TimedSpawn>();
         [SerializeField] private List<string> _passives = new List<string>();
         [SerializeField] private List<BoardMap> _maps = new List<BoardMap>();
         [SerializeField] private bool _dirty;
@@ -388,9 +390,12 @@ namespace GridRoguelike.EditorTools
 
         private void StartNew()
         {
-            // Keeps difficulty, turns, passives and boards, so making several similar encounters is quick.
+            // Keeps difficulty, starting combat, passives and boards, so making several similar encounters is quick.
+            // Timed spawns are enemies, so they go with the roster, and each encounter gets its own name.
             _editingIndex = NewEncounter;
             _roster.Clear();
+            _timedSpawns.Clear();
+            _name = "";
             _typeChosen = false;
             _type = AutoType();
             _dirty = false;
@@ -408,12 +413,14 @@ namespace GridRoguelike.EditorTools
 
             SerializedProperty encounter = encounters.GetArrayElementAtIndex(index);
             _editingIndex = index;
+            _name = encounter.FindPropertyRelative("encounterName").stringValue ?? "";
+            _startingCombat = encounter.FindPropertyRelative("startingCombat").boolValue;
             _roster = DataInspectorKit.ReadStrings(encounter.FindPropertyRelative("enemies"));
             _type = (EnemyType)encounter.FindPropertyRelative("EncounterType").intValue;
             _typeChosen = _type != AutoType();
             _difficultyMin = encounter.FindPropertyRelative("DifficultyMin").floatValue;
             _difficultyMax = encounter.FindPropertyRelative("DifficultyMax").floatValue;
-            _turnsLeft = encounter.FindPropertyRelative("TurnsLeft").intValue;
+            _timedSpawns = DataInspectorKit.ReadTimedSpawns(encounter.FindPropertyRelative("timedSpawns"));
             _passives = DataInspectorKit.ReadStrings(encounter.FindPropertyRelative("environmentPassives"));
 
             _maps = new List<BoardMap>();
@@ -488,6 +495,10 @@ namespace GridRoguelike.EditorTools
             DrawEnemies();
             DrawSection("Encounter", RosterHeadline());
             DrawRoster();
+            DrawSection("Timed spawns", _timedSpawns.Count == 0
+                ? "none, so no one joins partway through"
+                : "arrive at the start of the player's turn, and the list repeats once the last one is in");
+            DrawTimedSpawns();
             DrawSection("Settings", null);
             DrawSettings();
             DrawSection("Boards", _maps.Count == 0 ? "none picked, so it uses the default board" : _maps.Count + " picked");
@@ -645,10 +656,18 @@ namespace GridRoguelike.EditorTools
             int maps = encounter.FindPropertyRelative("maps").arraySize;
             bool selected = index == _editingIndex;
 
-            string title = "<b>" + (index + 1) + ".</b>  " + (enemies.Count == 0 ? "<i>No enemies</i>" : DataInspectorKit.CountNames(enemies)) +
+            string name = encounter.FindPropertyRelative("encounterName").stringValue;
+            string enemyText = enemies.Count == 0 ? "<i>No enemies</i>" : DataInspectorKit.CountNames(enemies);
+            string title = "<b>" + (index + 1) + ".</b>  " +
+                           (string.IsNullOrWhiteSpace(name) ? enemyText : "<b>" + name + "</b>  " + enemyText) +
+                           (encounter.FindPropertyRelative("startingCombat").boolValue
+                               ? "  " + DataInspectorKit.Gray("start")
+                               : "") +
                            (selected && _dirty ? "  " + DataInspectorKit.Gray("unsaved") : "");
+            string timedSpawns = DataInspectorKit.DescribeTimedSpawns(
+                DataInspectorKit.ReadTimedSpawns(encounter.FindPropertyRelative("timedSpawns")));
             string details = "difficulty " + min.ToString("0.##") + "–" + max.ToString("0.##") + " · " +
-                             encounter.FindPropertyRelative("TurnsLeft").intValue + " turns · " +
+                             (timedSpawns.Length > 0 ? "then " + timedSpawns + " · " : "") +
                              (maps == 0 ? "default board" : maps == 1 ? "1 map" : maps + " maps");
 
             Rect rect = GUILayoutUtility.GetRect(10f, 38f, GUILayout.ExpandWidth(true));
@@ -714,6 +733,7 @@ namespace GridRoguelike.EditorTools
                     SerializedProperty encounter = encounters.GetArrayElementAtIndex(i);
                     List<string> haystack = DataInspectorKit.ReadStrings(encounter.FindPropertyRelative("enemies"));
                     haystack.AddRange(DataInspectorKit.ReadStrings(encounter.FindPropertyRelative("environmentPassives")));
+                    haystack.Add(encounter.FindPropertyRelative("encounterName").stringValue);
                     haystack.Add(type.ToString());
                     haystack.Add("#" + (i + 1));
 
@@ -1319,11 +1339,86 @@ namespace GridRoguelike.EditorTools
             GUIUtility.ExitGUI();
         }
 
+        // ---------- Timed spawns ----------
+
+        // One row per spawn: [enemy] × [count] after [turns] turns, and a button to remove it.
+        private void DrawTimedSpawns()
+        {
+            string[] names = _enemies.Select(enemy => enemy.Name).ToArray();
+            int remove = -1;
+
+            EditorGUI.BeginChangeCheck();
+            for (int i = 0; i < _timedSpawns.Count; i++)
+            {
+                TimedSpawn spawn = _timedSpawns[i];
+                EditorGUILayout.BeginHorizontal();
+
+                // A name the enemies database doesn't have stays as it is, marked, until another one is picked.
+                int selected = Array.IndexOf(names, spawn.enemy);
+                bool unknown = selected < 0;
+                string[] options = unknown
+                    ? names.Prepend(spawn.IsSet ? spawn.enemy + " (not found)" : "(choose an enemy)").ToArray()
+                    : names;
+                if (unknown)
+                    selected = 0;
+
+                int picked = EditorGUILayout.Popup(selected, options);
+                if (picked != selected)
+                    spawn.enemy = names[unknown ? picked - 1 : picked];
+
+                GUILayout.Label("×", GUILayout.Width(12f));
+                spawn.count = Mathf.Max(1, EditorGUILayout.IntField(spawn.count, GUILayout.Width(36f)));
+                GUILayout.Label("after", GUILayout.Width(32f));
+                spawn.afterTurns = Mathf.Max(1, EditorGUILayout.IntField(spawn.afterTurns, GUILayout.Width(36f)));
+                GUILayout.Label(spawn.afterTurns == 1 ? "turn" : "turns", GUILayout.Width(36f));
+
+                if (GUILayout.Button(DataInspectorKit.Icon("Toolbar Minus", "−", "Remove this timed spawn"),
+                        EditorStyles.miniButton, GUILayout.Width(24f)))
+                {
+                    remove = i;
+                }
+
+                EditorGUILayout.EndHorizontal();
+            }
+
+            EditorGUILayout.BeginHorizontal();
+            GUILayout.FlexibleSpace();
+            bool add = GUILayout.Button(new GUIContent("Add timed spawn",
+                    "Bring in more enemies partway through the fight."), EditorStyles.miniButton, GUILayout.Width(120f));
+            EditorGUILayout.EndHorizontal();
+
+            if (EditorGUI.EndChangeCheck())
+                _dirty = true;
+
+            if (remove < 0 && !add)
+                return;
+
+            if (remove >= 0)
+                _timedSpawns.RemoveAt(remove);
+            if (add)
+                _timedSpawns.Add(NewTimedSpawn());
+
+            _dirty = true;
+            // The rows below were laid out for the old list.
+            RestartGUI();
+        }
+
+        // Arrives a few turns after the last one, as the next wave.
+        private TimedSpawn NewTimedSpawn()
+        {
+            TimedSpawn last = _timedSpawns.LastOrDefault();
+            string enemy = last?.enemy ?? _roster.FirstOrDefault() ?? _enemies.FirstOrDefault()?.Name;
+            return new TimedSpawn { enemy = enemy, count = 1, afterTurns = (last?.AfterTurns ?? 0) + 3 };
+        }
+
         // ---------- Settings ----------
 
         private void DrawSettings()
         {
             EditorGUI.BeginChangeCheck();
+
+            _name = EditorGUILayout.TextField(new GUIContent("Name", "What this encounter is called, like \"Sniper Nest\"."),
+                _name ?? "");
 
             EditorGUILayout.BeginHorizontal();
             EnemyType type = (EnemyType)EditorGUILayout.EnumPopup(new GUIContent("Type",
@@ -1357,7 +1452,8 @@ namespace GridRoguelike.EditorTools
             GUI.Label(new Rect(row.x + fieldWidth, row.y, 16f, row.height), "–", EditorStyles.centeredGreyMiniLabel);
             _difficultyMax = EditorGUI.FloatField(new Rect(row.x + fieldWidth + 16f, row.y, fieldWidth, row.height), _difficultyMax);
 
-            _turnsLeft = Mathf.Max(1, EditorGUILayout.IntField("Turns Left", _turnsLeft));
+            _startingCombat = EditorGUILayout.Toggle(new GUIContent("Starting Combat",
+                "Only starting combats show up on the run's first fight, and later fights leave them out."), _startingCombat);
 
             if (_allPassives.Count > 0)
             {
@@ -1550,9 +1646,14 @@ namespace GridRoguelike.EditorTools
                 EditorGUILayout.HelpBox(message, type);
 
             string summary = _roster.Count == 0 ? "No enemies yet" : DataInspectorKit.CountNames(_roster);
-            GUILayout.Label("<b>" + _type + "</b>  " + summary + "  " +
+            string timedSpawns = DataInspectorKit.DescribeTimedSpawns(_timedSpawns);
+            string heading = string.IsNullOrWhiteSpace(_name)
+                ? "<b>" + _type + "</b>"
+                : "<b>" + _name.Trim() + "</b>  " + _type;
+            GUILayout.Label(heading + "  " + summary + "  " +
                             DataInspectorKit.Gray("difficulty " + _difficultyMin.ToString("0.##") + "–" +
-                                                  _difficultyMax.ToString("0.##") + " · " + _turnsLeft + " turns"),
+                                                  _difficultyMax.ToString("0.##") +
+                                                  (timedSpawns.Length > 0 ? " · then " + timedSpawns : "")),
                 DataInspectorKit.RichLabel);
 
             EditorGUILayout.BeginHorizontal();
@@ -1601,6 +1702,18 @@ namespace GridRoguelike.EditorTools
             List<string> missing = _roster.Where(name => FindEnemy(name) == null).Distinct().ToList();
             if (missing.Count > 0)
                 checks.Add(("Not in the enemies database: " + string.Join(", ", missing) + ".", MessageType.Warning));
+
+            if (_timedSpawns.Any(spawn => !spawn.IsSet))
+                checks.Add(("A timed spawn has no enemy, so it does nothing.", MessageType.Warning));
+
+            List<string> missingTimed = _timedSpawns
+                .Where(spawn => spawn.IsSet && FindEnemy(spawn.enemy) == null)
+                .Select(spawn => spawn.enemy)
+                .Distinct()
+                .ToList();
+            if (missingTimed.Count > 0)
+                checks.Add(("Timed spawns not in the enemies database: " + string.Join(", ", missingTimed) + ".",
+                    MessageType.Warning));
 
             if (_roster.Count > 0 && missing.Count == 0 && !_roster.Any(name => FindEnemy(name).Acts))
                 checks.Add(("Nothing here takes a turn: neutrals never do, and enemies without a brain do nothing on theirs.",
@@ -1661,11 +1774,13 @@ namespace GridRoguelike.EditorTools
             }
 
             SerializedProperty encounter = encounters.GetArrayElementAtIndex(index);
+            encounter.FindPropertyRelative("encounterName").stringValue = _name.Trim();
+            encounter.FindPropertyRelative("startingCombat").boolValue = _startingCombat;
             encounter.FindPropertyRelative("EncounterType").intValue = (int)_type;
             encounter.FindPropertyRelative("DifficultyMin").floatValue = _difficultyMin;
             encounter.FindPropertyRelative("DifficultyMax").floatValue = _difficultyMax;
-            encounter.FindPropertyRelative("TurnsLeft").intValue = _turnsLeft;
             WriteStrings(encounter.FindPropertyRelative("enemies"), _roster);
+            DataInspectorKit.WriteTimedSpawns(encounter.FindPropertyRelative("timedSpawns"), _timedSpawns);
             WriteStrings(encounter.FindPropertyRelative("environmentPassives"), _passives);
 
             SerializedProperty maps = encounter.FindPropertyRelative("maps");

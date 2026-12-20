@@ -1,0 +1,72 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29d69805d2524895bdb1fb09da535ddb, type: 3}
+  m_Name: BugBrain
+  m_EditorClassIdentifier: Assembly-CSharp::Entities.Enemies.EnemyBrainData
+  startNodeGuid: 872e6bdb-0b77-4ad4-84a8-51636b3cd9f9
+  prePlanStartNodeGuid: 784d7c60-c79c-46e5-9b7a-c5637f07d53a
+  nodes:
+  - guid: 784d7c60-c79c-46e5-9b7a-c5637f07d53a
+    title: Pre Plan
+    type: 3
+    editorPosition: {x: -300, y: 0}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 872e6bdb-0b77-4ad4-84a8-51636b3cd9f9
+    title: Plan
+    type: 0
+    editorPosition: {x: 600, y: 0}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 29e352f4-48bf-414c-a733-3056271e1d9a
+    title: Preplan
+    type: 4
+    editorPosition: {x: -45, y: 0}
+    rule: {fileID: 0}
+    condition: {fileID: 0}
+    prePlanOption: Swarming
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: a2e8c7ac-d2dd-42f1-b107-a3101f214bd3
+    title: BugMove
+    type: 1
+    editorPosition: {x: 1050, y: -15}
+    rule: {fileID: 11400000, guid: 698db25750e74599bcb8c9f13e6aa1e8, type: 2}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  - guid: 25b9f7a4-8344-4e74-82d0-af5a4f80ea17
+    title: BugBite
+    type: 1
+    editorPosition: {x: 810, y: -15}
+    rule: {fileID: 11400000, guid: daa98b508bb444daae84f492b580ec0b, type: 2}
+    condition: {fileID: 0}
+    prePlanOption: 
+    comment: 
+    legacyPrePlanIntent: 0
+  connections:
+  - fromNodeGuid: 784d7c60-c79c-46e5-9b7a-c5637f07d53a
+    toNodeGuid: 29e352f4-48bf-414c-a733-3056271e1d9a
+    outputName: Out
+  - fromNodeGuid: 872e6bdb-0b77-4ad4-84a8-51636b3cd9f9
+    toNodeGuid: 25b9f7a4-8344-4e74-82d0-af5a4f80ea17
+    outputName: Swarming
+  - fromNodeGuid: 25b9f7a4-8344-4e74-82d0-af5a4f80ea17
+    toNodeGuid: a2e8c7ac-d2dd-42f1-b107-a3101f214bd3
+    outputName: Out

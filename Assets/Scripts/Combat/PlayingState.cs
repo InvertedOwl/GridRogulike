@@ -60,10 +60,6 @@ namespace StateManager
         public EaseScale playingUI;
         public EasePosition playingHealth;
 
-        [Header("Encounter Results")]
-        [SerializeField, Min(0)] private int timeoutGoldPenalty = 5;
-        [SerializeField, Min(0f)] private float timeoutHealthPenalty = 10f;
-
         [Header("Turn Phase Events")]
         public UnityEvent MovePhaseActivatedEvent;
         public UnityEvent CardPhaseActivatedEvent;
@@ -71,6 +67,16 @@ namespace StateManager
 
         [SerializeField] private float deadEnemyCleanupScaleDuration = 0.2f;
         [SerializeField] private float disabledTileOpacity = 0.6f;
+
+        [Header("Timed Spawns")]
+        [Tooltip("How long the camera takes to get to a timed spawn's tile before it appears.")]
+        [SerializeField, Min(0f)] private float timedSpawnPanSeconds = 0.45f;
+        [Tooltip("How long the camera stays on a timed spawn after it appears, before moving on.")]
+        [SerializeField, Min(0f)] private float timedSpawnHoldSeconds = 0.4f;
+        [Tooltip("How long a timed spawn takes to grow in. It overshoots its size a little and settles, so it pops.")]
+        [SerializeField, Min(0f)] private float timedSpawnGrowSeconds = 0.35f;
+        [Tooltip("Effect played on a timed spawn's tile as it appears. Leave empty for none.")]
+        [SerializeField, FXKey] private string timedSpawnEffect;
 
         [Header("Camera Follow")]
         [SerializeField] private Transform cameraFollowRig;
@@ -106,7 +112,6 @@ namespace StateManager
         private RandomState random;
         private HexGridManager _grid;
         private GeneratedBoard _board;
-        private int turnsLeft = -1;
         private bool _allowUserInput = true;
         private Coroutine _finishCoroutine;
         private RunInfo _subscribedRunInfo;
@@ -123,6 +128,7 @@ namespace StateManager
         private EnemyPlanner _enemyPlanner;
         private BattleTileTracker _battleTiles;
         private TileCountdowns _tileCountdowns;
+        private TimedSpawns _timedSpawns;
         private TileTriggerTracker _tileTriggers;
         private PlayerTurnRestrictions _playerRestrictions;
         private EnemyScaling _enemyScaling;
@@ -149,6 +155,7 @@ namespace StateManager
         private TurnOrder TurnOrder => _turnOrder ??= new TurnOrder(entities);
         private EnemyPlanner EnemyPlanner => _enemyPlanner ??= new EnemyPlanner(this, TurnOrder);
         private TileCountdowns TileCountdowns => _tileCountdowns ??= new TileCountdowns(this);
+        private TimedSpawns TimedSpawns => _timedSpawns ??= new TimedSpawns();
         private EntitySpawner Spawner => _spawner ??= new EntitySpawner(
             enemiesData, GoList.GetValue("board_container").transform);
         private AutoEndTurn AutoEnd => _autoEndTurn ??= new AutoEndTurn(this);
@@ -243,14 +250,14 @@ namespace StateManager
             TurnOrder.Reset();
             _alliesToTrigger.Clear();
             _triggerAlliesCoroutine = null;
+            TimedSpawns.Start(encounterData?.timedSpawns);
             SetupEntities();
             BattleTiles.Restore(savedBattleTiles);
             TurnOrder.Rebuild();
             SetTileHovers(true);
             HideTileAttackMarkers();
             Deck.Instance.DiscardHand();
-            turnsLeft = encounterData.TurnsLeft;
-            TurnsLeftManager.ResetTurns(turnsLeft);
+            TurnsLeftManager.ShowTurnsUntilNextSpawn(TimedSpawns.TurnsUntilNext);
 
             playingUI.SetScale(Vector3.one);
             turnIndicatorManager.Rebuild(entities, TurnOrder.Indices);
@@ -291,6 +298,7 @@ namespace StateManager
             // colors. The board itself is cleared at the end of Exit.
             HexGridManager.Instance?.SetColorScheme(null);
             SpawnBG.instance?.SetBoardColors(null);
+            SpawnBG.instance?.SetTraceColor(null);
             PlayWindowOutSound();
             playingHealth.targetLocation = new Vector3(0, -600, 0);
             playingUI.SetScale(new Vector3(2, 2, 2));
@@ -354,6 +362,8 @@ namespace StateManager
             _grid.SetColorScheme(_board.Colors);
             _grid.SetBoard(_board.Tiles, _board.Heights, _board.Walls);
             SpawnBG.instance?.SetBoardColors(_board.Colors?.backgroundColors?.Select(color => (Color)color));
+            // A map without custom colors leaves the traces their normal color.
+            SpawnBG.instance?.SetTraceColor(_board.Colors != null ? (Color)_board.Colors.traceColor : (Color?)null);
         }
 
         private BoardMapData SelectEncounterBoard(int seed)
@@ -676,9 +686,6 @@ namespace StateManager
                 return;
 
             AllowUserInput = false;
-            turnsLeft -= 1;
-            TurnsLeftManager.TurnsLeft = turnsLeft;
-            TurnsLeftManager.UpdateTurnsLeftVisuals();
         }
 
         private IEnumerator EndTurnAfterEvents()
@@ -704,6 +711,7 @@ namespace StateManager
             {
                 TileCountdowns.Tick();
                 PlayerRestrictions.EndPlayerTurn();
+                TimedSpawns.EndPlayerTurn();
             }
 
             _endingTurn = true;
@@ -739,11 +747,31 @@ namespace StateManager
 
             turnIndicatorManager.SetCurrentTurn(TurnOrder.Indices, entities, TurnOrder.CurrentIndex);
 
+            // Timed spawns arrive before the player's turn starts, so everyone plans around them and the player sees
+            // what they'll do. The turn waits while they come in.
+            if (entity.entityType == EntityType.Player)
+            {
+                List<TimedSpawn> due = TimedSpawns.TakeDue();
+                if (due.Count > 0)
+                {
+                    StartCoroutine(BringInTimedSpawnsThenBeginTurn(due, entity));
+                    return;
+                }
+            }
+
+            BeginEntityTurn(entity);
+        }
+
+        private void BeginEntityTurn(AbstractEntity entity)
+        {
             // The camera follows whoever is taking their turn, and comes back to the player on theirs.
             CombatCamera.Follow(entity);
 
             if (entity.entityType == EntityType.Player)
+            {
+                TurnsLeftManager.ShowTurnsUntilNextSpawn(TimedSpawns.TurnsUntilNext);
                 ActivateMovePhase();
+            }
             else
                 SetTurnPhase(TurnPhase.Enemy, force: true);
 
@@ -990,7 +1018,7 @@ namespace StateManager
         {
             // Player death always wins ties and must not depend on whether dead entities have already been
             // pruned from the combat entity list.
-            if (player == null || player.Health <= 0 || turnsLeft == 0)
+            if (player == null || player.Health <= 0)
                 return FightOutcome.EnemyWon;
 
             bool anyEnemyAlive = entities.Any(entity =>
@@ -1069,9 +1097,10 @@ namespace StateManager
             if (!Manager.IsCurrent<PlayingState>())
                 return;
 
+            // Winning before the next timed spawn arrives pays a gold for every turn to spare.
             List<EncounterResult> results = new List<EncounterResult>
             {
-                new() { type = EncounterResultType.Money, amount = RewardMoney + turnsLeft }
+                new() { type = EncounterResultType.Money, amount = RewardMoney + (TimedSpawns.TurnsUntilNext ?? 0) }
             };
             if (encounterData?.rewards != null)
                 results.AddRange(encounterData.rewards);
@@ -1079,21 +1108,11 @@ namespace StateManager
             ShowEncounterResults(results, false);
         }
 
-        // Running out of turns costs gold and health; dying ends the run.
+        // The enemies only win by killing the player, which ends the run.
         private void HandleEnemyWin()
         {
             if (!Manager.IsCurrent<PlayingState>())
                 return;
-
-            if (player != null && player.Health > 0 && turnsLeft == 0)
-            {
-                ShowEncounterResults(new List<EncounterResult>
-                {
-                    new() { type = EncounterResultType.Money, amount = -timeoutGoldPenalty },
-                    new() { type = EncounterResultType.Health, amount = -timeoutHealthPenalty }
-                }, true);
-                return;
-            }
 
             if (Manager.GetState<GameOverState>() != null)
                 Manager.Change<GameOverState>();
@@ -1159,6 +1178,94 @@ namespace StateManager
                 return false;
 
             return !entities.Any(entity => entity != null && entity.Health > 0 && entity.positionRowCol == position);
+        }
+
+        // Brings in the timed spawns whose turn has come, one at a time, then starts the player's turn. They take
+        // free tiles in the order starting enemies would: the map's painted enemy spawns, then tiles the map's enemy
+        // distance from the player, then the nearest to that distance. A spawn that finds no free tile is skipped
+        // until the list comes round again, not retried every turn. Input stays off throughout: the player's turn
+        // hasn't started yet.
+        private IEnumerator BringInTimedSpawnsThenBeginTurn(List<TimedSpawn> due, AbstractEntity turnEntity)
+        {
+            List<Vector2Int> boardPositions = SpawnPlacement.OrderedBoardPositions(_grid);
+            List<Vector2Int> spots = new SpawnPlacement(_board, _grid, random)
+                .ChooseEnemySpawns(boardPositions, player.positionRowCol, boardPositions.Count);
+            int nextSpot = 0;
+
+            foreach (TimedSpawn spawn in due)
+            {
+                // Uses the entry's own side, so a timed spawn can also bring in an ally or a neutral.
+                if (!Spawner.TryGetEntry(spawn.enemy, "timed spawn", out EnemiesData.EnemyEntry entry))
+                    continue;
+
+                for (int i = 0; i < spawn.Count; i++)
+                {
+                    while (nextSpot < spots.Count && !CanSpawnOn(spots[nextSpot]))
+                        nextSpot++;
+
+                    if (nextSpot >= spots.Count)
+                    {
+                        Debug.LogWarning($"No free tile for timed spawn '{spawn.enemy}', so it doesn't arrive.");
+                        break;
+                    }
+
+                    if (!TryPlaceEntity(spawn.enemy, entry.side, spots[nextSpot++], out AbstractEntity placed))
+                        continue;
+
+                    EnemyScaling.ApplyHealth(placed);
+                    yield return AnimateTimedSpawnArrival(placed);
+                    if (!Manager.IsCurrent<PlayingState>())
+                        yield break;
+                }
+            }
+
+            BeginEntityTurn(turnEntity);
+        }
+
+        // The camera goes to the new entity's tile while it's still hidden, then it grows in, overshooting a little
+        // before it settles, and the camera stays on it a moment.
+        private IEnumerator AnimateTimedSpawnArrival(AbstractEntity entity)
+        {
+            // LerpPosition eases the scale every frame, and on its first frame it takes whatever scale the entity
+            // has as its target. Kept off until the entity has grown, it takes the full size instead of the hidden
+            // one, and it doesn't fight the grow.
+            LerpPosition lerpPosition = entity.GetComponent<LerpPosition>();
+            if (lerpPosition != null)
+                lerpPosition.enabled = false;
+
+            // Hidden in the same frame it was placed, so it's never drawn at full size first.
+            Vector3 restScale = entity.transform.localScale;
+            entity.transform.localScale = Vector3.zero;
+            CombatCamera.Follow(entity);
+
+            yield return new WaitForSeconds(timedSpawnPanSeconds / GameSettings.AnimationSpeed);
+
+            if (entity != null && !string.IsNullOrWhiteSpace(timedSpawnEffect) && FXManager.Instance != null)
+                FXManager.Instance.TryPlay(timedSpawnEffect, entity.transform.position);
+
+            float growSeconds = timedSpawnGrowSeconds / GameSettings.AnimationSpeed;
+            for (float elapsed = 0f; entity != null && elapsed < growSeconds; elapsed += Time.deltaTime)
+            {
+                entity.transform.localScale = restScale * EaseOutBack(elapsed / growSeconds);
+                yield return null;
+            }
+
+            if (entity == null)
+                yield break;
+
+            entity.transform.localScale = restScale;
+            if (lerpPosition != null)
+                lerpPosition.enabled = true;
+
+            yield return new WaitForSeconds(timedSpawnHoldSeconds / GameSettings.AnimationSpeed);
+        }
+
+        // Goes from 0 to 1, rising about 10% past 1 on the way.
+        private static float EaseOutBack(float t)
+        {
+            const float overshoot = 1.70158f;
+            float x = Mathf.Clamp01(t) - 1f;
+            return 1f + (overshoot + 1f) * x * x * x + overshoot * x * x;
         }
 
         public void AddEnvironmentPassive(PassiveEntry entry)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Cards.Actions;
 using Entities;
 using Entities.Enemies;
 using Spine.Unity;
@@ -43,6 +44,8 @@ namespace ScriptableObjects
             public EnemyBrainData brain;
             [Tooltip("How many hexes the brain may move each turn.")]
             public int moveBudget = 3;
+            [Tooltip("Statuses it has from the moment it spawns, like Failsafe on an elite that can't be burst down.")]
+            public List<StartingStatus> startingStatuses = new List<StartingStatus>();
 
             [Tooltip("Animated Spine character. Leave empty to show the sprite instead.")]
             public SkeletonDataAsset skeleton;
@@ -71,6 +74,13 @@ namespace ScriptableObjects
 
             // Neutrals never take a turn; enemies and allies do when they have a brain.
             public bool TakesTurns => side != Side.Neutral;
+        }
+
+        [Serializable]
+        public class StartingStatus
+        {
+            public StatusApplicationType status = StatusApplicationType.Failsafe;
+            [Min(1)] public int amount = 1;
         }
 
         [Tooltip("The one prefab every enemy spawns from. Its EnemyRig applies an entry to it.")]

@@ -36,6 +36,20 @@ public class SpawnBG : MonoBehaviour
     [SerializeField] private Vector2Int radialCenterOffset = Vector2Int.zero;
     [SerializeField] private float tileOrthogonalSeparation = 0.001f;
 
+    // The glowing traces in the background grid: every sprite under it drawn with this HDR sprite shader.
+    private const string TraceShaderName = "Custom/SpriteHDR";
+    private static readonly int TraceColorId = Shader.PropertyToID("_Color");
+
+    [Tooltip("Seconds the background traces take to fade to a board's trace color, and back after the fight.")]
+    [SerializeField, Min(0f)] private float traceColorFadeSeconds = 0.6f;
+
+    // Each trace with the color its material gives it normally, found the first time traces are tinted.
+    private readonly List<(Renderer renderer, Color normalColor)> _traces = new();
+    private bool _tracesFound;
+    private Color? _traceColor;
+    private Coroutine _traceFade;
+    private MaterialPropertyBlock _traceBlock;
+
     public void Awake ()
     {
         instance = this;
@@ -114,6 +128,84 @@ public class SpawnBG : MonoBehaviour
         _boardColors.Clear();
         if (colors != null)
             _boardColors.AddRange(colors);
+    }
+
+    /// <summary>
+    /// Fades the background traces to a board's trace color (HDR, so it can glow), or back to their normal color for
+    /// null. The tint is a per-renderer override, so the trace material asset keeps its own color, and going back
+    /// to normal drops the override entirely.
+    /// </summary>
+    public void SetTraceColor(Color? color)
+    {
+        FindTraces();
+        if (_traces.Count == 0 || _traceColor == color)
+            return;
+
+        Color? from = _traceColor;
+        _traceColor = color;
+        if (_traceFade != null)
+            StopCoroutine(_traceFade);
+
+        if (!isActiveAndEnabled || traceColorFadeSeconds <= 0f)
+        {
+            ApplyTraceColor(from, color, 1f);
+            _traceFade = null;
+            return;
+        }
+
+        _traceFade = StartCoroutine(FadeTraces(from, color));
+    }
+
+    private IEnumerator FadeTraces(Color? from, Color? to)
+    {
+        for (float elapsed = 0f; elapsed < traceColorFadeSeconds; elapsed += Time.deltaTime)
+        {
+            ApplyTraceColor(from, to, elapsed / traceColorFadeSeconds);
+            yield return null;
+        }
+
+        ApplyTraceColor(from, to, 1f);
+        _traceFade = null;
+    }
+
+    // Null stands for each trace's normal color. Once a fade back to normal ends, the override is removed.
+    private void ApplyTraceColor(Color? from, Color? to, float t)
+    {
+        _traceBlock ??= new MaterialPropertyBlock();
+        foreach ((Renderer renderer, Color normalColor) in _traces)
+        {
+            if (renderer == null)
+                continue;
+
+            if (!to.HasValue && t >= 1f)
+            {
+                renderer.SetPropertyBlock(null);
+                continue;
+            }
+
+            renderer.GetPropertyBlock(_traceBlock);
+            _traceBlock.SetColor(TraceColorId, Color.LerpUnclamped(from ?? normalColor, to ?? normalColor, t));
+            renderer.SetPropertyBlock(_traceBlock);
+        }
+    }
+
+    // The traces live next to this background under the same grid object.
+    private void FindTraces()
+    {
+        if (_tracesFound)
+            return;
+
+        _tracesFound = true;
+        Transform grid = transform.parent != null ? transform.parent : transform;
+        foreach (Renderer renderer in grid.GetComponentsInChildren<Renderer>(true))
+        {
+            Material material = renderer.sharedMaterial;
+            if (material != null && material.shader != null && material.shader.name == TraceShaderName &&
+                material.HasProperty(TraceColorId))
+            {
+                _traces.Add((renderer, material.GetColor(TraceColorId)));
+            }
+        }
     }
 
     public void SetColorAnimation(List<string> decorationNames = null)

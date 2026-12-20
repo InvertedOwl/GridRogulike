@@ -74,19 +74,11 @@ MonoBehaviour:
       kind: 0
       height: 1
       tileId: basic
-    - position: {x: -2, y: -3}
-      kind: 0
-      height: 1
-      tileId: basic
     - position: {x: -1, y: -3}
       kind: 0
       height: 1
       tileId: basic
     - position: {x: 0, y: -3}
-      kind: 0
-      height: 1
-      tileId: basic
-    - position: {x: 1, y: -3}
       kind: 0
       height: 1
       tileId: basic
@@ -115,26 +107,6 @@ MonoBehaviour:
       height: 1
       tileId: basic
     - position: {x: 2, y: 4}
-      kind: 0
-      height: 2
-      tileId: basic
-    - position: {x: -2, y: -4}
-      kind: 0
-      height: 2
-      tileId: basic
-    - position: {x: -1, y: -4}
-      kind: 0
-      height: 1
-      tileId: basic
-    - position: {x: 0, y: -4}
-      kind: 0
-      height: 2
-      tileId: basic
-    - position: {x: 1, y: -4}
-      kind: 0
-      height: 1
-      tileId: basic
-    - position: {x: 2, y: -4}
       kind: 0
       height: 2
       tileId: basic
@@ -170,15 +142,7 @@ MonoBehaviour:
       kind: 0
       height: 1
       tileId: basic
-    - position: {x: 3, y: -2}
-      kind: 0
-      height: 1
-      tileId: basic
     - position: {x: 4, y: 2}
-      kind: 0
-      height: 1
-      tileId: basic
-    - position: {x: 4, y: -2}
       kind: 0
       height: 1
       tileId: basic
@@ -187,10 +151,6 @@ MonoBehaviour:
       height: 1
       tileId: basic
     - position: {x: 4, y: -1}
-      kind: 0
-      height: 1
-      tileId: basic
-    - position: {x: 3, y: -3}
       kind: 0
       height: 1
       tileId: basic
@@ -214,10 +174,6 @@ MonoBehaviour:
       kind: 0
       height: 1
       tileId: basic
-    - position: {x: -3, y: -2}
-      kind: 0
-      height: 1
-      tileId: basic
     - position: {x: -4, y: 1}
       kind: 0
       height: 1
@@ -230,10 +186,6 @@ MonoBehaviour:
       kind: 0
       height: 1
       tileId: basic
-    - position: {x: -4, y: -2}
-      kind: 0
-      height: 1
-      tileId: basic
     - position: {x: -4, y: 0}
       kind: 0
       height: 1
@@ -243,10 +195,6 @@ MonoBehaviour:
       height: 1
       tileId: basic
     - position: {x: -4, y: 3}
-      kind: 0
-      height: 1
-      tileId: basic
-    - position: {x: -4, y: -3}
       kind: 0
       height: 1
       tileId: basic
@@ -266,11 +214,19 @@ MonoBehaviour:
       kind: 0
       height: 1
       tileId: basic
-    - position: {x: 3, y: -4}
+    - position: {x: 2, y: -2}
       kind: 0
       height: 1
       tileId: basic
-    - position: {x: -3, y: -4}
+    - position: {x: -2, y: -2}
+      kind: 0
+      height: 1
+      tileId: basic
+    - position: {x: -3, y: 3}
+      kind: 0
+      height: 1
+      tileId: basic
+    - position: {x: 2, y: 3}
       kind: 0
       height: 1
       tileId: basic
@@ -282,7 +238,7 @@ MonoBehaviour:
     enemyMinDistance: 1
     enemyMaxDistance: 6
     colors:
-      enabled: 1
+      enabled: 0
       heightColors:
       - r: 0.17
         g: 0.25
