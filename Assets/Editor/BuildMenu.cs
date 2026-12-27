@@ -12,10 +12,14 @@ using UnityEngine;
 /// "Dev" and have the console, the version text and DO NOT DISTRIBUTE; release builds have none of them.
 /// Building the same version again replaces that build. Burst's DoNotShip folder is deleted after each
 /// build, so the build folder is ready to zip and send.
+/// Build > Development Build And Run (Ctrl+Alt+B) makes the same development build, then starts it.
 /// </summary>
 public static class BuildMenu
 {
     private const string BuildsFolder = "Builds";
+
+    // %&b is Ctrl+Alt+B (Cmd+Option+B on macOS). It can be rebound in Edit > Shortcuts.
+    private const string BuildAndRunItem = "Build/Development Build And Run %&b";
 
     [MenuItem("Build/Development Build", priority = 1)]
     private static void BuildDevelopment()
@@ -23,20 +27,27 @@ public static class BuildMenu
         Build(development: true);
     }
 
-    [MenuItem("Build/Release Build", priority = 2)]
+    [MenuItem(BuildAndRunItem, priority = 2)]
+    private static void BuildAndRunDevelopment()
+    {
+        Build(development: true, run: true);
+    }
+
+    [MenuItem("Build/Release Build", priority = 3)]
     private static void BuildRelease()
     {
         Build(development: false);
     }
 
     [MenuItem("Build/Development Build", true)]
+    [MenuItem(BuildAndRunItem, true)]
     [MenuItem("Build/Release Build", true)]
     private static bool CanBuild()
     {
         return !EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isCompiling;
     }
 
-    private static void Build(bool development)
+    private static void Build(bool development, bool run = false)
     {
         string[] scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray();
         if (scenes.Length == 0)
@@ -59,13 +70,17 @@ public static class BuildMenu
         string projectFolder = Path.GetDirectoryName(Application.dataPath);
         string location = Path.Combine(projectFolder, BuildsFolder, folderName, product + Extension(target));
 
+        BuildOptions options = development ? BuildOptions.Development : BuildOptions.None;
+        if (run)
+            options |= BuildOptions.AutoRunPlayer;
+
         BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {
             scenes = scenes,
             locationPathName = location,
             target = target,
             targetGroup = BuildPipeline.GetBuildTargetGroup(target),
-            options = development ? BuildOptions.Development : BuildOptions.None
+            options = options
         });
 
         BuildSummary summary = report.summary;
@@ -74,7 +89,9 @@ public static class BuildMenu
             case BuildResult.Succeeded:
                 RemoveBurstDebugInformation(Path.GetDirectoryName(location));
                 Debug.Log($"Built {folderName} in {summary.totalTime:mm\\:ss}: {location}");
-                EditorUtility.RevealInFinder(location);
+                // When the game is starting, a file window would only cover it.
+                if (!run)
+                    EditorUtility.RevealInFinder(location);
                 break;
             case BuildResult.Cancelled:
                 Debug.Log($"Build of {folderName} cancelled.");
