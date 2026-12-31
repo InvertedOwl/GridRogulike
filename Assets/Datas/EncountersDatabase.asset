@@ -212,9 +212,6 @@ MonoBehaviour:
     enemies:
     - Kernel
     - Ping
-    - Ping
-    - Ping
-    - Ping
     environmentPassives: []
     EncounterType: 1
     startingCombat: 0

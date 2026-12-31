@@ -26,6 +26,9 @@ namespace WorldEvents
 
         public bool usePosition = false;
 
+        /// <summary>The crystal chain this attack is part of, if a crystal's burst made it. Null for other attacks.</summary>
+        public CrystalBursts.Chain crystalChain;
+
         public AttackWorldEvent(
             int distance,
             string direction,
@@ -64,6 +67,7 @@ namespace WorldEvents
                 : new AttackWorldEvent(distance, direction, amount, status, manual, hitFxKey);
 
             copy.PreviewSourceActionIndex = PreviewSourceActionIndex;
+            copy.crystalChain = crystalChain;
             return copy;
         }
 
@@ -125,7 +129,7 @@ namespace WorldEvents
                 RangedStatus.ConsumeAfterAttack(entity);
 
                 // A crystal that was hit bursts, which can set off other crystals.
-                playing.Crystals.OnAttacked(result.DamagedEntities, context);
+                playing.Crystals.OnAttacked(result.DamagedEntities, this, context);
                 return result;
             }
 

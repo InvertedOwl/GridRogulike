@@ -15,7 +15,7 @@ MonoBehaviour:
   alwaysPlan: 1
   hitVfx: SmallExplosionFire
   targetSelector: 0
-  damage: 8
+  damage: 1
   radius: 2
   baseCost: 1
   color: basic

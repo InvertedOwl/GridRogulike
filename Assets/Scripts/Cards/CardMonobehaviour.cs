@@ -283,6 +283,7 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
         {
             RangeStyle.Single => "BowAndArrow",
             RangeStyle.Area => "Within",
+            RangeStyle.Self => "pawnup",
             _ => null
         };
 
@@ -291,6 +292,15 @@ public class CardMonobehaviour : MonoBehaviour, IPointerEnterHandler, IPointerEx
         {
             rangeIcon.sprite = spriteDatabase.Get(icon).Value.sprite;
             rangeText.text = target.MaxRange.ToString();
+
+            if (target.MaxRange != null)
+            {
+                rangeIcon.transform.localPosition = new Vector3(50, rangeIcon.transform.localPosition.y);
+            }
+            else
+            {
+                rangeIcon.transform.localPosition = new Vector3(20, rangeIcon.transform.localPosition.y);
+            }
         }
 
         SetRangeBackgroundColor(style);

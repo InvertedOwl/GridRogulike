@@ -1,5 +1,6 @@
 using Entities;
 using StateManager;
+using StateManager.Combat;
 
 namespace WorldEvents
 {
@@ -20,10 +21,14 @@ namespace WorldEvents
         /// <summary>How much each target the burst reaches is attacked for.</summary>
         public int damage;
 
-        public CrystalBurstWorldEvent(int radius, int damage)
+        // The chain this burst is part of, passed on to its attacks.
+        private readonly CrystalBursts.Chain _chain;
+
+        public CrystalBurstWorldEvent(int radius, int damage, CrystalBursts.Chain chain)
         {
             this.radius = radius;
             this.damage = damage;
+            _chain = chain;
         }
 
         public override void Activate(AbstractEntity entity)
@@ -34,7 +39,7 @@ namespace WorldEvents
         public override WorldEventResult ActivateWithResult(AbstractEntity entity, WorldEventContext context)
         {
             if (GameStateManager.Instance != null && GameStateManager.Instance.GetCurrent<PlayingState>() is { } playing)
-                playing.Crystals.Burst(entity, radius, damage, context ?? new WorldEventContext());
+                playing.Crystals.Burst(entity, radius, damage, _chain, context ?? new WorldEventContext());
 
             return new WorldEventResult(this);
         }

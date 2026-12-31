@@ -155,7 +155,7 @@ MonoBehaviour:
     side: 2
     immuneToEnemies: 0
     enemyIconPrefab: {fileID: 0}
-    maxHealth: 10
+    maxHealth: 15
     brain: {fileID: 11400000, guid: 3d2c57f020cc3b74eb0a203069704b1f, type: 2}
     moveBudget: 3
     startingStatuses: []

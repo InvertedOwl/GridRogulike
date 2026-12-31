@@ -73,11 +73,25 @@ namespace Cards.CardList
         public override Rarity Rarity => Rarity.Common;
         public override CardSet CardSet => CardSet.Base;
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
-        public override bool CanShowInShop => false;
+        public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
             new AttackAction(1, "basic", null, 3),
             new AttackAction(0, "basic", null, 3),
             new AttackAction(0, "basic", null, 3)
+        );
+    }
+    
+    [CardDefinition("Bruteforce")]
+    public sealed class Bruteforce : CardDefinition
+    {
+        public override string DisplayName => "Brute Force";
+        public override Rarity Rarity => Rarity.Common;
+        public override CardSet CardSet => CardSet.Base;
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
+        public override bool CanShowInShop => true;
+        public override List<AbstractAction> BuildActions() => Actions(
+            new AttackAction(2, "basic", null, 15),
+            new PushEnemyAwayAction(0,  "basic", null, 1)
         );
     }
 
@@ -132,7 +146,7 @@ namespace Cards.CardList
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
-            new ApplyStatusToEntityAction(0, "basic", null, StatusApplicationType.Mark, 1),
+            new ApplyStatusToEntityAction(1, "basic", null, StatusApplicationType.Mark, 1),
             new DrawCardAction(0, "basic", null, 1)
         );
     }
@@ -151,13 +165,27 @@ namespace Cards.CardList
             new SpawnTurretAction(2, "basic", null)
         );
     }
+    // Every turret fires now, as an extra shot on top of its own turn.
+    [CardDefinition("Volley")]
+    public sealed class Volley : CardDefinition
+    {
+        public override string DisplayName => "Volley";
+        public override Rarity Rarity => Rarity.Common;
+        public override CardSet CardSet => CardSet.Base;
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
+        public override bool CanShowInShop => true;
+        public override List<AbstractAction> BuildActions() => Actions(
+            new AttackAction(1, "basic", null, 10),
+            new TriggerTurretsAction(1, "basic", null)
+        );
+    }
 
     // Buffs one turret next to the player: every shot it fires deals 3 more damage, for the rest of the combat.
     [CardDefinition("Arm")]
     public sealed class Arm : CardDefinition
     {
         public override string DisplayName => "Arm";
-        public override Rarity Rarity => Rarity.Common;
+        public override Rarity Rarity => Rarity.Uncommon;
         public override CardSet CardSet => CardSet.Base;
         public override TargetDefinition TargetDefinition =>
             new TargetDefinition(TargetType.AnyEntity, 1, SpawnTurretAction.DefaultTurretName);
@@ -172,12 +200,13 @@ namespace Cards.CardList
     public sealed class Repair : CardDefinition
     {
         public override string DisplayName => "Repair";
-        public override Rarity Rarity => Rarity.Common;
+        public override Rarity Rarity => Rarity.Uncommon;
         public override CardSet CardSet => CardSet.Base;
-        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.Self);
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.EveryEnemy);
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
-            new RepairTurretsAction(1, "basic", null)
+            new RepairTurretsAction(1, "basic", null),
+            new DrawCardAction(0, "basic", null, 1)
         );
     }
 
@@ -212,7 +241,7 @@ namespace Cards.CardList
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
-            new AttackAction(1, "basic", null, 15),
+            new AttackAction(1, "basic", null, 18),
             new ScrapCurrentCardAction(0, "basic", null));
     }
 
@@ -291,7 +320,7 @@ namespace Cards.CardList
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
-            new AttackIfMarkedAction(1, "basic", null, 10)
+            new AttackIfMarkedAction(1, "basic", null, 15)
         );
     }
 
@@ -304,7 +333,7 @@ namespace Cards.CardList
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.AnyEnemy, 1);
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
-            new AttackAction(2, "basic", null, 4),
+            new AttackAction(1, "basic", null, 4),
             new ApplyStatusToEntityAction(0, "basic", null, StatusApplicationType.Mark, 1)
         );
     }
@@ -318,7 +347,7 @@ namespace Cards.CardList
         public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.Self);
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
-            new GainEnergyPerMarkedEnemyAction(1, "basic", null),
+            new GainEnergyPerMarkedEnemyAction(0, "basic", null),
             new ConsumeAllMarksAction(0, "basic", null)
         );
     }
@@ -339,19 +368,7 @@ namespace Cards.CardList
         );
     }
     
-    // Every turret fires now, as an extra shot on top of its own turn.
-    [CardDefinition("Volley")]
-    public sealed class Volley : CardDefinition
-    {
-        public override string DisplayName => "Volley";
-        public override Rarity Rarity => Rarity.Uncommon;
-        public override CardSet CardSet => CardSet.Base;
-        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.Self);
-        public override bool CanShowInShop => true;
-        public override List<AbstractAction> BuildActions() => Actions(
-            new TriggerTurretsAction(1, "basic", null)
-        );
-    }
+
 
     // -- Powers --
     // A power lasts the rest of the combat and shows on the power shelf (see PowerStatus).
@@ -423,7 +440,7 @@ namespace Cards.CardList
         public override string DisplayName => "Email Chain";
         public override Rarity Rarity => Rarity.Rare;
         public override CardSet CardSet => CardSet.Base;
-        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.EveryEnemy, 2);
+        public override TargetDefinition TargetDefinition => new TargetDefinition(TargetType.EveryEnemy, 3);
         public override bool CanShowInShop => true;
         public override List<AbstractAction> BuildActions() => Actions(
             new AttackAction(4, "basic", null, 1),

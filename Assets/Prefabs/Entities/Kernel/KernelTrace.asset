@@ -15,7 +15,7 @@ MonoBehaviour:
   alwaysPlan: 1
   hitVfx: BulletExplosionFire
   targetSelector: 0
-  damage: 5
+  damage: 3
   range: 4
   baseCost: 0
   color: basic
